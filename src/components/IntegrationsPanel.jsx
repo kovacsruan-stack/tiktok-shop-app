@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   CircleAlert,
@@ -26,6 +26,7 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
   const [activeProviderId, setActiveProviderId] = useState('')
   const [draftKey, setDraftKey] = useState('')
   const [draftError, setDraftError] = useState('')
+  const [tiktokStatus, setTiktokStatus] = useState({ loading: true, connected: false, shopName: '' })
 
   const orderedProviders = useMemo(
     () => providerOrder.map(id => providers[id]).filter(Boolean),
@@ -33,6 +34,23 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
   )
 
   const activeProvider = activeProviderId ? providers[activeProviderId] : null
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/tiktok/status')
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('status unavailable')))
+      .then(payload => {
+        if (!active) return
+        const connection = payload.connections?.[0]
+        setTiktokStatus({
+          loading: false,
+          connected: Boolean(connection?.connected),
+          shopName: connection?.shopName || connection?.sellerName || '',
+        })
+      })
+      .catch(() => active && setTiktokStatus({ loading: false, connected: false, shopName: '' }))
+    return () => { active = false }
+  }, [])
 
   const closeDialog = () => {
     if (activeProvider?.status === providerStatuses.configuring || activeProvider?.status === providerStatuses.testing) return
@@ -84,6 +102,21 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
           <span>As chaves são enviadas diretamente ao servidor, armazenadas criptografadas e nunca ficam no frontend ou no localStorage.</span>
         </div>
       </div>
+
+      <article className="integration-card" style={{ marginBottom: 16 }}>
+        <div className="integration-card-head">
+          <div><span className="eyebrow">TIKTOK SHOP</span><h3>Conectar loja</h3></div>
+          <span className={`category-chip ${tiktokStatus.connected ? 'success' : ''}`}>{tiktokStatus.loading ? 'Verificando...' : tiktokStatus.connected ? 'Conectado' : 'Não conectado'}</span>
+        </div>
+        <p>Autorize uma loja do TikTok Shop para que o Achados em 1 Min possa evoluir para fluxos reais de produtos, catálogo e performance.</p>
+        {tiktokStatus.shopName && <div className="integration-secret"><span>Loja</span><strong>{tiktokStatus.shopName}</strong></div>}
+        <div className="integration-actions">
+          <button className="primary" type="button" onClick={() => { window.location.href = '/api/tiktok/authorize' }} disabled={tiktokStatus.loading}>
+            <Link2 size={15} />{tiktokStatus.connected ? 'Reconectar loja' : 'Conectar TikTok Shop'}
+          </button>
+          <a className="secondary integration-link-button" href="https://partner.tiktokshop.com/" target="_blank" rel="noreferrer">Partner Center<ExternalLink size={15} /></a>
+        </div>
+      </article>
 
       <div className="integration-grid">
         {orderedProviders.map(provider => {
