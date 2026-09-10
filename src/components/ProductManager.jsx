@@ -81,6 +81,7 @@ export default function ProductManager() {
     setUrl('')
     setForm(emptyForm)
     setStatus('Produto salvo no catálogo.')
+    window.location.reload()
   }
 
   const handleLinkImport = async () => {
@@ -144,6 +145,7 @@ export default function ProductManager() {
     setProducts(next)
     saveProducts(next)
     setStatus('Produto removido do catálogo.')
+    window.location.reload()
   }
 
   return <>
