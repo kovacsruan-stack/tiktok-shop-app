@@ -77,7 +77,8 @@ export default function ProductManager() {
     const next = [normalized, ...products.filter(item => item.id !== normalized.id)]
     setProducts(next)
     saveProducts(next)
-    window.location.reload()
+    setOpen(false)
+    setStatus('Produto salvo no catálogo.')
   }
 
   const handleLinkImport = async () => {
@@ -139,7 +140,7 @@ export default function ProductManager() {
     const next = products.filter(product => product.id !== id)
     setProducts(next)
     saveProducts(next)
-    window.location.reload()
+    setStatus('Produto excluído do catálogo.')
   }
 
   return <>
