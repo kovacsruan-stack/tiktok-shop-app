@@ -3,11 +3,11 @@ import { validateTikTokShopUrl } from '../src/services/productSources/tiktokShop
 
 const requestTimeoutMs = 15000
 const maxHtmlLength = 4 * 1024 * 1024
-const imageUrlPattern = /https?:\\?\/\\?\/[^\"'\\s<>]+(?:\\?\.(?:jpg|jpeg|png|webp)|(?:image|tos|ibyteimg|tiktokcdn|tiktok).*)/gi
+const imageUrlPattern = /https?:\/\/[^"'\s<>]+(?:\.(?:jpg|jpeg|png|webp)|(?:image|tos|ibyteimg|tiktokcdn|tiktok).*)/gi
 
 function decodeHtml(value = '') {
   return String(value)
-    .replaceAll('\\\\/', '/')
+    .replaceAll('\\/', '/')
     .replaceAll('\\u002F', '/')
     .replaceAll('\\u0026', '&')
     .replaceAll('&amp;', '&')
@@ -18,7 +18,7 @@ function decodeHtml(value = '') {
 }
 
 function readMeta(html, key, attributes = ['property', 'name']) {
-  const metas = [...html.matchAll(/<meta\\b[^>]*>/gi)]
+  const metas = [...html.matchAll(/<meta\b[^>]*>/gi)]
   for (const match of metas) {
     const tag = match[0]
     const keyMatch = tag.match(/(?:property|name)=["']([^"']+)["']/i)
@@ -31,7 +31,7 @@ function readMeta(html, key, attributes = ['property', 'name']) {
 
 function parseJsonScripts(html) {
   const values = []
-  const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   for (const match of scripts) {
     const raw = match[1]?.trim()
     if (!raw || raw.length < 20) continue
@@ -54,7 +54,7 @@ function parseJsonScripts(html) {
 }
 
 function readJsonLd(html) {
-  const scripts = [...html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
   for (const match of scripts) {
     try {
       const data = JSON.parse(match[1].trim())
@@ -107,7 +107,7 @@ function collectPageProductData(html, jsonLd) {
 
   const pushImage = value => {
     const decoded = decodeHtml(value)
-    if (!decoded || !/^https?:\\/\\//i.test(decoded)) return
+    if (!decoded || !/^https?:\/\//i.test(decoded)) return
     if (!/tiktok|ibyteimg|tos-|oec-|cdn/i.test(decoded)) return
     if (!result.images.includes(decoded)) result.images.push(decoded)
   }
@@ -166,12 +166,12 @@ function collectPageProductData(html, jsonLd) {
 }
 
 function titleFromUrl(url) {
-  const slug = url.pathname.split('/').filter(Boolean).find(segment => segment.length > 20 && !/^\\d+$/.test(segment)) || ''
+  const slug = url.pathname.split('/').filter(Boolean).find(segment => segment.length > 20 && !/^\d+$/.test(segment)) || ''
   const words = decodeURIComponent(slug)
-    .replace(/[()[\\],]/g, ' ')
+    .replace(/[()[\],]/g, ' ')
     .replace(/[-_]+/g, ' ')
-    .replace(/\\b(importad[ao]|original|atacado|promocao|oferta)\\b/gi, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\b(importad[ao]|original|atacado|promocao|oferta)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
 
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
