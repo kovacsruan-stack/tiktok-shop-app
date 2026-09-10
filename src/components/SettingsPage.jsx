@@ -4,7 +4,6 @@ import IntegrationsPanel from './IntegrationsPanel'
 
 export default function SettingsPage({ workspace, providers, products, modelBases, onSaveProvider, onRemoveProvider }) {
   const [activeTab, setActiveTab] = useState('geral')
-  const providerCount = Object.keys(providers).length
 
   return <div className="page">
     <header className="page-header">
