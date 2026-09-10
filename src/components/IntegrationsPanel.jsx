@@ -3,7 +3,6 @@ import {
   Check,
   CircleAlert,
   ExternalLink,
-  Link2,
   LoaderCircle,
   Settings,
   Trash2,
@@ -17,7 +16,7 @@ import {
 const statusMeta = {
   [providerStatuses.notConfigured]: { label: 'Não configurado', tone: 'muted' },
   [providerStatuses.configuring]: { label: 'Salvando', tone: 'working' },
-  [providerStatuses.testing]: { label: 'Testando API', tone: 'working' },
+  [providerStatuses.testing]: { label: 'Testando', tone: 'working' },
   [providerStatuses.connected]: { label: 'Conectado', tone: 'success' },
   [providerStatuses.error]: { label: 'Erro', tone: 'danger' },
 }
@@ -71,17 +70,17 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
 
   const getDocsActionLabel = provider => (
     provider.status === providerStatuses.connected
-      ? (provider.docsManageLabel || 'Gerenciar API')
+      ? (provider.docsManageLabel || 'Gerenciar')
       : (provider.docsCreateLabel || 'Abrir página oficial')
   )
 
   return (
     <>
       <div className="settings-note">
-        <Link2 size={18} />
+        <Settings size={18} />
         <div>
-          <strong>Credenciais seguras no backend</strong>
-          <span>As chaves são enviadas diretamente ao servidor, armazenadas criptografadas e nunca ficam no frontend ou no localStorage.</span>
+          <strong>Conexões de IA</strong>
+          <span>Configure uma vez e use os providers conectados nas etapas de criação. Suas chaves ficam protegidas no servidor.</span>
         </div>
       </div>
 
@@ -94,7 +93,7 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
           return (
             <article className="integration-card" key={provider.id}>
               <div className="integration-card-head">
-                <div><span className="eyebrow">PROVEDOR DE IA</span><h3>{provider.name}</h3></div>
+                <div><span className="eyebrow">IA</span><h3>{provider.name}</h3></div>
                 <span className="category-chip">{provider.category}</span>
               </div>
               <p>{provider.description}</p>
@@ -106,7 +105,7 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
                 <div className="integration-meta">
                   <div><span>Provider</span><strong>{provider.name}</strong></div>
                   {provider.defaultModelLabel && <div><span>Modelo</span><strong>{provider.defaultModelLabel}</strong>{provider.technicalModelId && <small>{provider.technicalModelId}</small>}</div>}
-                  {provider.runtimeModeLabel && <div><span>Status do vídeo</span><strong>{provider.runtimeModeLabel}</strong>{provider.audioModeLabel && <small>{provider.audioModeLabel}</small>}</div>}
+                  {provider.runtimeModeLabel && <div><span>Status</span><strong>{provider.runtimeModeLabel}</strong>{provider.audioModeLabel && <small>{provider.audioModeLabel}</small>}</div>}
                 </div>
               )}
 
@@ -115,10 +114,10 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
                 <strong>{meta.label}</strong>
                 <small>
                   {provider.status === providerStatuses.connected
-                    ? 'Credencial armazenada no backend e validada contra o provider.'
+                    ? 'Conexão validada e pronta para uso.'
                     : provider.status === providerStatuses.error
                       ? provider.errorMessage || 'Verifique a credencial e tente novamente.'
-                      : 'A chave será validada no servidor antes de ser considerada conectada.'}
+                      : 'A credencial será validada antes de ser considerada conectada.'}
                 </small>
               </div>
 
@@ -141,12 +140,12 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
         <div className="integration-dialog-backdrop" role="presentation">
           <div className="integration-dialog" role="dialog" aria-modal="true" aria-label={`Configurar ${activeProvider.name}`}>
             <div className="integration-dialog-head">
-              <div><span className="eyebrow">CONFIGURAR PROVEDOR</span><h3>Configurar {activeProvider.name}</h3><p>A chave é enviada por HTTPS ao backend e armazenada criptografada.</p></div>
+              <div><span className="eyebrow">CONEXÃO DE IA</span><h3>Configurar {activeProvider.name}</h3><p>A chave é enviada com segurança para o servidor e não fica exposta no navegador.</p></div>
               <button className="icon-button" onClick={closeDialog} type="button" aria-label="Fechar"><X size={18} /></button>
             </div>
             <label className="integration-field"><span>API Key</span><input value={draftKey} onChange={event => setDraftKey(event.target.value)} placeholder="Cole sua API Key" type="password" autoComplete="off" /></label>
             {draftError && <div className="integration-error-inline"><CircleAlert size={15} /><span>{draftError}</span></div>}
-            <div className="integration-dialog-status"><Settings size={16} /><span>{activeProvider.status === providerStatuses.configuring && 'Salvando credencial no backend...'}{activeProvider.status === providerStatuses.testing && 'Testando a API do provider...'}{activeProvider.status === providerStatuses.connected && 'Credencial conectada e validada.'}{activeProvider.status === providerStatuses.error && (activeProvider.errorMessage || 'Revise a credencial.')}{activeProvider.status === providerStatuses.notConfigured && 'Nenhuma credencial configurada.'}</span></div>
+            <div className="integration-dialog-status"><Settings size={16} /><span>{activeProvider.status === providerStatuses.configuring && 'Salvando conexão...'}{activeProvider.status === providerStatuses.testing && 'Testando a conexão...'}{activeProvider.status === providerStatuses.connected && 'Conexão validada.'}{activeProvider.status === providerStatuses.error && (activeProvider.errorMessage || 'Revise a credencial.')}{activeProvider.status === providerStatuses.notConfigured && 'Nenhuma conexão configurada.'}</span></div>
             <div className="integration-dialog-actions">
               <button className="secondary" onClick={closeDialog} disabled={activeProvider.status === providerStatuses.configuring || activeProvider.status === providerStatuses.testing} type="button">Cancelar</button>
               <button className="primary" onClick={handleSave} disabled={activeProvider.status === providerStatuses.configuring || activeProvider.status === providerStatuses.testing} type="button">
