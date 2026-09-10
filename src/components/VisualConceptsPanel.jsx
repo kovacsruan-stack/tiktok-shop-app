@@ -44,6 +44,12 @@ export default function VisualConceptsPanel({ product, model, formatId, approved
     }
   }
 
+  const getGeneratedSource = generated => {
+    if (generated?.url) return generated.url
+    if (generated?.b64Json) return `data:image/png;base64,${generated.b64Json}`
+    return ''
+  }
+
   return (
     <section className="panel visual-concepts-panel">
       <div className="panel-heading">
@@ -75,11 +81,12 @@ export default function VisualConceptsPanel({ product, model, formatId, approved
         {concepts.map(concept => {
           const isApproved = approved.includes(concept.index)
           const generated = generatedImages.find(image => image.conceptId === concept.id)
+          const generatedSource = getGeneratedSource(generated)
           return (
             <article className={`visual-concept-card ${isApproved ? 'approved' : ''}`} key={concept.id}>
               <button className="visual-concept-preview" onClick={() => setSelected(concept)} type="button">
-                {generated?.url ? (
-                  <img src={generated.url} alt={`Conceito ${concept.index + 1} para ${product.name}`} />
+                {generatedSource ? (
+                  <img src={generatedSource} alt={`Conceito ${concept.index + 1} para ${product.name}`} />
                 ) : (
                   <div className="visual-concept-placeholder">
                     <Eye size={30} />
