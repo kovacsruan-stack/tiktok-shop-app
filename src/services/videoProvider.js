@@ -24,12 +24,31 @@ export async function generateVideo({ prompt, image, task = 'image_to_video', as
   })
 
   if (!response.ok) {
-    let message = 'Não foi possível gerar o vídeo.'
+    let message = 'Não foi possível iniciar a geração do vídeo.'
     try {
       const data = await response.json()
       message = data?.error || message
     } catch {
       // Keep the fallback message when the server does not return JSON.
+    }
+    throw new Error(message)
+  }
+
+  return response.json()
+}
+
+export async function getVideoStatus(operation) {
+  if (!operation) throw new Error('Operação de vídeo não informada.')
+  if (providerMode !== 'api') return { status: 'completed', provider: 'mock', url: '' }
+
+  const response = await fetch(`/api/video/generate?operation=${encodeURIComponent(operation)}`)
+  if (!response.ok) {
+    let message = 'Não foi possível consultar o vídeo.'
+    try {
+      const data = await response.json()
+      message = data?.error || message
+    } catch {
+      // Keep the fallback message.
     }
     throw new Error(message)
   }
