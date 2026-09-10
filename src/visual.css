@@ -14,7 +14,7 @@
   background: var(--panel);
 }
 
-.visual-concepts-toolbar div {
+.visual-concepts-toolbar > div:first-child {
   display: grid;
   gap: 4px;
 }
@@ -22,6 +22,12 @@
 .visual-concepts-toolbar span {
   color: var(--muted);
   font-size: 13px;
+}
+
+.visual-concepts-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
 }
 
 .visual-concepts-grid {
@@ -52,6 +58,13 @@
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+.visual-concept-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 14;
+  object-fit: cover;
 }
 
 .visual-concept-placeholder {
@@ -107,6 +120,45 @@
   line-height: 1.5;
 }
 
+.generation-error,
+.generation-result {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.generation-error {
+  border: 1px solid rgba(220, 70, 70, .25);
+  background: rgba(220, 70, 70, .07);
+}
+
+.generation-result {
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.generation-result div {
+  display: grid;
+  gap: 3px;
+}
+
+.generation-result span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.spin {
+  animation: visual-spin .8s linear infinite;
+}
+
+@keyframes visual-spin {
+  to { transform: rotate(360deg); }
+}
+
 .prompt-drawer {
   position: fixed;
   right: 20px;
@@ -159,6 +211,14 @@
   .visual-concepts-toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .visual-concepts-actions {
+    width: 100%;
+  }
+
+  .visual-concepts-actions button {
+    flex: 1;
   }
 
   .visual-concepts-grid {
