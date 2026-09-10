@@ -24,6 +24,7 @@ import {
 import { formats, modelBase, products } from './data/mockData'
 import { buildCreativePlan } from './data/creativeDirector'
 import VisualConceptsPanel from './components/VisualConceptsPanel'
+import RadarDiscovery from './components/RadarDiscovery'
 
 const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
@@ -66,23 +67,6 @@ function Dashboard({ onSelectProduct, setPage }) {
     <section className="section-head"><div><h2>Oportunidades de hoje</h2><p>Produtos priorizados pelo potencial de conteúdo e negócio.</p></div><button className="text-button" onClick={() => setPage('radar')}>Ver todas <ChevronRight size={16} /></button></section>
     <div className="product-grid">{topProducts.map(product => <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />)}</div>
     <section className="insight"><div className="insight-icon"><Bot /></div><div><span className="eyebrow">RECOMENDAÇÃO DA IA</span><h2>Comece pelo mini aspirador</h2><p>Ele combina alta velocidade de tendência, demonstração visual clara e ótima compatibilidade com vídeo gerado por IA.</p></div><button className="secondary" onClick={() => onSelectProduct(topProducts[0])}>Criar campanha <ChevronRight size={16} /></button></section>
-  </div>
-}
-
-function Radar({ onSelectProduct }) {
-  const [filter, setFilter] = useState('Todos')
-  const [query, setQuery] = useState('')
-  const filtered = useMemo(() => products.filter(product => {
-    const matchesCategory = filter === 'Todos' || product.category === filter
-    const normalizedQuery = query.trim().toLowerCase()
-    const matchesQuery = !normalizedQuery || `${product.name} ${product.category} ${product.reason}`.toLowerCase().includes(normalizedQuery)
-    return matchesCategory && matchesQuery
-  }), [filter, query])
-  return <div className="page">
-    <header className="page-header"><div><span className="eyebrow">RADAR</span><h1>Oportunidades</h1><p>Veja o que merece sua atenção e por quê.</p></div><label className="search"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar produto..." aria-label="Buscar produto" /></label></header>
-    <div className="filter-row">{['Todos', 'Casa', 'Tecnologia', 'Lifestyle'].map(item => <button key={item} className={filter === item ? 'filter active' : 'filter'} onClick={() => setFilter(item)}>{item}</button>)}</div>
-    <div className="radar-note"><Bot size={18} /><div><strong>A IA prioriza, você decide.</strong><span>Os valores desta versão são dados simulados para validar a experiência.</span></div></div>
-    {filtered.length ? <div className="product-grid">{filtered.map(product => <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />)}</div> : <div className="empty-state"><Search size={28} /><strong>Nenhum produto encontrado</strong><span>Tente outro termo ou remova o filtro.</span></div>}
   </div>
 }
 
@@ -168,7 +152,7 @@ export default function AppV04() {
 
   const content = {
     dashboard: <Dashboard onSelectProduct={selectProduct} setPage={navigate} />,
-    radar: <Radar onSelectProduct={selectProduct} />,
+    radar: <RadarDiscovery onSelectProduct={selectProduct} />,
     campanhas: <Campaigns selectedProduct={selectedProduct} setPage={navigate} selectedFormat={selectedFormat} setSelectedFormat={setSelectedFormat} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedFormat={selectedFormat} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} setPage={navigate} />,
     modelos: <Models />,
