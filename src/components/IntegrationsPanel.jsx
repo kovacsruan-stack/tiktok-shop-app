@@ -28,7 +28,7 @@ const statusMeta = {
     tone: 'working',
   },
   [providerStatuses.connected]: {
-    label: 'Configurado',
+    label: 'Conexão mock',
     tone: 'success',
   },
   [providerStatuses.error]: {

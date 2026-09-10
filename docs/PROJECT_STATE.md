@@ -8,7 +8,7 @@ Achados em 1 Min é uma aplicação React/Vite de descoberta de produtos e decis
 
 | Módulo | Estado | Natureza |
 |---|---|---|
-| Radar | 🟢 funcional | MOCK/MANUAL |
+| Radar | 🟢 funcional | MOCK/MANUAL/TIKTOK SHOP URL |
 | Product Domain | 🟢 funcional | determinístico |
 | Creative Intelligence | 🟢 funcional | determinístico |
 | Creative Director | 🟢 funcional | recomendação local |
@@ -24,6 +24,7 @@ Achados em 1 Min é uma aplicação React/Vite de descoberta de produtos e decis
 | Campaign Builder | 🟡 parcial | builder local, workspace dedicado pendente |
 | Learning Engine | 🟡 parcial | localStorage |
 | Content Library | 🟢 funcional | localStorage |
+| Model Library | 🟢 funcional | múltiplos modelos e referências em localStorage |
 | Creative Memory | 🔴 não implementado | hipóteses ainda não são memória persistente |
 | Analytics | 🟡 parcial | métricas manuais |
 | A/B Testing | 🟡 estrutural | variante inicial, sem comparação completa |
@@ -56,6 +57,16 @@ Veo real, V1 real e V2 real. O último teste externo do provider de vídeo Gemin
 ## Integrações
 
 OpenAI Images usa backend em `server/mediaHandlers.js` e rota `api/images/generate.js`. O provider de vídeo atualmente implementado é Gemini Interactions, não Veo.
+
+## Importação de produtos
+
+O Radar aceita URLs públicas de produtos da TikTok Shop Brasil. O frontend chama `/api/product/import`, que usa `server/productImport.js` para validar o domínio, extrair Open Graph, Twitter metadata e JSON-LD quando disponíveis e normalizar o resultado no Product Domain. O ID é extraído do caminho da URL, sem depender do slug.
+
+A área Modelos reutiliza `modelBases` como contrato e permite criar, editar, ativar/desativar, excluir e selecionar múltiplos modelos visuais. Fotos de referência e regras de consistência são persistidas localmente e entram nos prompts de imagem/vídeo; providers que não suportarem imagens de referência recebem apenas as instruções textuais, sem fingir suporte.
+
+Quando a página é bloqueada, expira ou não contém preço, imagem ou descrição, o endpoint retorna um produto parcial com `source: tiktok-shop`, `sourceMetadata.providerStatus` e avisos. O Radar abre o formulário de importação automática limitada para o usuário completar os campos; a URL original e o ID permanecem preservados. Produtos importados e manuais são persistidos em localStorage e combinados com os mocks. `affiliateUrl` fica reservado em `sourceMetadata` e nunca é gerado automaticamente.
+
+Não há API oficial, scraping autenticado, CAPTCHA ou credenciais TikTok. A análise e o Opportunity Score continuam determinísticos/simulados até um provider real ser conectado.
 
 ## Bloqueios
 

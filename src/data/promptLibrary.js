@@ -251,6 +251,8 @@ export function buildVisualPrompt({
     model?.name,
     'modelo base',
   )
+  const referenceCount = model?.references?.length || 0
+  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
 
   const category = clean(
     product?.category,
@@ -260,7 +262,7 @@ export function buildVisualPrompt({
   return [
     'Criar uma imagem vertical 9:16 para conteúdo UGC de descoberta de produto.',
     `Produto: ${productName}. Categoria: ${category}.`,
-    `Modelo: ${modelName}. Preservar a identidade visual e a aparência aprovadas do modelo base.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Regras de consistência: ${consistencyRules}.`,
     `Cena: ${scene}.`,
     `Formato: ${format.label}. ${format.framing}.`,
     `Ação: ${format.action}.`,
@@ -300,6 +302,8 @@ export function buildVideoPrompt({
     model?.name,
     'modelo base',
   )
+  const referenceCount = model?.references?.length || 0
+  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
 
   const format =
     formatDirections[formatId] ||
@@ -321,7 +325,7 @@ export function buildVideoPrompt({
 
   return [
     `Criar vídeo vertical ${aspectRatio} de UGC para ${productName}.`,
-    `Modelo: ${modelName}. Formato: ${format.label}.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Formato: ${format.label}. Regras de consistência: ${consistencyRules}.`,
     'A imagem fornecida é a primeira frame e a fonte de verdade visual.',
     `Cena: ${sceneDescription || format.action}.`,
     `Ação: ${movement}.`,

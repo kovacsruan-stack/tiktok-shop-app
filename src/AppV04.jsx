@@ -18,11 +18,12 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UserRound,
   Video,
   WandSparkles,
   Zap,
 } from 'lucide-react'
-import { formats, modelBase, modelBases } from './data/mockData'
+import { formats, modelBases } from './data/mockData'
 import { buildCreativePlan, recommendFormat } from './data/creativeDirector'
 import { analyzeProduct } from './data/productAnalysis'
 import { createVisualConceptSet } from './data/visualConcepts'
@@ -39,6 +40,7 @@ import {
 import { editVideo, generateVideo } from './services/videoProvider'
 import { createManualProduct } from './services/productSources/manualProductSource'
 import { importProductFromUrl } from './services/productSources/productSourceRegistry'
+import { normalizeProduct, productSources } from './data/productDomain'
 import { buildPublishingCopy } from './data/copyGenerator'
 import { createContentRecord, createEmptyMetrics } from './data/contentLibrary'
 import { createCampaign } from './data/campaignBuilder'
@@ -49,6 +51,7 @@ import { calculatePerformanceMetrics } from './data/performanceMetrics'
 import { createDiscoveryCandidates } from './data/discoveryCandidate'
 import { useStudioMemory } from './hooks/useStudioMemory'
 import ContentsLibraryPage from './components/ContentsLibraryPage'
+import ModelLibraryPage from './components/ModelLibraryPage'
 import {
   getProduct,
   getProductProviderContext,
@@ -60,6 +63,7 @@ const navItems = [
   { id: 'dashboard', label: 'Início', icon: Home },
   { id: 'radar', label: 'Encontrar produtos', icon: Search },
   { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },
+  { id: 'modelos', label: 'Modelos', icon: UserRound },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
   { id: 'configuracoes', label: 'Configurações', icon: Settings },
@@ -73,6 +77,40 @@ const creationModes = [
   { id: 'assisted', label: 'Assistido', description: 'Você escolhe só o que importa e a IA recomenda.' },
   { id: 'manual', label: 'Personalizar', description: 'Mostra opções avançadas para ajustar a estratégia.' },
 ]
+const importedProductsStorageKey = 'achados-em-1-min:imported-products'
+const modelsStorageKey = 'achados-em-1-min:models'
+
+function readStoredProducts() {
+  if (typeof window === 'undefined') return []
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(importedProductsStorageKey) || '[]')
+    return Array.isArray(stored) ? stored.map(normalizeProduct) : []
+  } catch {
+    return []
+  }
+}
+
+function normalizeModel(model = {}) {
+  return {
+    ...model,
+    references: (model.references || []).map(reference => typeof reference === 'string'
+      ? { id: reference, src: '', alt: reference }
+      : reference),
+    characteristics: model.characteristics || [],
+    rules: model.rules || [],
+    status: model.status || 'active',
+  }
+}
+
+function readStoredModels() {
+  if (typeof window === 'undefined') return modelBases.map(normalizeModel)
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(modelsStorageKey) || 'null')
+    return (Array.isArray(stored) && stored.length ? stored : modelBases).map(normalizeModel)
+  } catch {
+    return modelBases.map(normalizeModel)
+  }
+}
 
 function Score({ value, label }) {
   return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
@@ -95,7 +133,7 @@ function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
   </article>
 }
 
-function OpportunityCard({ product, onAnalyze, onCreate }) {
+function OpportunityCard({ product, onAnalyze }) {
   const score = product.opportunityScore
   const dimensions = score?.dimensions || {}
   const scoreValue = key => dimensions[key]?.value ?? 0
@@ -105,10 +143,11 @@ function OpportunityCard({ product, onAnalyze, onCreate }) {
     <div className="opportunity-body">
       <div className="card-top"><span className="pill">{product.category}</span><span className="trend">{product.trend || 'Tendência não disponível'}</span></div>
       <h3>{product.name}</h3>
+      <div className="opportunity-price">{product.price !== null && product.price !== undefined ? `${product.currency === 'BRL' ? 'R$' : product.currency} ${Number(product.price).toFixed(2).replace('.', ',')}` : 'Preço não identificado'}{product.originalPrice !== null && product.originalPrice !== undefined && product.originalPrice > product.price && <small> de {product.currency === 'BRL' ? 'R$' : product.currency} {Number(product.originalPrice).toFixed(2).replace('.', ',')}</small>}</div>
       <div className="opportunity-score"><strong>{score?.score ?? product.opportunity}</strong><span>Opportunity Score</span><b>{score?.recommendation || 'Observe'}</b></div>
       <div className="opportunity-scores"><Score label="Trend" value={scoreValue('trend')} /><Score label="Visual" value={scoreValue('visual')} /><Score label="AI Video" value={scoreValue('aiVideoFeasibility')} /><Score label="Commercial" value={scoreValue('commercialPotential')} /><Score label="Saturation" value={scoreValue('saturation')} /></div>
       <p>{product.reason || score?.explanation}</p>
-      <div className="opportunity-actions"><button className="secondary" onClick={onAnalyze} type="button">Analisar produto</button><button className="primary" onClick={onCreate} type="button">Criar conteúdo</button></div>
+      <div className="opportunity-actions"><button className="primary" onClick={onAnalyze} type="button">Analisar com IA</button>{product.url && <a className="text-button" href={product.sourceMetadata?.affiliateUrl || product.url} target="_blank" rel="noreferrer">Ver produto</a>}</div>
     </div>
   </article>
 }
@@ -149,8 +188,8 @@ function Dashboard({
       </button>
       <button className="home-action-card" onClick={onOpenCreation} type="button">
         <Sparkles />
-        <strong>Criar conteúdo</strong>
-        <span>Escolha um produto e deixe a IA montar a estratégia.</span>
+          <strong>Escolher produto</strong>
+          <span>Entre no workspace depois de selecionar um produto.</span>
       </button>
       <button className="home-action-card" onClick={draftSnapshot ? onContinueDraft : onOpenContents} type="button">
         <Play />
@@ -218,8 +257,11 @@ function Radar({
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualError, setManualError] = useState('')
-  const [manualInput, setManualInput] = useState({ name: '', category: 'Casa', description: '', price: '', url: '', features: '' })
+  const [manualInput, setManualInput] = useState({ name: '', category: 'Casa', description: '', price: '', image: '', url: '', features: '' })
   const [productUrl, setProductUrl] = useState('')
+  const [importStatus, setImportStatus] = useState('idle')
+  const [importMessage, setImportMessage] = useState('')
+  const [importedSeed, setImportedSeed] = useState(null)
 
   const candidates = useMemo(() => createDiscoveryCandidates(productsList), [productsList])
   const filtered = useMemo(() => candidates
@@ -263,13 +305,50 @@ function Radar({
     return product.opportunityScore?.dimensions || {}
   }
 
+  const importProduct = async () => {
+    setImportStatus('loading')
+    setImportMessage('Importando produto...')
+    setManualOpen(false)
+    setManualError('')
+    setImportedSeed(null)
+    const result = await importProductFromUrl(productUrl)
+    if (!result.ok) {
+      setImportStatus('error')
+      setImportMessage(result.error.message)
+      return
+    }
+
+    if (result.requiresManual) {
+      const product = normalizeProduct(result.product)
+      setImportedSeed(product)
+      setManualInput(current => ({
+        ...current,
+        name: product.name,
+        category: product.category === 'Não identificada' ? 'Casa' : product.category,
+        description: product.description,
+        price: product.price ?? '',
+        image: product.image || '',
+        url: product.url,
+      }))
+      setManualOpen(true)
+      setImportStatus('partial')
+      setImportMessage(result.warnings?.join(' ') || 'Produto identificado, mas alguns dados não estão disponíveis.')
+      return
+    }
+
+    onAddProduct(result.product)
+    setProductUrl('')
+    setImportStatus('success')
+    setImportMessage('Produto importado e adicionado ao Radar.')
+  }
+
   return <div className="page">
     <header className="page-header"><div><span className="eyebrow">ENCONTRAR PRODUTOS</span><h1>🔥 Oportunidades encontradas pela IA</h1><p>A IA analisou tendências e encontrou produtos com potencial para virar conteúdo.</p></div><div className="radar-actions"><label className="search"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar produto..." aria-label="Buscar produto" /></label><button className="secondary" onClick={() => setManualOpen(current => !current)} type="button"><Plus size={16} /> Adicionar manual</button><button className="primary" onClick={refreshOpportunities} disabled={isRefreshing} type="button"><RefreshCw size={16} /> {isRefreshing ? 'Atualizando...' : 'Atualizar oportunidades'}</button></div></header>
-    <section className="radar-toolbar"><label>Categoria<select value={filter} onChange={event => setFilter(event.target.value)}><option>Todos</option><option>Casa</option><option>Tecnologia</option><option>Lifestyle</option></select></label><label>Ordenar<select value={sort} onChange={event => setSort(event.target.value)}><option value="opportunity">Melhor oportunidade</option><option value="trend">Tendência</option><option value="video">Potencial de vídeo</option><option value="commercial">Potencial comercial</option><option value="saturation">Menor saturação</option><option value="recent">Mais recentes</option></select></label><label>Score mínimo<select value={minScore} onChange={event => setMinScore(Number(event.target.value))}><option value="0">Todos</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label><label>Tendência<select value={trendFilter} onChange={event => setTrendFilter(event.target.value)}><option value="Todos">Todos</option><option value="70">70+</option><option value="85">85+</option></select></label><label>Vídeo IA<select value={videoFilter} onChange={event => setVideoFilter(event.target.value)}><option value="Todos">Todos</option><option value="75">75+</option><option value="90">90+</option></select></label><label>Saturação<select value={saturationFilter} onChange={event => setSaturationFilter(event.target.value)}><option value="Todos">Todos</option><option value="50">50+</option><option value="70">70+</option></select></label><label>Fonte<select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}><option value="Todos">Todos</option><option value="MOCK">MOCK</option><option value="MANUAL">MANUAL</option></select></label></section>
+    <section className="radar-toolbar"><label>Categoria<select value={filter} onChange={event => setFilter(event.target.value)}><option>Todos</option><option>Casa</option><option>Tecnologia</option><option>Lifestyle</option></select></label><label>Ordenar<select value={sort} onChange={event => setSort(event.target.value)}><option value="opportunity">Melhor oportunidade</option><option value="trend">Tendência</option><option value="video">Potencial de vídeo</option><option value="commercial">Potencial comercial</option><option value="saturation">Menor saturação</option><option value="recent">Mais recentes</option></select></label><label>Score mínimo<select value={minScore} onChange={event => setMinScore(Number(event.target.value))}><option value="0">Todos</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label><label>Tendência<select value={trendFilter} onChange={event => setTrendFilter(event.target.value)}><option value="Todos">Todos</option><option value="70">70+</option><option value="85">85+</option></select></label><label>Vídeo IA<select value={videoFilter} onChange={event => setVideoFilter(event.target.value)}><option value="Todos">Todos</option><option value="75">75+</option><option value="90">90+</option></select></label><label>Saturação<select value={saturationFilter} onChange={event => setSaturationFilter(event.target.value)}><option value="Todos">Todos</option><option value="50">50+</option><option value="70">70+</option></select></label><label>Fonte<select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}><option value="Todos">Todos</option><option value="MOCK">MOCK</option><option value="MANUAL">MANUAL</option><option value="TIKTOK SHOP">TIKTOK SHOP</option></select></label></section>
     <div className="radar-note"><Bot size={18} /><div><strong>{providerContext.label} {providerStatus === productProviderStatuses.notConnected ? 'indisponível' : 'ativo'}.</strong><span>{providerStatus === productProviderStatuses.notConnected ? 'Fonte externa indisponível. O Radar continua com oportunidades mock.' : 'Descoberta baseada em dados simulados, com justificativa e score explicáveis.'}</span>{productsError && <span>{productsError}</span>}</div></div>
-    {filtered.length ? <div className="opportunity-grid">{filtered.map(product => <OpportunityCard key={product.id} product={product} onAnalyze={() => onSelectProduct(product)} onCreate={() => onSelectProduct(product)} />)}</div> : <div className="empty-state"><Search size={28} /><strong>Nenhuma oportunidade encontrada</strong><span>Ajuste os filtros ou atualize as oportunidades.</span></div>}
-    <section className="panel radar-input-panel"><div className="panel-heading"><div><span className="eyebrow">JÁ ENCONTROU UM PRODUTO?</span><h2>Cole o link do produto</h2><p>A URL é uma segunda opção. Se não conseguirmos ler a página, você pode preencher manualmente.</p></div><Search /></div><div className="radar-url-row"><input value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://..." aria-label="URL do produto" /><button className="secondary" onClick={async () => { const result = await importProductFromUrl(productUrl); setManualError(result.ok ? '' : result.error.message) }} type="button">Analisar produto</button></div>{manualError && <span className="form-error">{manualError}</span>}</section>
-    {manualOpen && <section className="panel radar-input-panel"><div className="panel-heading"><div><span className="eyebrow">ENTRADA MANUAL</span><h2>Adicionar produto</h2></div><Package /></div><div className="manual-product-grid">{[['name', 'Nome'], ['description', 'Descrição'], ['price', 'Preço'], ['url', 'URL'], ['features', 'Características']].map(([key, label]) => <label key={key}>{label}<input value={manualInput[key]} onChange={event => setManualInput(current => ({ ...current, [key]: event.target.value }))} placeholder={label} /></label>)}<label>Categoria<select value={manualInput.category} onChange={event => setManualInput(current => ({ ...current, category: event.target.value }))}>{['Casa', 'Tecnologia', 'Lifestyle'].map(item => <option key={item}>{item}</option>)}</select></label></div><button className="primary" onClick={() => { const result = createManualProduct({ ...manualInput, price: manualInput.price ? Number(manualInput.price) : null }); if (!result.ok) { setManualError(result.error.message); return } onAddProduct(result.product); setManualOpen(false); setManualError(''); setManualInput({ name: '', category: 'Casa', description: '', price: '', url: '', features: '' }) }} type="button"><Plus size={16} /> Salvar produto</button></section>}
+    {filtered.length ? <div className="opportunity-grid">{filtered.map(product => <OpportunityCard key={product.id} product={product} onAnalyze={() => onSelectProduct(product)} />)}</div> : <div className="empty-state"><Search size={28} /><strong>Nenhuma oportunidade encontrada</strong><span>Ajuste os filtros ou atualize as oportunidades.</span></div>}
+    <section className="panel radar-input-panel"><div className="panel-heading"><div><span className="eyebrow">IMPORTAÇÃO DE PRODUTO</span><h2>Cole o link da TikTok Shop</h2><p>A página é lida apenas com dados públicos. Se houver bloqueio, complete os campos manualmente.</p></div><Search /></div><div className="radar-url-row"><input value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://shop.tiktok.com/br/pdp/..." aria-label="URL do produto TikTok Shop" /><button className="secondary" onClick={importProduct} disabled={importStatus === 'loading'} type="button">{importStatus === 'loading' ? 'Importando...' : 'Importar produto'}</button></div>{importMessage && <span role={importStatus === 'error' ? 'alert' : 'status'} aria-live="polite" className={importStatus === 'error' ? 'form-error' : 'form-success'}>{importMessage}</span>}</section>
+    {manualOpen && <section className="panel radar-input-panel"><div className="panel-heading"><div><span className="eyebrow">IMPORTAÇÃO AUTOMÁTICA LIMITADA</span><h2>Complete os dados do produto</h2><p>O link original será preservado. Preencha o que não foi identificado.</p></div><Package /></div><div className="manual-product-grid">{[['name', 'Nome'], ['description', 'Descrição'], ['price', 'Preço'], ['image', 'Imagem'], ['url', 'URL'], ['features', 'Características']].map(([key, label]) => <label key={key}>{label}<input value={manualInput[key]} onChange={event => setManualInput(current => ({ ...current, [key]: event.target.value }))} placeholder={label} /></label>)}<label>Categoria<select value={manualInput.category} onChange={event => setManualInput(current => ({ ...current, category: event.target.value }))}>{['Casa', 'Tecnologia', 'Lifestyle'].map(item => <option key={item}>{item}</option>)}</select></label></div>{manualError && <span className="form-error">{manualError}</span>}<button className="primary" onClick={() => { const result = createManualProduct({ ...importedSeed, ...manualInput, image: manualInput.image || null, source: importedSeed?.source || productSources.manual, sourceMetadata: importedSeed?.sourceMetadata, price: manualInput.price ? Number(manualInput.price) : null }); if (!result.ok) { setManualError(result.error.message); return } onAddProduct(result.product); setManualOpen(false); setManualError(''); setImportedSeed(null); setImportStatus('success'); setImportMessage('Produto salvo no Radar.'); setManualInput({ name: '', category: 'Casa', description: '', price: '', image: '', url: '', features: '' }) }} type="button"><Plus size={16} /> Salvar produto no Radar</button></section>}
   </div>
 }
 
@@ -282,7 +361,23 @@ function Workflow({ currentStep }) {
   })}</div>
 }
 
-function CreativeDirector({ plan, strategyApproved, onApproveStrategy, onSelectStrategy }) {
+function CreativeDirector({ plan, strategyApproved, onApproveStrategy, onSelectStrategy, onOpenRadar }) {
+  const isBlocked = plan.qualityGate.state === 'BLOCKED'
+  const approvalLabel = strategyApproved
+    ? 'Estratégia aprovada'
+    : plan.qualityGate.state === 'READY'
+      ? 'Aprovar estratégia'
+      : plan.qualityGate.state === 'REVIEW'
+        ? 'Aprovar após revisão'
+        : 'Estratégia bloqueada'
+  const approvalMessage = strategyApproved
+    ? 'Conceitos visuais estão liberados para geração.'
+    : isBlocked
+      ? 'Revise os dados do produto antes de continuar.'
+      : plan.qualityGate.state === 'REVIEW'
+        ? 'Confira os pontos de revisão antes de liberar os conceitos.'
+        : 'A IA já decidiu o plano. Você só precisa aprovar para seguir.'
+
   return <section className="panel director-panel">
     <div className="panel-heading"><div><span className="eyebrow">RECOMENDAÇÃO DA IA • V0.9</span><h2>Estratégia recomendada</h2></div><Sparkles /></div>
     <div className="director-grid"><div><span className="director-label">OBJETIVO</span><strong>{plan.objective}</strong></div><div><span className="director-label">FORMATO</span><strong>{plan.formatLabel}</strong></div><div><span className="director-label">ÁUDIO</span><strong>{plan.videoStrategy.audioLabel}</strong></div><div><span className="director-label">CENAS</span><strong>{plan.sceneCount}</strong></div><div><span className="director-label">ORÇAMENTO</span><strong>{plan.budgetLabel}</strong></div><div><span className="director-label">DURAÇÃO</span><strong>{plan.duration}</strong></div><div><span className="director-label">AÇÃO</span><strong>{plan.action}</strong></div><div><span className="director-label">CTA</span><strong>{plan.cta}</strong></div></div>
@@ -292,7 +387,7 @@ function CreativeDirector({ plan, strategyApproved, onApproveStrategy, onSelectS
     <div className="director-recommendation"><Bot size={18} /><div><strong>Por que recomendamos isso?</strong><span>{plan.analysis.angleRecommendation}. {plan.rationale}</span></div><b>{plan.confidence}%</b></div>
     <div className="strategy-grid">{plan.strategies.map(strategy => <button key={strategy.id} className={plan.selectedStrategy?.id === strategy.id ? 'strategy-card active' : 'strategy-card'} onClick={() => onSelectStrategy?.(strategy.id)} type="button"><strong>{strategy.name}</strong><span>{strategy.hook}</span><small>Creative Score {strategy.creativeScore} • dificuldade {strategy.estimatedDifficulty}</small></button>)}</div>
     <div className={`quality-gate quality-gate-${plan.qualityGate.state.toLowerCase()}`}><div><span className="director-label">CREATIVE QUALITY GATE</span><strong>{plan.qualityGate.score}/100 • {plan.qualityGate.state}</strong></div><span>{plan.qualityGate.reason}</span><b>Campaign Score {plan.campaignScore.score}</b></div>
-    <div className="director-approval-row"><button className={strategyApproved ? 'secondary' : 'primary'} onClick={onApproveStrategy} type="button"><Check size={16} /> {strategyApproved ? 'Estratégia aprovada' : 'Aprovar estratégia'}</button><span>{strategyApproved ? 'Conceitos visuais estão liberados para geração.' : 'A IA já decidiu o plano. Você só precisa aprovar para seguir.'}</span></div>
+    <div className="director-approval-row"><button className={strategyApproved ? 'secondary' : 'primary'} onClick={onApproveStrategy} disabled={isBlocked || strategyApproved} type="button"><Check size={16} /> {approvalLabel}</button>{isBlocked && <button className="secondary" onClick={onOpenRadar} type="button">Completar dados</button>}<span>{approvalMessage}</span></div>
   </section>
 }
 
@@ -316,6 +411,10 @@ function ProductRequiredState({ title, description, onOpenRadar }) {
 
 function Campaigns({
   selectedProduct,
+  selectedModel,
+  models,
+  selectedModelId,
+  onSelectModel,
   selectedFormat,
   creationMode,
   setCreationMode,
@@ -362,7 +461,7 @@ function Campaigns({
   const recommendedFormat = recommendFormat(product, contentObjective)
 
   return <div className="page">
-    <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">V0.9 • PRODUÇÃO MOCK</span></header>
+    <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">PRODUTO • {product.sourceLabel}</span></header>
     <Workflow currentStep={currentStep} />
 
     <section className="panel creation-control-panel">
@@ -378,6 +477,8 @@ function Campaigns({
       <div className="mode-row">
         {creationModes.map(mode => <button key={mode.id} className={creationMode === mode.id ? 'filter active' : 'filter'} onClick={() => setCreationMode(mode.id)} type="button">{mode.label}</button>)}
       </div>
+
+      <label className="campaign-model-select">Modelo visual<select value={selectedModelId} onChange={event => onSelectModel(event.target.value)}>{models.filter(model => model.status === 'active').map(model => <option value={model.id} key={model.id}>{model.name}</option>)}</select><small>As referências selecionadas serão usadas nos prompts quando o provider suportar imagens de referência.</small></label>
 
       <div className="mode-description">
         {creationModes.find(mode => mode.id === creationMode)?.description}
@@ -420,7 +521,7 @@ function Campaigns({
       )}
     </section>
 
-    <CreativeDirector plan={plan} strategyApproved={strategyApproved} onApproveStrategy={onApproveStrategy} onSelectStrategy={onSelectStrategy} />
+    <CreativeDirector plan={plan} strategyApproved={strategyApproved} onApproveStrategy={onApproveStrategy} onSelectStrategy={onSelectStrategy} onOpenRadar={onOpenRadar} />
 
     {storyboardUnlocked && currentStep >= 4 && <>
       <section className="panel storyboard-panel" id="storyboard-panel">
@@ -432,7 +533,7 @@ function Campaigns({
 
       <VideoGenerationPanel
         product={product}
-        model={modelBase}
+        model={selectedModel}
         plan={plan}
         concepts={concepts}
         generatedImages={generatedImages}
@@ -460,6 +561,7 @@ function Campaigns({
 
 function Creatives({
   selectedProduct,
+  selectedModel,
   plan,
   currentStep,
   setCurrentStep,
@@ -493,7 +595,7 @@ function Creatives({
     <header className="page-header"><div><span className="eyebrow">CRIATIVOS</span><h1>Conceitos visuais</h1><p>{product.name} • {plan.formatLabel} • gere, revise e aprove antes do storyboard.</p></div><span className="mock-badge">IMAGENS • MOCK</span></header>
     <Workflow currentStep={Math.max(currentStep, 3)} />
     <div className="creative-banner"><Bot size={22} /><div><strong>Direção automática</strong><span>Os prompts são adaptados ao produto, formato e análise para gerar variações úteis no dia a dia.</span></div></div>
-    <VisualConceptsPanel product={product} model={modelBase} plan={plan} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} strategyApproved={strategyApproved} onResetStrategy={onReturnToStrategy} onConceptApprovalChange={onConceptApprovalChange} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} />
+    <VisualConceptsPanel product={product} model={selectedModel} plan={plan} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} strategyApproved={strategyApproved} onResetStrategy={onReturnToStrategy} onConceptApprovalChange={onConceptApprovalChange} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} />
     <div className="review-bar"><div><strong>{approvedCreatives.length} de {conceptsLength(plan)} criativos aprovados</strong><span>Somente aprovados avançam para storyboard e vídeo.</span></div><button className="primary" disabled={!strategyApproved || !approvedCreatives.length} onClick={() => { setCurrentStep(4); setPage('campanhas') }} type="button">Ir para storyboard <ChevronRight size={16} /></button></div>
   </div>
 }
@@ -539,6 +641,9 @@ export default function AppV04() {
   const [page, setPage] = useState('dashboard')
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [productsList, setProductsList] = useState([])
+  const [importedProducts, setImportedProducts] = useState(readStoredProducts)
+  const [models, setModels] = useState(readStoredModels)
+  const [selectedModelId, setSelectedModelId] = useState(() => readStoredModels()[0]?.id || '')
   const [productsStatus, setProductsStatus] = useState(productProviderStatuses.loading)
   const [productsError, setProductsError] = useState('')
   const [selectedFormat, setSelectedFormat] = useState('')
@@ -570,6 +675,31 @@ export default function AppV04() {
     toggleFavoriteProduct,
   } = useStudioMemory()
 
+  const selectedModel = models.find(model => model.id === selectedModelId) || models[0] || null
+
+  useEffect(() => {
+    window.localStorage.setItem(modelsStorageKey, JSON.stringify(models))
+  }, [models])
+
+  const saveModel = model => {
+    const normalizedModel = normalizeModel(model)
+    setModels(current => [normalizedModel, ...current.filter(item => item.id !== normalizedModel.id)])
+    setSelectedModelId(normalizedModel.id)
+  }
+
+  const toggleModel = modelId => {
+    setModels(current => current.map(model => model.id === modelId ? { ...model, status: model.status === 'active' ? 'inactive' : 'active' } : model))
+  }
+
+  const deleteModel = modelId => {
+    setModels(current => {
+      if (current.length <= 1) return current
+      const next = current.filter(model => model.id !== modelId)
+      if (selectedModelId === modelId) setSelectedModelId(next[0]?.id || '')
+      return next
+    })
+  }
+
   useEffect(() => {
     let active = true
 
@@ -584,7 +714,8 @@ export default function AppV04() {
           return
         }
 
-        setProductsList(response.products || [])
+        const storedIds = new Set(importedProducts.map(product => product.id))
+        setProductsList([...importedProducts, ...(response.products || []).filter(product => !storedIds.has(product.id))])
         setProductsStatus(response.status || productProviderStatuses.ready)
         setProductsError(response.error || '')
       } catch (error) {
@@ -603,7 +734,17 @@ export default function AppV04() {
     return () => {
       active = false
     }
-  }, [])
+  }, [importedProducts])
+
+  const addCatalogProduct = product => {
+    const normalizedProduct = normalizeProduct(product)
+    setImportedProducts(current => {
+      const next = [normalizedProduct, ...current.filter(item => item.id !== normalizedProduct.id)]
+      window.localStorage.setItem(importedProductsStorageKey, JSON.stringify(next))
+      return next
+    })
+    setProductsList(current => [normalizedProduct, ...current.filter(item => item.id !== normalizedProduct.id)])
+  }
 
   const analysis = useMemo(
     () => (selectedProduct ? analyzeProduct(selectedProduct, contentObjective) : null),
@@ -622,19 +763,19 @@ export default function AppV04() {
         return null
       }
 
-      return buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', modelBase, {
+      return buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, {
         objective: contentObjective,
         analysis,
         strategyId: selectedStrategyId,
       })
     },
-    [analysis, contentObjective, resolvedFormatId, selectedProduct, selectedStrategyId],
+    [analysis, contentObjective, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId],
   )
   const activeConcepts = useMemo(
     () => (selectedProduct && activePlan
-      ? createVisualConceptSet(selectedProduct, modelBase, activePlan.formatId)
+      ? createVisualConceptSet(selectedProduct, selectedModel, activePlan.formatId)
       : []),
-    [activePlan, selectedProduct],
+    [activePlan, selectedModel, selectedProduct],
   )
   const approvedVideoReference = useMemo(
     () => (activeConcepts.length
@@ -670,6 +811,7 @@ export default function AppV04() {
       productId: selectedProduct.id,
       productName: selectedProduct.name,
       selectedFormat,
+      selectedModelId,
       contentObjective,
       creationMode,
       currentStep,
@@ -690,7 +832,7 @@ export default function AppV04() {
         selectedVideo,
       }),
     })
-  }, [activePlan, approvedCreatives, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
+  }, [activePlan, approvedCreatives, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
 
   const resetMediaProgress = () => {
     setApprovedCreatives([])
@@ -758,6 +900,7 @@ export default function AppV04() {
 
       setSelectedProduct(response.product)
       setSelectedFormat(draftSnapshot.selectedFormat || '')
+      setSelectedModelId(draftSnapshot.selectedModelId || models[0]?.id || '')
       setContentObjective(draftSnapshot.contentObjective || 'Vender')
       setCreationMode(draftSnapshot.creationMode || 'assisted')
       setCurrentStep(draftSnapshot.currentStep || 2)
@@ -886,7 +1029,7 @@ export default function AppV04() {
       const videoInput = buildVideoGenerationInput({
         product: selectedProduct,
         plan: activePlan,
-        model: modelBase,
+        model: selectedModel,
         concepts: activeConcepts,
         approvedIndexes: approvedCreatives,
         generatedImages,
@@ -935,7 +1078,7 @@ export default function AppV04() {
       const videoInput = buildVideoGenerationInput({
         product: selectedProduct,
         plan: activePlan,
-        model: modelBase,
+        model: selectedModel,
         concepts: activeConcepts,
         approvedIndexes: approvedCreatives,
         generatedImages,
@@ -1020,13 +1163,14 @@ export default function AppV04() {
   }
 
   const content = {
-    dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
-    radar: <Radar productsList={productsList} providerContext={productProviderContext} providerStatus={productsStatus} productsError={productsError} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} onSelectProduct={selectProduct} onAddProduct={product => { setProductsList(current => [product, ...current]); setPage('radar') }} onRefreshProducts={async () => { const response = await getProducts(); setProductsList(response.products || []); setProductsStatus(response.status || productProviderStatuses.ready); setProductsError(response.error || '') }} />,
-    campanhas: <Campaigns selectedProduct={selectedProduct} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} />,
-    criativos: <Creatives selectedProduct={selectedProduct} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
+    dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('radar')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
+    radar: <Radar productsList={productsList} providerContext={productProviderContext} providerStatus={productsStatus} productsError={productsError} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} onSelectProduct={selectProduct} onAddProduct={product => { addCatalogProduct(product); setPage('radar') }} onRefreshProducts={async () => { const response = await getProducts(); const storedIds = new Set(importedProducts.map(product => product.id)); setProductsList([...importedProducts, ...(response.products || []).filter(product => !storedIds.has(product.id))]); setProductsStatus(response.status || productProviderStatuses.ready); setProductsError(response.error || '') }} />,
+    campanhas: <Campaigns selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} />,
+    criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} />,
-    configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={modelBases} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
+    modelos: <ModelLibraryPage models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} onSaveModel={saveModel} onToggleModel={toggleModel} onDeleteModel={deleteModel} />,
+    configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
   }[page] || <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />
 
   return <div className="app-shell">

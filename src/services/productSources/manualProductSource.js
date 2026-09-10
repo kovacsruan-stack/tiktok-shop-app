@@ -31,8 +31,12 @@ export function createManualProduct(input = {}) {
       ...input,
       id: input.id || `manual-${Date.now()}`,
       name,
-      source: productSources.manual || 'manual',
-      sourceMetadata: { providerStatus: 'manual', enteredBy: 'user' },
+      source: input.source || productSources.manual,
+      sourceMetadata: {
+        ...(input.sourceMetadata || {}),
+        providerStatus: input.sourceMetadata?.providerStatus || 'manual',
+        enteredBy: 'user',
+      },
       status: 'Em análise',
       reason: input.description || 'Produto adicionado manualmente para análise.',
       benefits: input.features ? String(input.features).split(',').map(item => item.trim()).filter(Boolean) : [],
@@ -42,6 +46,10 @@ export function createManualProduct(input = {}) {
 
 export function createUrlProductFallback(url) {
   const normalizedUrl = String(url || '').trim()
+  if (!normalizedUrl) {
+    return { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'url', retryable: false } }
+  }
+
   if (!/^https?:\/\/\S+$/i.test(normalizedUrl)) {
     return { ok: false, error: { code: 'INVALID_PRODUCT_URL', message: 'Cole uma URL válida começando com http:// ou https://.', provider: 'url', retryable: false } }
   }
@@ -49,8 +57,8 @@ export function createUrlProductFallback(url) {
   return {
     ok: false,
     error: {
-      code: 'URL_EXTRACTION_UNAVAILABLE',
-      message: 'Não foi possível extrair este produto automaticamente. Use a entrada manual para continuar.',
+      code: 'INVALID_PRODUCT_SOURCE',
+      message: 'Esse link não parece ser da TikTok Shop.',
       provider: 'url',
       retryable: false,
     },

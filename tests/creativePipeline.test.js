@@ -7,6 +7,7 @@ import { buildCreativePlan } from '../src/data/creativeDirector'
 import { buildCreativeVideoPrompt } from '../src/services/promptEngine'
 import { createCampaign, campaignStatuses } from '../src/data/campaignBuilder'
 import { createLearningEvent, learningEventTypes } from '../src/services/learningEngine'
+import { buildVisualPrompt } from '../src/data/promptLibrary'
 
 const product = {
   id: 'test-product',
@@ -63,6 +64,18 @@ describe('creative pipeline', () => {
     expect(prompt).toContain('Mini aspirador')
     expect(prompt).toContain('farelos')
     expect(prompt).toContain('Cena 1')
+  })
+
+  it('inclui modelo e regras de referência no prompt visual', () => {
+    const prompt = buildVisualPrompt({
+      product,
+      model: { name: 'Modelo Lifestyle', references: [{ id: 'ref-1' }], rules: ['preservar identidade'] },
+      scene: 'Produto em uso',
+    })
+
+    expect(prompt).toContain('Modelo Lifestyle')
+    expect(prompt).toContain('1 referência(s) visual(is)')
+    expect(prompt).toContain('preservar identidade')
   })
 
   it('cria campanha em DRAFT e evento estruturado', () => {
