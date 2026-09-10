@@ -2,10 +2,13 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getStore } from '@netlify/blobs'
 
 const serverDir = path.dirname(fileURLToPath(import.meta.url))
 const dataDir = path.join(serverDir, '..', '.data')
 const secretsFile = path.join(dataDir, 'provider-secrets.enc')
+const blobStoreName = 'achados-em-1-min-provider-secrets'
+const blobKey = 'credentials'
 const algorithm = 'aes-256-gcm'
 const keyLength = 32
 const saltLength = 16
@@ -27,19 +30,59 @@ function deriveKey(salt) {
   return crypto.scryptSync(getMasterKey(), salt, keyLength)
 }
 
+function isNetlifyRuntime() {
+  return Boolean(process.env.NETLIFY || process.env.NETLIFY_RUNTIME)
+}
+
+function decryptStore(encoded) {
+  const payload = JSON.parse(encoded)
+  const salt = Buffer.from(payload.salt, 'base64')
+  const iv = Buffer.from(payload.iv, 'base64')
+  const tag = Buffer.from(payload.tag, 'base64')
+  const encrypted = Buffer.from(payload.data, 'base64')
+  const decipher = crypto.createDecipheriv(algorithm, deriveKey(salt), iv)
+  decipher.setAuthTag(tag)
+  const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
+  const parsed = JSON.parse(plaintext)
+  return parsed && typeof parsed === 'object' ? parsed : {}
+}
+
+function encryptStore(store) {
+  const salt = crypto.randomBytes(saltLength)
+  const iv = crypto.randomBytes(ivLength)
+  const cipher = crypto.createCipheriv(algorithm, deriveKey(salt), iv)
+  const plaintext = Buffer.from(JSON.stringify(store), 'utf8')
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()])
+  return JSON.stringify({
+    version: 1,
+    algorithm,
+    salt: salt.toString('base64'),
+    iv: iv.toString('base64'),
+    tag: cipher.getAuthTag().toString('base64'),
+    data: encrypted.toString('base64'),
+  })
+}
+
 async function readStore() {
+  getMasterKey()
+
+  if (isNetlifyRuntime()) {
+    try {
+      const store = getStore(blobStoreName)
+      const encoded = await store.get(blobKey)
+      return encoded ? decryptStore(encoded) : {}
+    } catch (error) {
+      if (error.code === 'PROVIDER_SECRET_KEY_MISSING') throw error
+      const wrapped = new Error('Não foi possível ler o armazenamento seguro de credenciais no Netlify Blobs.')
+      wrapped.status = 500
+      wrapped.code = 'PROVIDER_SECRET_STORE_READ_ERROR'
+      throw wrapped
+    }
+  }
+
   try {
     const encoded = await fs.readFile(secretsFile, 'utf8')
-    const payload = JSON.parse(encoded)
-    const salt = Buffer.from(payload.salt, 'base64')
-    const iv = Buffer.from(payload.iv, 'base64')
-    const tag = Buffer.from(payload.tag, 'base64')
-    const encrypted = Buffer.from(payload.data, 'base64')
-    const decipher = crypto.createDecipheriv(algorithm, deriveKey(salt), iv)
-    decipher.setAuthTag(tag)
-    const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
-    const parsed = JSON.parse(plaintext)
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    return decryptStore(encoded)
   } catch (error) {
     if (error.code === 'ENOENT') return {}
     if (error.code === 'PROVIDER_SECRET_KEY_MISSING') throw error
@@ -51,21 +94,16 @@ async function readStore() {
 }
 
 async function writeStore(store) {
+  const encoded = encryptStore(store)
+
+  if (isNetlifyRuntime()) {
+    const netlifyStore = getStore(blobStoreName)
+    await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
+    return
+  }
+
   await fs.mkdir(dataDir, { recursive: true })
-  const salt = crypto.randomBytes(saltLength)
-  const iv = crypto.randomBytes(ivLength)
-  const cipher = crypto.createCipheriv(algorithm, deriveKey(salt), iv)
-  const plaintext = Buffer.from(JSON.stringify(store), 'utf8')
-  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()])
-  const payload = JSON.stringify({
-    version: 1,
-    algorithm,
-    salt: salt.toString('base64'),
-    iv: iv.toString('base64'),
-    tag: cipher.getAuthTag().toString('base64'),
-    data: encrypted.toString('base64'),
-  })
-  await fs.writeFile(secretsFile, payload, { mode: 0o600 })
+  await fs.writeFile(secretsFile, encoded, { mode: 0o600 })
 }
 
 export function isSupportedProvider(providerId) {
