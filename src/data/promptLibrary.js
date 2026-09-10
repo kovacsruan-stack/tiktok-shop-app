@@ -251,6 +251,8 @@ export function buildVisualPrompt({
     model?.name,
     'modelo base',
   )
+  const referenceCount = model?.references?.length || 0
+  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
 
   const category = clean(
     product?.category,
@@ -260,7 +262,7 @@ export function buildVisualPrompt({
   return [
     'Criar uma imagem vertical 9:16 para conteúdo UGC de descoberta de produto.',
     `Produto: ${productName}. Categoria: ${category}.`,
-    `Modelo: ${modelName}. Preservar a identidade visual e a aparência aprovadas do modelo base.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Regras de consistência: ${consistencyRules}.`,
     `Cena: ${scene}.`,
     `Formato: ${format.label}. ${format.framing}.`,
     `Ação: ${format.action}.`,
@@ -281,6 +283,15 @@ export function buildVideoPrompt({
   action,
   dialogue = '',
   sceneDescription = '',
+  environment = '',
+  framing = '',
+  lighting = '',
+  style = '',
+  duration = '',
+  aspectRatio = '9:16',
+  audioMode = 'native',
+  cameraMotion = '',
+  consistencyNotes = [],
 }) {
   const productName = clean(
     product?.name,
@@ -291,6 +302,8 @@ export function buildVideoPrompt({
     model?.name,
     'modelo base',
   )
+  const referenceCount = model?.references?.length || 0
+  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
 
   const format =
     formatDirections[formatId] ||
@@ -311,15 +324,29 @@ export function buildVideoPrompt({
       : ''
 
   return [
-    `Criar vídeo vertical 9:16 de UGC para ${productName}.`,
-    `Modelo: ${modelName}. Formato: ${format.label}.`,
+    `Criar vídeo vertical ${aspectRatio} de UGC para ${productName}.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Formato: ${format.label}. Regras de consistência: ${consistencyRules}.`,
     'A imagem fornecida é a primeira frame e a fonte de verdade visual.',
     `Cena: ${sceneDescription || format.action}.`,
     `Ação: ${movement}.`,
+    environment ? `Ambiente: ${environment}.` : '',
+    framing ? `Enquadramento: ${framing}.` : '',
+    lighting ? `Iluminação: ${lighting}.` : '',
+    style ? `Estilo visual: ${style}.` : '',
+    duration ? `Duração desejada: ${duration}.` : '',
+    cameraMotion ? `Movimento de câmera: ${cameraMotion}.` : '',
     'Preservar produto, identidade, roupa, ambiente, iluminação, perspectiva e composição.',
     strategy.rules.join('. '),
     speechLine,
     `Áudio: ${strategy.audioDescription}.`,
+    audioMode === 'native'
+      ? 'Usar áudio nativo do modelo quando houver fala ou sons naturais da ação.'
+      : audioMode === 'none'
+        ? 'Não adicionar áudio.'
+        : 'Preparar o vídeo para áudio separado em etapa futura.',
+    consistencyNotes.length
+      ? `Restrições de consistência: ${consistencyNotes.join('; ')}.`
+      : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -349,6 +376,10 @@ export function buildVisualConcepts({
       formatId,
       variation:
         variations[index % variations.length].label,
+      lighting:
+        variations[index % variations.length].lighting,
+      style:
+        variations[index % variations.length].style,
       framing: (
         formatDirections[formatId] ||
         formatDirections['uso-real']
