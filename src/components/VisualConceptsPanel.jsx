@@ -55,6 +55,8 @@ export default function VisualConceptsPanel({
     return ''
   }
 
+  const fallbackImages = generatedImages.filter(image => image.generationSource === 'mock-fallback')
+
   const copyText = async text => {
     if (!text) return
     try {
@@ -259,6 +261,9 @@ export default function VisualConceptsPanel({
       {generationStatus === generationStatuses.idle && (
         <div className="generation-result"><Eye size={17} /><div><strong>{generationSummary.total} conceito(s) prontos para geração</strong><span>Gere as imagens primeiro. A aprovação individual só fica liberada depois que cada imagem existir de fato.</span></div></div>
       )}
+      {fallbackImages.length > 0 && (
+        <div className="generation-result"><Sparkles size={17} /><div><strong>{fallbackImages.length} imagem(ns) estão em mock de segurança</strong><span>A geração real será tentada primeiro. Se o provider falhar, o conceito recebe um mock contextual para o fluxo continuar sem ficar vazio.</span></div></div>
+      )}
       {error && <div className="generation-error">{error}</div>}
       <div className="visual-concepts-grid">
         {concepts.map(concept => {
@@ -276,6 +281,8 @@ export default function VisualConceptsPanel({
                 <div className="visual-concept-topline"><span className="pill">0{concept.index + 1}</span><strong>{concept.variation}</strong><b>{concept.score}%</b></div>
                 <h3>{concept.scene}</h3>
                 <p>{concept.framing}</p>
+                {generated?.generationSource === 'mock-fallback' && <small className="concept-version-note">⚠️ Mock de segurança • {generated.fallbackReason}</small>}
+                {generated?.generationSource === 'provider' && <small className="concept-version-note">✓ Imagem gerada pelo provider</small>}
                 {versionCount > 0 && <small className="concept-version-note">Versões geradas: {versionCount} • atual v{generated?.version || 1}</small>}
                 <button className={isApproved ? 'primary full' : 'secondary full'} onClick={() => toggleApproval(concept.index)} disabled={!canApprove} type="button">
                   {isApproved ? <><Check size={15} /> Aprovado</> : generatedSource ? 'Aprovar conceito' : 'Gere a imagem primeiro'}
