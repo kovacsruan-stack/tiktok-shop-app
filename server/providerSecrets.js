@@ -91,7 +91,7 @@ async function writeStore(store) {
       const netlifyStore = getStore(blobStoreName)
       await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
       return
-    } catch (error) {
+    } catch {
       const wrapped = new Error('Não foi possível salvar as credenciais no Netlify Blobs. Verifique se o armazenamento do site está disponível.')
       wrapped.status = 500
       wrapped.code = 'PROVIDER_SECRET_STORE_WRITE_ERROR'
