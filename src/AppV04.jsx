@@ -19,7 +19,6 @@ import {
   TrendingUp,
   UserRound,
   Video,
-  X,
   Zap,
 } from 'lucide-react'
 import { formats, modelBase, products } from './data/mockData'
