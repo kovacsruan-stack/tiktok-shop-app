@@ -1,4 +1,6 @@
-export const products = [
+import { analyzeOpportunity } from './opportunityScore'
+
+const rawProducts = [
   {
     id: 'mini-aspirador',
     name: 'Mini aspirador portátil',
@@ -60,6 +62,8 @@ export const products = [
     reason: 'Boa oportunidade comercial, porém com menor velocidade de tendência.',
   },
 ]
+
+export const products = rawProducts.map(analyzeOpportunity)
 
 export const formats = [
   { id: 'pov', name: 'POV', description: 'Primeira pessoa, produto em ação', icon: 'Eye' },
