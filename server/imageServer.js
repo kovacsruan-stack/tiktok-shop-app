@@ -1,50 +1,123 @@
 import http from 'node:http'
 import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from './mediaHandlers.js'
 import { extractTikTokProduct } from './productImport.js'
+import { getProviderSecret, isSupportedProvider, listProviderSecrets, removeProviderSecret, saveProviderSecret } from './providerSecrets.js'
 
 const port = Number(process.env.PORT || 8787)
 
 function sendJson(response, status, payload) {
-  response.writeHead(status, { 'Content-Type': 'application/json' })
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+  })
   response.end(JSON.stringify(payload))
 }
 
-const server = http.createServer(async (request, response) => {
-  const isVideoStatus = request.method === 'GET' && (
-    request.url.startsWith('/api/video/status') ||
-    request.url.startsWith('/api/video/generate')
-  )
-  const isMediaPost = request.method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(request.url)
-  const isProductImport = request.method === 'POST' && request.url === '/api/product/import'
+async function readJsonBody(request) {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const rawBody = Buffer.concat(chunks).toString('utf8')
+  return rawBody ? JSON.parse(rawBody) : {}
+}
 
-  if (!isVideoStatus && !isMediaPost && !isProductImport) {
+async function buildRuntimeEnv() {
+  const [openaiKey, googleKey] = await Promise.all([
+    getProviderSecret('openai'),
+    getProviderSecret('google'),
+  ])
+
+  return {
+    ...process.env,
+    OPENAI_API_KEY: openaiKey || process.env.OPENAI_API_KEY || '',
+    GEMINI_API_KEY: googleKey || process.env.GEMINI_API_KEY || '',
+  }
+}
+
+async function testProvider(providerId, apiKey) {
+  if (providerId === 'openai') {
+    const result = await fetch('https://api.openai.com/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    })
+    return { ok: result.ok, status: result.status }
+  }
+
+  if (providerId === 'google') {
+    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
+      headers: { 'x-goog-api-key': apiKey },
+    })
+    return { ok: result.ok, status: result.status }
+  }
+
+  return { ok: false, status: 400 }
+}
+
+const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url, `http://localhost:${port}`)
+  const isVideoStatus = request.method === 'GET' && (
+    url.pathname === '/api/video/status' ||
+    url.pathname === '/api/video/generate'
+  )
+  const isMediaPost = request.method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(url.pathname)
+  const isProductImport = request.method === 'POST' && url.pathname === '/api/product/import'
+  const isProviderList = request.method === 'GET' && url.pathname === '/api/providers'
+  const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
+  const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
+  const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
+
+  if (!isVideoStatus && !isMediaPost && !isProductImport && !isProviderList && !isProviderSave && !isProviderTest && !isProviderDelete) {
     return sendJson(response, 404, { error: 'Rota não encontrada.' })
   }
 
   try {
+    if (isProviderList) {
+      return sendJson(response, 200, { ok: true, providers: await listProviderSecrets() })
+    }
+
+    if (isProviderSave) {
+      const body = await readJsonBody(request)
+      const providerId = String(body.providerId || '')
+      await saveProviderSecret(providerId, body.apiKey)
+      return sendJson(response, 200, { ok: true, providerId })
+    }
+
+    if (isProviderTest) {
+      const body = await readJsonBody(request)
+      const providerId = String(body.providerId || '')
+      if (!isSupportedProvider(providerId)) return sendJson(response, 400, { ok: false, error: { code: 'UNSUPPORTED_PROVIDER', message: 'Provider não suportado.' } })
+      const apiKey = String(body.apiKey || await getProviderSecret(providerId) || '').trim()
+      if (!apiKey) return sendJson(response, 400, { ok: false, error: { code: 'PROVIDER_KEY_MISSING', message: 'Nenhuma API Key configurada.' } })
+      const result = await testProvider(providerId, apiKey)
+      return sendJson(response, result.ok ? 200 : result.status, {
+        ok: result.ok,
+        providerId,
+        error: result.ok ? undefined : { code: 'PROVIDER_AUTH_ERROR', message: 'A API Key foi rejeitada pelo provider.' },
+      })
+    }
+
+    if (isProviderDelete) {
+      const providerId = decodeURIComponent(url.pathname.split('/').pop() || '')
+      await removeProviderSecret(providerId)
+      return sendJson(response, 200, { ok: true, providerId })
+    }
+
+    const runtimeEnv = await buildRuntimeEnv()
+
     if (isVideoStatus) {
-      const interactionId = new URL(request.url, `http://localhost:${port}`).searchParams.get('interactionId')
-      const result = await handleVideoStatus(interactionId, process.env)
+      const interactionId = url.searchParams.get('interactionId')
+      const result = await handleVideoStatus(interactionId, runtimeEnv)
       return sendJson(response, result.status, result.payload)
     }
 
-    const chunks = []
-
-    for await (const chunk of request) {
-      chunks.push(chunk)
-    }
-
-    const rawBody = Buffer.concat(chunks).toString('utf8')
-    const body = rawBody ? JSON.parse(rawBody) : {}
+    const body = await readJsonBody(request)
     if (isProductImport) {
       if (!body.url) return sendJson(response, 400, { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } })
       const result = await extractTikTokProduct(body.url)
       return sendJson(response, result.ok ? 200 : 400, result)
     }
 
-    const result = request.url === '/api/images/generate'
-      ? await handleImageGeneration(body, process.env)
-      : await handleVideoGeneration(body, process.env)
+    const result = url.pathname === '/api/images/generate'
+      ? await handleImageGeneration(body, runtimeEnv)
+      : await handleVideoGeneration(body, runtimeEnv)
 
     return sendJson(response, result.status, result.payload)
   } catch (error) {
