@@ -1,33 +1,54 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { getStore } from '@netlify/blobs'
 
-const serverDir = path.dirname(fileURLToPath(import.meta.url))
-const dataDir = path.join(serverDir, '..', '.data')
-const secretsFile = path.join(dataDir, 'provider-secrets.enc')
-const blobStoreName = 'achados-em-1-min-provider-secrets'
-const blobKey = 'credentials'
+const dataDir = path.resolve(process.env.PROVIDER_SECRET_DATA_DIR || '.data')
+const filePath = path.join(dataDir, 'provider-secrets.enc')
+const blobStoreName = process.env.PROVIDER_SECRET_BLOB_STORE || 'provider-secrets'
+const blobKey = process.env.PROVIDER_SECRET_BLOB_KEY || 'providers.enc'
 const algorithm = 'aes-256-gcm'
-const keyLength = 32
-const saltLength = 16
-const ivLength = 12
-const allowedProviders = new Set(['openai', 'google'])
 
-function getMasterKey() {
-  const secret = String(process.env.PROVIDER_SECRET_KEY || '')
-  if (secret.length < 32) {
-    const error = new Error('PROVIDER_SECRET_KEY precisa ter pelo menos 32 caracteres.')
+function getSecretKey() {
+  const raw = process.env.PROVIDER_SECRET_KEY
+  if (!raw || raw.length < 32) {
+    const error = new Error('PROVIDER_SECRET_KEY não configurada ou muito curta.')
     error.status = 500
     error.code = 'PROVIDER_SECRET_KEY_MISSING'
     throw error
   }
-  return secret
+
+  return crypto.createHash('sha256').update(raw).digest()
 }
 
-function deriveKey(salt) {
-  return crypto.scryptSync(getMasterKey(), salt, keyLength)
+function encryptStore(store) {
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv(algorithm, getSecretKey(), iv)
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(store), 'utf8'), cipher.final()])
+  const authTag = cipher.getAuthTag()
+
+  return JSON.stringify({
+    version: 1,
+    iv: iv.toString('base64'),
+    authTag: authTag.toString('base64'),
+    data: encrypted.toString('base64'),
+  })
+}
+
+function decryptStore(payload) {
+  const parsed = JSON.parse(payload)
+  const decipher = crypto.createDecipheriv(
+    algorithm,
+    getSecretKey(),
+    Buffer.from(parsed.iv, 'base64'),
+  )
+  decipher.setAuthTag(Buffer.from(parsed.authTag, 'base64'))
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(parsed.data, 'base64')),
+    decipher.final(),
+  ])
+
+  return JSON.parse(decrypted.toString('utf8'))
 }
 
 function useNetlifyBlobs() {
@@ -38,46 +59,15 @@ function useNetlifyBlobs() {
     || Boolean(process.env.DEPLOY_PRIME_URL)
 }
 
-function decryptStore(encoded) {
-  const payload = JSON.parse(encoded)
-  const salt = Buffer.from(payload.salt, 'base64')
-  const iv = Buffer.from(payload.iv, 'base64')
-  const tag = Buffer.from(payload.tag, 'base64')
-  const encrypted = Buffer.from(payload.data, 'base64')
-  const decipher = crypto.createDecipheriv(algorithm, deriveKey(salt), iv)
-  decipher.setAuthTag(tag)
-  const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
-  const parsed = JSON.parse(plaintext)
-  return parsed && typeof parsed === 'object' ? parsed : {}
-}
-
-function encryptStore(store) {
-  const salt = crypto.randomBytes(saltLength)
-  const iv = crypto.randomBytes(ivLength)
-  const cipher = crypto.createCipheriv(algorithm, deriveKey(salt), iv)
-  const plaintext = Buffer.from(JSON.stringify(store), 'utf8')
-  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()])
-  return JSON.stringify({
-    version: 1,
-    algorithm,
-    salt: salt.toString('base64'),
-    iv: iv.toString('base64'),
-    tag: cipher.getAuthTag().toString('base64'),
-    data: encrypted.toString('base64'),
-  })
-}
-
 async function readStore() {
-  getMasterKey()
-
   if (useNetlifyBlobs()) {
     try {
-      const store = getStore(blobStoreName)
-      const encoded = await store.get(blobKey)
+      const netlifyStore = getStore(blobStoreName)
+      const encoded = await netlifyStore.get(blobKey)
       return encoded ? decryptStore(encoded) : {}
     } catch (error) {
-      if (error.code === 'PROVIDER_SECRET_KEY_MISSING') throw error
-      const wrapped = new Error('Não foi possível ler o armazenamento seguro de credenciais no Netlify Blobs.')
+      if (error?.code === 'BLOB_NOT_FOUND') return {}
+      const wrapped = new Error('Não foi possível ler as credenciais do Netlify Blobs. Verifique se o armazenamento do site está disponível.')
       wrapped.status = 500
       wrapped.code = 'PROVIDER_SECRET_STORE_READ_ERROR'
       throw wrapped
@@ -85,15 +75,11 @@ async function readStore() {
   }
 
   try {
-    const encoded = await fs.readFile(secretsFile, 'utf8')
+    const encoded = await fs.readFile(filePath, 'utf8')
     return decryptStore(encoded)
   } catch (error) {
-    if (error.code === 'ENOENT') return {}
-    if (error.code === 'PROVIDER_SECRET_KEY_MISSING') throw error
-    const wrapped = new Error('Não foi possível ler o armazenamento seguro de credenciais.')
-    wrapped.status = 500
-    wrapped.code = 'PROVIDER_SECRET_STORE_READ_ERROR'
-    throw wrapped
+    if (error?.code === 'ENOENT') return {}
+    throw error
   }
 }
 
@@ -114,47 +100,33 @@ async function writeStore(store) {
   }
 
   await fs.mkdir(dataDir, { recursive: true })
-  await fs.writeFile(secretsFile, encoded, { mode: 0o600 })
-}
-
-export function isSupportedProvider(providerId) {
-  return allowedProviders.has(providerId)
+  await fs.writeFile(filePath, encoded, 'utf8')
 }
 
 export async function listProviderSecrets() {
   const store = await readStore()
-  return Object.fromEntries(Object.keys(store).map(id => [id, { configured: Boolean(store[id]) }]))
+  return Object.entries(store).map(([id, value]) => ({
+    id,
+    configured: Boolean(value?.key),
+    updatedAt: value?.updatedAt || null,
+  }))
 }
 
 export async function getProviderSecret(providerId) {
-  if (!isSupportedProvider(providerId)) return ''
   const store = await readStore()
-  return String(store[providerId] || '')
+  return store[providerId]?.key || null
 }
 
-export async function saveProviderSecret(providerId, apiKey) {
-  if (!isSupportedProvider(providerId)) {
-    const error = new Error('Provider não suportado para credencial segura.')
-    error.status = 400
-    error.code = 'UNSUPPORTED_PROVIDER'
-    throw error
-  }
-
-  const value = String(apiKey || '').trim()
-  if (value.length < 8) {
-    const error = new Error('API Key inválida ou vazia.')
-    error.status = 400
-    error.code = 'INVALID_PROVIDER_KEY'
-    throw error
-  }
-
+export async function setProviderSecret(providerId, key) {
   const store = await readStore()
-  store[providerId] = value
+  store[providerId] = {
+    key,
+    updatedAt: new Date().toISOString(),
+  }
   await writeStore(store)
 }
 
-export async function removeProviderSecret(providerId) {
-  if (!isSupportedProvider(providerId)) return
+export async function deleteProviderSecret(providerId) {
   const store = await readStore()
   delete store[providerId]
   await writeStore(store)
