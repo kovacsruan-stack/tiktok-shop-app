@@ -1,3 +1,5 @@
+import { buildVisualConcepts } from './promptLibrary'
+
 export const creativeDirectorRules = {
   pov: ['Problema', 'Produto entra em cena', 'Uso em primeira pessoa', 'Resultado + CTA'],
   movimento: ['Hook visual', 'Revelação', 'Movimento + benefício', 'CTA'],
@@ -6,15 +8,23 @@ export const creativeDirectorRules = {
   zoom: ['Detalhe', 'Função', 'Benefício', 'CTA'],
 }
 
-export function buildCreativePlan(product, formatId = 'uso-real') {
+export function buildCreativePlan(product, formatId = 'uso-real', model) {
   const scenes = creativeDirectorRules[formatId] || creativeDirectorRules['uso-real']
   const saturation = product.saturation ?? 50
   const opportunity = product.opportunity ?? 50
+  const visualConcepts = buildVisualConcepts({
+    product,
+    model,
+    formatId,
+    scenes,
+  })
+
   return {
     formatId,
     duration: opportunity >= 85 ? '15–20s' : '20–30s',
     hook: formatId === 'pov' ? 'Começar em primeira pessoa com o problema já acontecendo' : 'Mostrar o problema antes de apresentar a solução',
     scenes,
+    visualConcepts,
     speech: false,
     narration: true,
     framing: '9:16, produto visível cedo',
