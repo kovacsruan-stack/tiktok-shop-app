@@ -77,7 +77,10 @@ export default function ProductManager() {
     const next = [normalized, ...products.filter(item => item.id !== normalized.id)]
     setProducts(next)
     saveProducts(next)
-    window.location.reload()
+    setOpen(false)
+    setUrl('')
+    setForm(emptyForm)
+    setStatus('Produto salvo no catálogo.')
   }
 
   const handleLinkImport = async () => {
@@ -121,10 +124,11 @@ export default function ProductManager() {
       setStatus('Informe o nome do produto.')
       return
     }
+    const parsedPrice = String(form.price).trim().replace(',', '.')
     const result = createManualProduct({
       ...form,
       name: form.name.trim(),
-      price: form.price ? Number(form.price) : null,
+      price: parsedPrice ? Number(parsedPrice) : null,
       image: form.image || null,
       features: form.features.split(',').map(item => item.trim()).filter(Boolean),
     })
@@ -139,7 +143,7 @@ export default function ProductManager() {
     const next = products.filter(product => product.id !== id)
     setProducts(next)
     saveProducts(next)
-    window.location.reload()
+    setStatus('Produto removido do catálogo.')
   }
 
   return <>
