@@ -1,6 +1,7 @@
 import http from 'node:http'
 import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from './mediaHandlers.js'
 import { extractTikTokProduct } from './productImport.js'
+import { buildTikTokAuthorizationUrl, getTikTokConnectionStatus, handleTikTokCallback } from './tiktokAuth.js'
 import { getProviderSecret, isSupportedProvider, listProviderSecrets, removeProviderSecret, saveProviderSecret } from './providerSecrets.js'
 
 const port = Number(process.env.PORT || 8787)
@@ -11,6 +12,11 @@ function sendJson(response, status, payload) {
     'Cache-Control': 'no-store',
   })
   response.end(JSON.stringify(payload))
+}
+
+function redirect(response, location) {
+  response.writeHead(302, { Location: location, 'Cache-Control': 'no-store' })
+  response.end()
 }
 
 async function readJsonBody(request) {
@@ -62,12 +68,39 @@ const server = http.createServer(async (request, response) => {
   const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
   const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
+  const isTikTokAuthorize = request.method === 'GET' && url.pathname === '/api/tiktok/authorize'
+  const isTikTokCallback = request.method === 'GET' && url.pathname === '/api/tiktok/callback'
+  const isTikTokStatus = request.method === 'GET' && url.pathname === '/api/tiktok/status'
 
-  if (!isVideoStatus && !isMediaPost && !isProductImport && !isProviderList && !isProviderSave && !isProviderTest && !isProviderDelete) {
+  if (!isVideoStatus && !isMediaPost && !isProductImport && !isProviderList && !isProviderSave && !isProviderTest && !isProviderDelete && !isTikTokAuthorize && !isTikTokCallback && !isTikTokStatus) {
     return sendJson(response, 404, { error: 'Rota não encontrada.' })
   }
 
   try {
+    if (isTikTokAuthorize) {
+      const { url: authorizationUrl } = buildTikTokAuthorizationUrl()
+      return redirect(response, authorizationUrl)
+    }
+
+    if (isTikTokCallback) {
+      try {
+        await handleTikTokCallback({
+          code: url.searchParams.get('code'),
+          state: url.searchParams.get('state'),
+          error: url.searchParams.get('error'),
+        })
+        const appUrl = process.env.TIKTOK_SHOP_SUCCESS_URL || '/?tiktok=connected'
+        return redirect(response, appUrl)
+      } catch (error) {
+        const failureUrl = new URL(process.env.TIKTOK_SHOP_FAILURE_URL || '/', url.origin)
+        failureUrl.searchParams.set('tiktok', 'error')
+        failureUrl.searchParams.set('message', error.message || 'Não foi possível conectar o TikTok Shop.')
+        return redirect(response, failureUrl.toString())
+      }
+    }
+
+    if (isTikTokStatus) return sendJson(response, 200, { ok: true, connections: await getTikTokConnectionStatus() })
+
     if (isProviderList) return sendJson(response, 200, { ok: true, providers: await listProviderSecrets() })
 
     if (isProviderSave) {
