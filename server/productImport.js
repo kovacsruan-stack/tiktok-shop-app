@@ -4,6 +4,18 @@ import { validateTikTokShopUrl } from '../src/services/productSources/tiktokShop
 const requestTimeoutMs = 15000
 const maxHtmlLength = 4 * 1024 * 1024
 const imageUrlPattern = /https?:\/\/[^"'\s<>]+(?:\.(?:jpg|jpeg|png|webp)|(?:image|tos|ibyteimg|tiktokcdn|tiktok).*)/gi
+const blockedImagePatterns = [
+  /captcha/i,
+  /oec-ttweb-captcha/i,
+  /\/loader(?:\/|\?|$)/i,
+  /challenge/i,
+  /verify(?:ing)?(?:\/|\?|$)/i,
+]
+
+function isProductImageUrl(value = '') {
+  const decoded = decodeHtml(value)
+  return /^https?:\/\//i.test(decoded) && !blockedImagePatterns.some(pattern => pattern.test(decoded))
+}
 
 function decodeHtml(value = '') {
   return String(value)
@@ -107,7 +119,7 @@ function collectPageProductData(html, jsonLd) {
 
   const pushImage = value => {
     const decoded = decodeHtml(value)
-    if (!decoded || !/^https?:\/\//i.test(decoded)) return
+    if (!isProductImageUrl(decoded)) return
     if (!/tiktok|ibyteimg|tos-|oec-|cdn/i.test(decoded)) return
     if (!result.images.includes(decoded)) result.images.push(decoded)
   }
@@ -194,7 +206,7 @@ function buildPartialProduct(validation, metadata, providerStatus) {
     ...(Array.isArray(jsonLd.image) ? jsonLd.image : [jsonLd.image]),
     ...fallbackData.images,
     metadata.image,
-  ].filter(Boolean))]
+  ].filter(Boolean).filter(isProductImageUrl))]
   const seller = offers?.seller || jsonLd.brand || {}
   const product = normalizeProduct({
     id: `tiktok-${validation.productId}`,
@@ -292,7 +304,7 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
   }
   const product = buildPartialProduct(validation, metadata, providerStatus)
   const missingFields = ['price', 'image', 'description'].filter(field => !product[field])
-  if (!product.images?.length) warnings.push('Nenhuma imagem do produto foi encontrada na resposta da TikTok Shop.')
+  if (!product.images?.length) warnings.push('Nenhuma imagem do produto foi encontrada na resposta da TikTok Shop. O campo de imagem ficará disponível para preenchimento manual.')
   if (missingFields.length) warnings.push(`Complete manualmente: ${missingFields.join(', ')}.`)
   if (providerStatus !== 'html') warnings.push('A página bloqueou parte da leitura. Os dados disponíveis foram aproveitados e os campos ausentes ficam editáveis.')
 
