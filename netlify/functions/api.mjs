@@ -62,9 +62,7 @@ export default async (request) => {
   }
 
   try {
-    if (isProviderList) {
-      return jsonResponse(200, { ok: true, providers: await listProviderSecrets() })
-    }
+    if (isProviderList) return jsonResponse(200, { ok: true, providers: await listProviderSecrets() })
 
     if (isProviderSave) {
       const body = await request.json()
@@ -76,31 +74,14 @@ export default async (request) => {
     if (isProviderTest) {
       const body = await request.json()
       const providerId = String(body.providerId || '')
-      if (!isSupportedProvider(providerId)) {
-        return jsonResponse(400, {
-          ok: false,
-          error: { code: 'UNSUPPORTED_PROVIDER', message: 'Provider não suportado.' },
-        })
-      }
-
+      if (!isSupportedProvider(providerId)) return jsonResponse(400, { ok: false, error: { code: 'UNSUPPORTED_PROVIDER', message: 'Provider não suportado.' } })
       const apiKey = String(body.apiKey || await getProviderSecret(providerId) || '').trim()
-      if (!apiKey) {
-        return jsonResponse(400, {
-          ok: false,
-          error: { code: 'PROVIDER_KEY_MISSING', message: 'Nenhuma API Key configurada.' },
-        })
-      }
-
+      if (!apiKey) return jsonResponse(400, { ok: false, error: { code: 'PROVIDER_KEY_MISSING', message: 'Nenhuma API Key configurada.' } })
       const result = await testProvider(providerId, apiKey)
       return jsonResponse(result.ok ? 200 : result.status, {
         ok: result.ok,
         providerId,
-        ...(result.ok ? {} : {
-          error: {
-            code: 'PROVIDER_AUTH_ERROR',
-            message: 'A API Key foi rejeitada pelo provider.',
-          },
-        }),
+        ...(result.ok ? {} : { error: { code: 'PROVIDER_AUTH_ERROR', message: 'A API Key foi rejeitada pelo provider.' } }),
       })
     }
 
@@ -119,20 +100,8 @@ export default async (request) => {
     }
 
     const body = await request.json()
-
     if (isProductImport) {
-      if (!body.url) {
-        return jsonResponse(400, {
-          ok: false,
-          error: {
-            code: 'PRODUCT_URL_REQUIRED',
-            message: 'Cole o link do produto para importar.',
-            provider: 'product-import',
-            retryable: false,
-          },
-        })
-      }
-
+      if (!body.url) return jsonResponse(400, { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } })
       const result = await extractTikTokProduct(body.url)
       return jsonResponse(result.ok ? 200 : 400, result)
     }
