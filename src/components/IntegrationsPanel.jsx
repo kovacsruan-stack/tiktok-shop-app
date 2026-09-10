@@ -104,7 +104,7 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
               {(provider.defaultModelLabel || provider.runtimeModeLabel) && (
                 <div className="integration-meta">
                   <div><span>Provider</span><strong>{provider.name}</strong></div>
-                  {provider.defaultModelLabel && <div><span>Modelo</span><strong>{provider.defaultModelLabel}</strong>{provider.technicalModelId && <small>{provider.technicalModelId}</small>}</div>}
+                  {provider.defaultModelLabel && <div><span>Modelo</span><strong>{provider.defaultModelLabel}</strong></div>}
                   {provider.runtimeModeLabel && <div><span>Status</span><strong>{provider.runtimeModeLabel}</strong>{provider.audioModeLabel && <small>{provider.audioModeLabel}</small>}</div>}
                 </div>
               )}
