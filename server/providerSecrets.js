@@ -30,9 +30,8 @@ function deriveKey(salt) {
   return crypto.scryptSync(getMasterKey(), salt, keyLength)
 }
 
-function isNetlifyRuntime() {
+function useNetlifyBlobs() {
   return process.env.NETLIFY === 'true'
-    || Boolean(process.env.NETLIFY_RUNTIME)
     || Boolean(process.env.NETLIFY_FUNCTIONS_VERSION)
     || Boolean(process.env.CONTEXT)
     || Boolean(process.env.DEPLOY_ID)
@@ -71,7 +70,7 @@ function encryptStore(store) {
 async function readStore() {
   getMasterKey()
 
-  if (isNetlifyRuntime()) {
+  if (useNetlifyBlobs()) {
     try {
       const store = getStore(blobStoreName)
       const encoded = await store.get(blobKey)
@@ -101,7 +100,7 @@ async function readStore() {
 async function writeStore(store) {
   const encoded = encryptStore(store)
 
-  if (isNetlifyRuntime()) {
+  if (useNetlifyBlobs()) {
     try {
       const netlifyStore = getStore(blobStoreName)
       await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
