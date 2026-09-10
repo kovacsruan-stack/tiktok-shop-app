@@ -35,22 +35,80 @@ async function buildRuntimeEnv() {
   }
 }
 
+async function readProviderResponse(response) {
+  const text = await response.text().catch(() => '')
+  if (!text) return { message: '', details: null }
+  try {
+    const details = JSON.parse(text)
+    return {
+      message: details?.error?.message || details?.message || '',
+      details,
+    }
+  } catch {
+    return { message: text.slice(0, 300), details: null }
+  }
+}
+
+function providerFailure(providerId, status, providerMessage = '') {
+  if (status === 401) {
+    return providerId === 'openai'
+      ? 'A OpenAI API Key foi rejeitada (401). Verifique se a chave foi criada no projeto correto e se continua ativa.'
+      : 'A chave do Google Gemini foi rejeitada (401). Crie uma chave atual no Google AI Studio e use uma chave de autorização.'
+  }
+
+  if (status === 403) {
+    return providerId === 'openai'
+      ? 'A OpenAI recusou a solicitação (403). Verifique permissões do projeto/organização e o acesso à API.'
+      : 'O Google Gemini recusou a solicitação (403). Verifique as restrições da chave, o projeto e se a API Gemini está habilitada.'
+  }
+
+  if (status === 429) {
+    return providerId === 'openai'
+      ? 'A OpenAI respondeu 429. A chave pode estar sem quota/créditos ou ter atingido um limite de uso.'
+      : 'O Google Gemini respondeu 429. A chave pode ter atingido o limite de uso da sua cota.'
+  }
+
+  if (providerMessage) return `${providerId === 'openai' ? 'OpenAI' : 'Google Gemini'}: ${providerMessage}`
+  return `O provider respondeu HTTP ${status}.`
+}
+
 async function testProvider(providerId, apiKey) {
-  if (providerId === 'openai') {
-    const result = await fetch('https://api.openai.com/v1/models', {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    })
-    return { ok: result.ok, status: result.status }
+  let result
+
+  try {
+    if (providerId === 'openai') {
+      result = await fetch('https://api.openai.com/v1/models', {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+        },
+      })
+    } else if (providerId === 'google') {
+      result = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
+        headers: {
+          'x-goog-api-key': apiKey,
+          Accept: 'application/json',
+        },
+      })
+    } else {
+      return { ok: false, status: 400, message: 'Provider não suportado.' }
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      status: 502,
+      message: `Não foi possível alcançar ${providerId === 'openai' ? 'a OpenAI' : 'o Google Gemini'} a partir do servidor. ${error.message || ''}`.trim(),
+    }
   }
 
-  if (providerId === 'google') {
-    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
-      headers: { 'x-goog-api-key': apiKey },
-    })
-    return { ok: result.ok, status: result.status }
-  }
+  if (result.ok) return { ok: true, status: result.status }
 
-  return { ok: false, status: 400 }
+  const parsed = await readProviderResponse(result)
+  return {
+    ok: false,
+    status: result.status,
+    message: providerFailure(providerId, result.status, parsed.message),
+  }
 }
 
 const server = http.createServer(async (request, response) => {
@@ -87,7 +145,7 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, result.ok ? 200 : result.status, {
         ok: result.ok,
         providerId,
-        error: result.ok ? undefined : { code: 'PROVIDER_AUTH_ERROR', message: 'A API Key foi rejeitada pelo provider.' },
+        error: result.ok ? undefined : { code: 'PROVIDER_AUTH_ERROR', message: result.message },
       })
     }
 
