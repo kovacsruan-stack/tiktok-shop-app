@@ -1,6 +1,7 @@
 /* global process */
 
-const MODEL = process.env.GEMINI_VIDEO_MODEL || 'gemini-omni-1.1-flash'
+const MODEL = process.env.GEMINI_VIDEO_MODEL || 'veo-3.1-generate-preview'
+const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
 
 function parseDataUrl(value = '') {
   const match = value.match(/^data:([^;]+);base64,(.+)$/)
@@ -18,60 +19,67 @@ export async function POST(request) {
     const resolution = body?.resolution || '720p'
     const apiKey = process.env.GEMINI_API_KEY
 
-    if (!apiKey) {
-      return Response.json(
-        { error: 'GEMINI_API_KEY não configurada no servidor.' },
-        { status: 500 },
-      )
+    if (!apiKey) return Response.json({ error: 'GEMINI_API_KEY não configurada no servidor.' }, { status: 500 })
+    if (!prompt) return Response.json({ error: 'Prompt de vídeo é obrigatório.' }, { status: 400 })
+
+    const instance = { prompt }
+    if (image && task === 'image_to_video') {
+      instance.image = { inlineData: { mimeType: image.mimeType, data: image.data } }
     }
 
-    if (!prompt) {
-      return Response.json({ error: 'Prompt de vídeo é obrigatório.' }, { status: 400 })
-    }
-
-    const input = []
-    if (image) input.push({ type: 'image', data: image.data, mime_type: image.mimeType })
-    input.push({ type: 'text', text: prompt })
-
-    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    const response = await fetch(`${BASE_URL}/models/${MODEL}:predictLongRunning`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
-        model: MODEL,
-        input,
-        generation_config: {
-          video_config: { task },
-        },
-        response_format: {
-          type: 'video',
-          aspect_ratio: aspectRatio,
-          resolution,
-        },
+        instances: [instance],
+        parameters: { aspectRatio, resolution, numberOfVideos: 1 },
       }),
     })
 
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(errorText || 'Falha no provider de vídeo.')
+      throw new Error(errorText || 'Falha ao iniciar o provider de vídeo.')
     }
 
     const data = await response.json()
-    const videoData = data?.output_video?.data
-
     return Response.json({
-      id: data?.id || null,
-      status: data?.status || 'completed',
+      id: data?.name || null,
+      operation: data?.name || null,
+      status: data?.done ? 'completed' : 'processing',
       provider: 'google',
       model: MODEL,
-      url: videoData ? `data:video/mp4;base64,${videoData}` : '',
     })
   } catch (error) {
-    return Response.json(
-      { error: error.message || 'Erro ao gerar vídeo.' },
-      { status: 500 },
-    )
+    return Response.json({ error: error.message || 'Erro ao iniciar vídeo.' }, { status: 500 })
+  }
+}
+
+export async function GET(request) {
+  try {
+    const operation = new URL(request.url).searchParams.get('operation')
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) return Response.json({ error: 'GEMINI_API_KEY não configurada no servidor.' }, { status: 500 })
+    if (!operation) return Response.json({ error: 'Operação de vídeo não informada.' }, { status: 400 })
+
+    const safeOperation = operation.replace(`${BASE_URL}/`, '')
+    const response = await fetch(`${BASE_URL}/${safeOperation}`, { headers: { 'x-goog-api-key': apiKey } })
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(errorText || 'Falha ao consultar operação de vídeo.')
+    }
+
+    const data = await response.json()
+    const video = data?.response?.generateVideoResponse?.generatedSamples?.[0]?.video
+
+    return Response.json({
+      id: operation,
+      status: data?.done ? (data?.error ? 'failed' : 'completed') : 'processing',
+      provider: 'google',
+      model: MODEL,
+      url: video?.uri || '',
+      error: data?.error?.message || '',
+    })
+  } catch (error) {
+    return Response.json({ error: error.message || 'Erro ao consultar vídeo.' }, { status: 500 })
   }
 }
