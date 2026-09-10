@@ -6,12 +6,15 @@ import {
   resolveImageProviderMode,
 } from './providerAdapters'
 
+// The backend is the source of truth for whether a real provider is configured.
+// Keeping the frontend on API mode prevents a production build from silently
+// locking the image workflow into the mock provider.
 const providerMode = resolveImageProviderMode(
   import.meta.env.IMAGE_PROVIDER ||
   import.meta.env.VITE_IMAGE_PROVIDER ||
-  'mock',
+  'api',
 )
-const requestTimeoutMs = 45000
+const requestTimeoutMs = 60000
 const activeAdapter = getImageProviderAdapter(providerMode)
 
 function escapeSvgText(value) {
@@ -67,6 +70,9 @@ function createMockImage(concept) {
 function normalizeImage(image, fallbackConcept) {
   if (!image || !fallbackConcept) return null
 
+  const imageData = image.imageData || image.b64Json || image.b64_json || null
+  const imageUrl = image.imageUrl || image.url || ''
+
   return {
     id: image.id || `${fallbackConcept.id}-generated`,
     conceptId: image.conceptId || fallbackConcept.id,
@@ -76,10 +82,10 @@ function normalizeImage(image, fallbackConcept) {
     createdAt: image.createdAt || new Date().toISOString(),
     aspectRatio: image.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO,
     resolution: image.resolution || DEFAULT_IMAGE_SIZE,
-    imageUrl: image.imageUrl || image.url || '',
-    imageData: image.imageData || image.b64Json || image.b64_json || null,
-    url: image.imageUrl || image.url || '',
-    b64Json: image.imageData || image.b64Json || image.b64_json || null,
+    imageUrl,
+    imageData,
+    url: imageUrl,
+    b64Json: imageData,
     prompt: image.prompt || fallbackConcept.prompt,
     provider: image.provider || activeAdapter.id,
     providerId: image.providerId || activeAdapter.providerId,
@@ -109,7 +115,7 @@ async function requestApiImages(concepts) {
     }
 
     if (!response.ok) {
-      const message = data?.error?.message || data?.error || 'Não foi possível gerar as imagens pelo provider configurado.'
+      const message = data?.error?.message || data?.error || `Falha no endpoint de imagens (HTTP ${response.status}).`
       throw new Error(message)
     }
 
@@ -151,6 +157,9 @@ async function requestApiImages(concepts) {
 export async function generateImages(concepts) {
   if (!concepts.length) return []
 
+  // Production and connected workspaces always go through the server endpoint.
+  // The server decides between the real provider and its mock fallback based
+  // on the stored credential, so a stale frontend build cannot disable images.
   if (providerMode === imageProviderModes.api) {
     return requestApiImages(concepts)
   }
