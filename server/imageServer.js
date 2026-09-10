@@ -30,6 +30,8 @@ async function buildRuntimeEnv() {
     ...process.env,
     OPENAI_API_KEY: openaiKey || process.env.OPENAI_API_KEY || '',
     GEMINI_API_KEY: googleKey || process.env.GEMINI_API_KEY || '',
+    IMAGE_PROVIDER: openaiKey ? 'api' : (process.env.IMAGE_PROVIDER || 'mock'),
+    VIDEO_PROVIDER: googleKey ? 'api' : (process.env.VIDEO_PROVIDER || 'mock'),
   }
 }
 
@@ -53,10 +55,7 @@ async function testProvider(providerId, apiKey) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://localhost:${port}`)
-  const isVideoStatus = request.method === 'GET' && (
-    url.pathname === '/api/video/status' ||
-    url.pathname === '/api/video/generate'
-  )
+  const isVideoStatus = request.method === 'GET' && (url.pathname === '/api/video/status' || url.pathname === '/api/video/generate')
   const isMediaPost = request.method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(url.pathname)
   const isProductImport = request.method === 'POST' && url.pathname === '/api/product/import'
   const isProviderList = request.method === 'GET' && url.pathname === '/api/providers'
@@ -69,9 +68,7 @@ const server = http.createServer(async (request, response) => {
   }
 
   try {
-    if (isProviderList) {
-      return sendJson(response, 200, { ok: true, providers: await listProviderSecrets() })
-    }
+    if (isProviderList) return sendJson(response, 200, { ok: true, providers: await listProviderSecrets() })
 
     if (isProviderSave) {
       const body = await readJsonBody(request)
