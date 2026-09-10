@@ -1,4 +1,3 @@
-import { products as mockProducts } from '../data/mockData'
 import { normalizeProduct, productSources } from '../data/productDomain'
 
 export const productProviderModes = {
@@ -14,12 +13,13 @@ export const productProviderStatuses = {
 }
 
 const providerMode = import.meta.env.VITE_PRODUCT_PROVIDER || productProviderModes.mock
+const importedProductsStorageKey = 'achados-em-1-min:imported-products'
 
 const productProviders = {
   [productProviderModes.mock]: {
-    id: 'mock-product-provider',
-    source: productSources.mock,
-    label: 'Mock',
+    id: 'saved-product-catalog',
+    source: productSources.manual,
+    label: 'Catálogo salvo',
     status: productProviderStatuses.ready,
   },
   [productProviderModes.tiktokShop]: {
@@ -32,6 +32,16 @@ const productProviders = {
       creatorShopProducts: 'GET /affiliate_creator/202509/shop_products',
     },
   },
+}
+
+function readSavedProducts() {
+  if (typeof window === 'undefined') return []
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(importedProductsStorageKey) || '[]')
+    return Array.isArray(stored) ? stored.map(normalizeProduct) : []
+  } catch {
+    return []
+  }
 }
 
 function sortProducts(items = []) {
@@ -59,24 +69,21 @@ function applyFilters(items = [], options = {}) {
   })
 }
 
-async function getMockProducts(options = {}) {
-  const normalizedProducts = sortProducts(applyFilters(mockProducts.map(normalizeProduct), options))
-
+async function getSavedProducts(options = {}) {
+  const products = sortProducts(applyFilters(readSavedProducts(), options))
   return {
     status: productProviderStatuses.ready,
     provider: productProviders[productProviderModes.mock],
-    products: normalizedProducts,
+    products,
   }
 }
 
 async function getTikTokShopProducts() {
-  const fallback = await getMockProducts()
-
   return {
     status: productProviderStatuses.notConnected,
     provider: productProviders[productProviderModes.tiktokShop],
-    products: fallback.products,
-    error: 'TikTok Shop ainda não conectado. Esta etapa só prepara a interface do provider.',
+    products: readSavedProducts(),
+    error: 'TikTok Shop ainda não conectado. Use o cadastro por link ou manualmente para adicionar produtos ao catálogo.',
   }
 }
 
@@ -85,7 +92,7 @@ export async function getProducts(options = {}) {
     return getTikTokShopProducts(options)
   }
 
-  return getMockProducts(options)
+  return getSavedProducts(options)
 }
 
 export async function getProduct(productId) {
@@ -104,7 +111,7 @@ export async function getProduct(productId) {
   return {
     ...catalog,
     product,
-    error: product ? '' : 'Produto não encontrado no provider atual.',
+    error: product ? '' : 'Produto não encontrado no catálogo salvo.',
   }
 }
 
