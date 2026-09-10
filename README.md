@@ -1,37 +1,58 @@
-# projeto-ruan-app
+# Achados em 1 Min
 
-Para continuidade técnica, comece por [docs/HANDOFF.md](docs/HANDOFF.md) e [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md). O estado atual é V0.9 na branch `radar-discovery`.
+Aplicação React/Vite para cadastrar produtos, organizar um catálogo salvo e conduzir um fluxo de criação com IA e aprovação humana.
 
-## Configuracao
+## Fluxo atual
 
-- `OPENAI_API_KEY` deve existir somente no ambiente do servidor.
-- `GEMINI_API_KEY` deve existir somente no ambiente do servidor.
-- `OPENAI_IMAGE_MODEL` pode sobrescrever o modelo padrao de imagem.
-- `GEMINI_VIDEO_MODEL` pode sobrescrever o modelo padrao de video.
+**Cadastrar produto → Catálogo de produtos → Estratégia → Criativos → Storyboard → Vídeo → Conteúdo → Resultados**
 
-O provider de vídeo implementado neste checkout é Gemini Interactions com `gemini-omni-1.1-flash`; Veo não está implementado neste contrato. A geração Gemini real permanece não validada por HTTP 429/quota.
+Produtos podem ser cadastrados por link ou manualmente. O cadastro manual permite enviar a imagem do produto. O catálogo salvo é persistido no navegador.
 
-## Escolher Mock Ou Real
+## Configuração
 
-- `IMAGE_PROVIDER=mock` usa fallback mock.
+- `OPENAI_API_KEY` e `GEMINI_API_KEY` podem existir somente no ambiente do servidor.
+- Credenciais cadastradas pela interface são armazenadas no backend com `PROVIDER_SECRET_KEY`.
+- `OPENAI_IMAGE_MODEL` e `GEMINI_VIDEO_MODEL` podem sobrescrever os modelos padrão quando suportado pelo adapter.
+
+O provider de vídeo implementado é Gemini Interactions com `gemini-omni-1.1-flash`; Veo não está implementado neste contrato.
+
+## Mock ou real
+
+- `IMAGE_PROVIDER=mock` usa a prévia mock.
 - `IMAGE_PROVIDER=openai` usa `/api/images/generate`.
-- `VIDEO_PROVIDER=mock` usa fallback mock.
+- `VIDEO_PROVIDER=mock` usa a prévia mock.
 - `VIDEO_PROVIDER=gemini` usa `/api/video/generate`.
+
+Quando uma credencial real está cadastrada pelo backend, a API server-side pode selecionar automaticamente o provider correspondente.
 
 ## Endpoints
 
 - `POST /api/images/generate`
 - `POST /api/video/generate`
+- `GET /api/video/status`
+- `POST /api/product/import`
+- `GET/POST/DELETE /api/providers`
+- `POST /api/providers/test`
 
-## Como Testar
+## Como testar
 
-- Inicie o proxy local com `node server/imageServer.js`.
-- Rode a interface com `pnpm dev` ou `npm run dev`.
-- Use `IMAGE_PROVIDER=mock` e `VIDEO_PROVIDER=mock` para validar sem custo.
-- Use `IMAGE_PROVIDER=openai` e `VIDEO_PROVIDER=gemini` com as chaves server-side para validar geracao real.
+- Interface: `npm run dev` ou `pnpm dev`.
+- Backend local: `node server/imageServer.js`.
+- Sem APIs externas: use os modos mock.
+- Para geração real, configure as credenciais server-side e valide o provider antes de gerar.
 
-Validação local sem APIs externas: `pnpm test`, `pnpm lint` e `pnpm build`.
+Validações disponíveis no projeto:
 
-O modelo default atual da Image API e `gpt-image-2.5-sunburst`, definido no adapter central e sobrescritivel por `OPENAI_IMAGE_MODEL`. A chave OpenAI nunca e lida pelo frontend: apenas o servidor de midia acessa `OPENAI_API_KEY`.
+```bash
+pnpm test
+pnpm lint
+pnpm build
+```
 
-O endpoint retorna `{ ok: true, images }` em sucesso ou `{ ok: false, error: { code, message, provider, retryable } }` em falhas. O modo mock continua funcionando sem chave e aceita varias variacoes na mesma requisicao.
+O modelo padrão da Image API é `gpt-image-2.5-sunburst`, definido no adapter central. A chave OpenAI não é lida pelo frontend.
+
+## Estado do código
+
+`src/main.jsx` monta `AppV04` como fluxo ativo. `src/App.jsx` é legado e não participa do runtime atual.
+
+O catálogo de produtos não é preenchido automaticamente com oportunidades mock. O usuário cadastra os produtos que deseja trabalhar.
