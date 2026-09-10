@@ -8,21 +8,17 @@ export async function POST(request) {
       : []
 
     const apiKey = process.env.OPENAI_API_KEY
+    const model = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst'
 
     if (!apiKey) {
       return Response.json(
-        {
-          error:
-            'OPENAI_API_KEY não configurada no servidor.',
-        },
+        { error: 'OPENAI_API_KEY não configurada no servidor.' },
         { status: 500 },
       )
     }
 
     if (!concepts.length) {
-      return Response.json({
-        images: [],
-      })
+      return Response.json({ images: [] })
     }
 
     const results = await Promise.all(
@@ -36,7 +32,7 @@ export async function POST(request) {
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              model: 'gpt-image-2',
+              model,
               prompt: concept.prompt,
               size: '1024x1536',
               quality: 'medium',
@@ -46,18 +42,11 @@ export async function POST(request) {
         )
 
         if (!response.ok) {
-          const errorText =
-            await response.text()
-
-          throw new Error(
-            errorText ||
-              'Falha no provider de imagens.',
-          )
+          const errorText = await response.text()
+          throw new Error(errorText || 'Falha no provider de imagens.')
         }
 
-        const data =
-          await response.json()
-
+        const data = await response.json()
         const item = data?.data?.[0]
 
         return {
@@ -65,24 +54,18 @@ export async function POST(request) {
           conceptId: concept.id,
           status: 'generated',
           url: item?.url || '',
-          b64Json:
-            item?.b64_json || null,
+          b64Json: item?.b64_json || null,
           prompt: concept.prompt,
           provider: 'openai',
+          model,
         }
       }),
     )
 
-    return Response.json({
-      images: results,
-    })
+    return Response.json({ images: results })
   } catch (error) {
     return Response.json(
-      {
-        error:
-          error.message ||
-          'Erro ao gerar imagens.',
-      },
+      { error: error.message || 'Erro ao gerar imagens.' },
       { status: 500 },
     )
   }
