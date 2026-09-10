@@ -157,5 +157,4 @@ export default async (request) => {
 
 export const config = {
   path: '/api/*',
-  memory: 2048,
 }
