@@ -7,7 +7,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: {
-      'import.meta.env.IMAGE_PROVIDER': JSON.stringify(env.IMAGE_PROVIDER || 'mock'),
+      // Production builds default to the server-backed provider. The backend
+      // still falls back to mock mode when no credential is configured.
+      'import.meta.env.IMAGE_PROVIDER': JSON.stringify(env.IMAGE_PROVIDER || 'api'),
       'import.meta.env.VIDEO_PROVIDER': JSON.stringify(env.VIDEO_PROVIDER || 'mock'),
       'import.meta.env.OPENAI_IMAGE_MODEL': JSON.stringify(env.OPENAI_IMAGE_MODEL || ''),
       'import.meta.env.GEMINI_VIDEO_MODEL': JSON.stringify(env.GEMINI_VIDEO_MODEL || ''),
