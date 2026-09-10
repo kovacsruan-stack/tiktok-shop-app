@@ -7,6 +7,21 @@ const parsePercent = value => {
 
 const unique = values => [...new Set((values || []).filter(Boolean).map(String))]
 
+function getVisualReadiness(product) {
+  const candidate = product?.image || product?.images?.[0]
+  const hasOriginalImage = Boolean(
+    (typeof candidate === 'string' && candidate.trim()) ||
+    (candidate && typeof candidate === 'object' && (candidate.url || candidate.src)),
+  )
+
+  return {
+    score: hasOriginalImage ? 100 : 60,
+    label: hasOriginalImage ? 'Imagem original disponível' : 'Mock contextual disponível',
+    hasOriginalImage,
+    source: hasOriginalImage ? 'original' : 'mock',
+  }
+}
+
 export function buildProductResearch(product = {}) {
   const trendSignal = parsePercent(product.trendSignal) ?? parsePercent(product.trend) ?? parsePercent(product.viral) ?? 50
   const viral = clamp(product.viral ?? trendSignal)
@@ -19,9 +34,14 @@ export function buildProductResearch(product = {}) {
   const description = String(product.description || product.reason || '').trim()
   const problem = String(product.problem || product.aiAnalysis?.problem || '').trim()
   const audience = String(product.audience || product.aiAnalysis?.audience || '').trim()
+  const explicitDemonstrability = Number(product.demo ?? product.scores?.contentDemo)
+  const visualReadiness = getVisualReadiness(product)
 
   const demand = clamp((trendSignal * 0.55) + (Math.min(100, Math.log10(Math.max(1, Number(product.sales) || 0)) * 25) * 0.45))
-  const demonstrability = clamp((demonstrations.length * 18) + (useMoments.length * 8) + (description ? 12 : 0))
+  const evidenceDemonstrability = clamp((demonstrations.length * 18) + (useMoments.length * 8) + (description ? 12 : 0))
+  const demonstrability = Number.isFinite(explicitDemonstrability) && explicitDemonstrability > 0
+    ? clamp(explicitDemonstrability)
+    : Math.max(50, evidenceDemonstrability)
   const differentiation = clamp((details.length * 8) + (materials.length * 6) + (benefits.length * 7) + (problem ? 15 : 0))
   const videoPotential = clamp((demonstrability * 0.65) + (viral * 0.35))
   const commercial = clamp(product.commercial ?? product.scores?.commercial ?? ((demand * 0.45) + (benefits.length * 8) + (product.price ? 20 : 0)))
@@ -40,6 +60,7 @@ export function buildProductResearch(product = {}) {
     commercialPotential: commercial,
     productionFeasibility,
     differentiation,
+    visualReadiness,
     evidence: {
       problem,
       audience,
