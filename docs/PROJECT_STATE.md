@@ -46,7 +46,7 @@ A IA recomenda e gera partes do fluxo, mas a aprovação humana continua sendo o
 
 ## Produtos
 
-O catálogo não é mais preenchido automaticamente com oportunidades mock. O usuário adiciona produtos por link ou manualmente. O cadastro manual aceita imagem do produto. Produtos e alterações do catálogo são persistidos em `achados-em-1-min:imported-products` no localStorage.
+O catálogo não é mais preenchido automaticamente com oportunidades mock. O usuário adiciona produtos por link ou manualmente. O cadastro manual aceita imagem do produto e normaliza preços digitados com vírgula decimal. Produtos e alterações do catálogo são persistidos em `achados-em-1-min:imported-products` no localStorage.
 
 A importação por URL tenta obter dados públicos. Quando a página está bloqueada ou incompleta, o produto parcial é encaminhado para complementação manual. CAPTCHA e URLs de desafio não devem ser tratados como imagens do produto.
 
@@ -64,15 +64,7 @@ Mock continua disponível para validar a experiência sem depender de provider e
 
 ## Validação
 
-O repositório possui testes determinísticos em `tests/`. Os comandos previstos são:
-
-```bash
-pnpm test
-pnpm lint
-pnpm build
-```
-
-Não há workflow de GitHub Actions associado ao HEAD auditado nesta revisão. Portanto, não é possível afirmar que lint/test/build passaram no commit atual apenas pelo GitHub.
+O repositório possui testes determinísticos em `tests/`. O pipeline agora possui GitHub Actions em `.github/workflows/ci.yml` executando instalação, lint, testes e build. A instalação usa `--no-frozen-lockfile` porque o lockfile ainda precisa ser regenerado em um ambiente com pnpm/dependências disponíveis.
 
 ## Arquitetura ativa
 
@@ -89,12 +81,12 @@ Não há workflow de GitHub Actions associado ao HEAD auditado nesta revisão. P
 
 ## Legado conhecido
 
-`src/App.jsx` não é montado por `src/main.jsx` e representa uma versão antiga do fluxo. `src/AppV04.jsx` ainda contém internamente partes antigas do componente Radar e discovery para preservar compatibilidade, mas a experiência visível atual prioriza cadastro e catálogo salvo.
+A entrada antiga `src/App.jsx` foi removida porque não era montada por `src/main.jsx`. O componente `src/components/RadarDiscovery.jsx` e o dataset legado `src/data/discovery.js` também foram removidos. `src/AppV04.jsx` ainda contém internamente partes antigas do componente Radar e discovery para preservar compatibilidade, mas a experiência visível atual prioriza cadastro e catálogo salvo.
 
 ## Riscos atuais
 
-1. `pnpm-lock.yaml` não registra atualmente `@netlify/blobs`, embora `package.json` o declare. O deploy foi configurado para não usar frozen lockfile, mas o lockfile deve ser regenerado em ambiente com dependências instaláveis.
-2. Não há CI ativo para validar automaticamente o HEAD.
+1. `pnpm-lock.yaml` não registra atualmente `@netlify/blobs`, embora `package.json` o declare. O deploy e o CI estão configurados para não usar frozen lockfile, mas o lockfile deve ser regenerado em ambiente com dependências instaláveis.
+2. O CI foi criado, mas ainda depende da execução do primeiro workflow para confirmar o resultado no GitHub.
 3. A página de produção não pôde ser verificada diretamente pelo ambiente desta auditoria.
 4. O cadastro de produto usa localStorage; ainda não existe catálogo persistente por usuário em banco.
 5. A autenticação do provider confirma acesso à API, mas não garante que uma operação específica de geração esteja liberada por quota, billing ou verificação da organização.
