@@ -1,11 +1,23 @@
 const clamp = value => Math.max(0, Math.min(100, Math.round(value)))
 
+function deriveProductionCost(candidate) {
+  if (candidate.productionCost != null || candidate.costScore != null) {
+    return Number(candidate.productionCost ?? candidate.costScore)
+  }
+
+  if (candidate.cost != null) {
+    return clamp(100 - Number(candidate.cost) * 2)
+  }
+
+  return 50
+}
+
 export function calculateOpportunityScore(candidate = {}) {
   const viral = Number(candidate.viral ?? candidate.trendSignal ?? 50)
   const aiVideo = Number(candidate.aiVideo ?? candidate.aiVideoScore ?? 50)
   const demo = Number(candidate.demo ?? candidate.demoScore ?? 50)
   const commercial = Number(candidate.commercial ?? candidate.commercialScore ?? 50)
-  const productionCost = Number(candidate.productionCost ?? candidate.costScore ?? 50)
+  const productionCost = deriveProductionCost(candidate)
   const saturation = Number(candidate.saturation ?? 50)
 
   const score =
