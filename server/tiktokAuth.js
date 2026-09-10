@@ -39,15 +39,14 @@ function validateState(state, appSecret) {
   const expected = crypto.createHmac('sha256', appSecret).update(payload).digest('hex')
   const age = Date.now() - Number(issuedAt)
   if (!Number.isFinite(age) || age < 0 || age > 10 * 60 * 1000) return false
-  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+  return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
 }
 
 export function buildTikTokAuthorizationUrl() {
-  const { appKey, appSecret, redirectUrl } = getConfig()
+  const { appKey, appSecret } = getConfig()
   const state = createState(appSecret)
   const url = new URL(AUTH_BASE_URL)
   url.searchParams.set('service_id', appKey)
-  url.searchParams.set('redirect_uri', redirectUrl)
   url.searchParams.set('state', state)
   return { url: url.toString(), state }
 }
