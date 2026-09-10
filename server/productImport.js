@@ -1,11 +1,15 @@
 import { normalizeProduct, productSources } from '../src/data/productDomain.js'
 import { validateTikTokShopUrl } from '../src/services/productSources/tiktokShopUrl.js'
 
-const requestTimeoutMs = 12000
-const maxHtmlLength = 2 * 1024 * 1024
+const requestTimeoutMs = 15000
+const maxHtmlLength = 4 * 1024 * 1024
+const imageUrlPattern = /https?:\\?\/\\?\/[^\"'\\s<>]+(?:\\?\.(?:jpg|jpeg|png|webp)|(?:image|tos|ibyteimg|tiktokcdn|tiktok).*)/gi
 
 function decodeHtml(value = '') {
   return String(value)
+    .replaceAll('\\\\/', '/')
+    .replaceAll('\\u002F', '/')
+    .replaceAll('\\u0026', '&')
     .replaceAll('&amp;', '&')
     .replaceAll('&quot;', '"')
     .replaceAll('&#39;', "'")
@@ -13,20 +17,50 @@ function decodeHtml(value = '') {
     .replaceAll('&gt;', '>')
 }
 
-function readMeta(html, key, attribute = 'property') {
-  const pattern = new RegExp(`<meta[^>]+${attribute}=["']${key}["'][^>]+content=["']([^"']*)["'][^>]*>|<meta[^>]+content=["']([^"']*)["'][^>]+${attribute}=["']${key}["'][^>]*>`, 'i')
-  const match = html.match(pattern)
-  return decodeHtml(match?.[1] || match?.[2] || '').trim()
+function readMeta(html, key, attributes = ['property', 'name']) {
+  const metas = [...html.matchAll(/<meta\\b[^>]*>/gi)]
+  for (const match of metas) {
+    const tag = match[0]
+    const keyMatch = tag.match(/(?:property|name)=["']([^"']+)["']/i)
+    if (!keyMatch || !attributes.includes(keyMatch[0].split('=')[0].toLowerCase()) || keyMatch[1].toLowerCase() !== key.toLowerCase()) continue
+    const contentMatch = tag.match(/content=["']([^"']*)["']/i)
+    if (contentMatch?.[1]) return decodeHtml(contentMatch[1]).trim()
+  }
+  return ''
+}
+
+function parseJsonScripts(html) {
+  const values = []
+  const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  for (const match of scripts) {
+    const raw = match[1]?.trim()
+    if (!raw || raw.length < 20) continue
+    try {
+      values.push(JSON.parse(raw))
+    } catch {
+      const normalized = decodeHtml(raw)
+      const start = normalized.indexOf('{')
+      const end = normalized.lastIndexOf('}')
+      if (start >= 0 && end > start) {
+        try {
+          values.push(JSON.parse(normalized.slice(start, end + 1)))
+        } catch {
+          continue
+        }
+      }
+    }
+  }
+  return values
 }
 
 function readJsonLd(html) {
-  const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+  const scripts = [...html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)]
   for (const match of scripts) {
     try {
       const data = JSON.parse(match[1].trim())
       const entries = Array.isArray(data) ? data : data?.['@graph'] || [data]
       const item = entries.find(entry => String(entry?.['@type'] || '').split('/').pop() === 'Product')
-      if (item?.['@type'] === 'Product') return item
+      if (item) return item
     } catch {
       continue
     }
@@ -34,13 +68,110 @@ function readJsonLd(html) {
   return null
 }
 
+function walkObjects(value, callback, seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return
+  seen.add(value)
+  callback(value)
+  if (Array.isArray(value)) {
+    for (const item of value) walkObjects(item, callback, seen)
+    return
+  }
+  for (const child of Object.values(value)) walkObjects(child, callback, seen)
+}
+
+function collectPageProductData(html, jsonLd) {
+  const candidates = []
+  const jsonScripts = parseJsonScripts(html)
+  const addCandidate = value => {
+    if (value && typeof value === 'object') candidates.push(value)
+  }
+  addCandidate(jsonLd)
+  jsonScripts.forEach(addCandidate)
+
+  const result = {
+    title: '',
+    description: '',
+    price: null,
+    originalPrice: null,
+    currency: '',
+    category: '',
+    shopName: '',
+    shopId: '',
+    rating: null,
+    reviewCount: null,
+    sales: null,
+    images: [],
+    variants: [],
+    rawSources: 0,
+  }
+
+  const pushImage = value => {
+    const decoded = decodeHtml(value)
+    if (!decoded || !/^https?:\\/\\//i.test(decoded)) return
+    if (!/tiktok|ibyteimg|tos-|oec-|cdn/i.test(decoded)) return
+    if (!result.images.includes(decoded)) result.images.push(decoded)
+  }
+
+  const maybeNumber = value => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value !== 'string') return null
+    const normalized = value.replace(/[^0-9,.-]/g, '').replace(',', '.')
+    const parsed = Number(normalized)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+
+  for (const root of candidates) {
+    walkObjects(root, object => {
+      result.rawSources += 1
+      const lowerKeys = Object.fromEntries(Object.entries(object).map(([key, value]) => [key.toLowerCase(), value]))
+      const title = lowerKeys.name || lowerKeys.title || lowerKeys.productname || lowerKeys.product_name
+      const description = lowerKeys.description || lowerKeys.productdescription || lowerKeys.product_description
+      const price = lowerKeys.price ?? lowerKeys.saleprice ?? lowerKeys.sale_price ?? lowerKeys.minprice ?? lowerKeys.min_price
+      const originalPrice = lowerKeys.originalprice ?? lowerKeys.original_price ?? lowerKeys.marketprice ?? lowerKeys.highprice ?? lowerKeys.high_price
+      const currency = lowerKeys.currency || lowerKeys.pricecurrency || lowerKeys.price_currency
+      const category = lowerKeys.category || lowerKeys.categoryname || lowerKeys.category_name
+      const shop = lowerKeys.shopname || lowerKeys.shop_name || lowerKeys.sellername || lowerKeys.seller_name
+      const shopId = lowerKeys.shopid || lowerKeys.shop_id || lowerKeys.sellerid || lowerKeys.seller_id
+      const rating = lowerKeys.rating || lowerKeys.productrating || lowerKeys.product_rating
+      const reviewCount = lowerKeys.reviewcount || lowerKeys.review_count || lowerKeys.reviews || lowerKeys.review
+      const sales = lowerKeys.soldcount || lowerKeys.sold_count || lowerKeys.sales || lowerKeys.sold
+
+      if (!result.title && typeof title === 'string' && title.length > 2) result.title = title.trim()
+      if (!result.description && typeof description === 'string' && description.length > 10) result.description = description.trim()
+      if (result.price === null) result.price = maybeNumber(price)
+      if (result.originalPrice === null) result.originalPrice = maybeNumber(originalPrice)
+      if (!result.currency && typeof currency === 'string') result.currency = currency.trim()
+      if (!result.category && typeof category === 'string') result.category = category.trim()
+      if (!result.shopName && typeof shop === 'string') result.shopName = shop.trim()
+      if (!result.shopId && (typeof shopId === 'string' || typeof shopId === 'number')) result.shopId = String(shopId)
+      if (result.rating === null) result.rating = maybeNumber(rating)
+      if (result.reviewCount === null) result.reviewCount = maybeNumber(reviewCount)
+      if (result.sales === null) result.sales = maybeNumber(sales)
+
+      const imageValue = lowerKeys.image || lowerKeys.images || lowerKeys.imageurl || lowerKeys.image_url || lowerKeys.thumburl || lowerKeys.thumb_url || lowerKeys.url
+      if (Array.isArray(imageValue)) imageValue.forEach(item => pushImage(typeof item === 'string' ? item : item?.url || item?.src || item?.uri))
+      else if (typeof imageValue === 'string') pushImage(imageValue)
+      else if (imageValue && typeof imageValue === 'object') pushImage(imageValue.url || imageValue.src || imageValue.uri)
+
+      if (Array.isArray(lowerKeys.skus) || Array.isArray(lowerKeys.variants)) {
+        const list = lowerKeys.skus || lowerKeys.variants
+        if (Array.isArray(list)) result.variants.push(...list.slice(0, 50))
+      }
+    })
+  }
+
+  const htmlImages = html.match(imageUrlPattern) || []
+  htmlImages.slice(0, 100).forEach(pushImage)
+  return { ...result, images: result.images.slice(0, 20), variants: result.variants.slice(0, 50) }
+}
+
 function titleFromUrl(url) {
-  const slug = url.pathname.split('/').filter(Boolean).find(segment => segment.length > 20 && !/^\d+$/.test(segment)) || ''
+  const slug = url.pathname.split('/').filter(Boolean).find(segment => segment.length > 20 && !/^\\d+$/.test(segment)) || ''
   const words = decodeURIComponent(slug)
-    .replace(/[()[\],]/g, ' ')
+    .replace(/[()[\\],]/g, ' ')
     .replace(/[-_]+/g, ' ')
-    .replace(/\b(importad[ao]|original|atacado|promocao|oferta|sem mangas bufantes)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/\\b(importad[ao]|original|atacado|promocao|oferta)\\b/gi, ' ')
+    .replace(/\\s+/g, ' ')
     .trim()
 
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
@@ -55,28 +186,35 @@ function parseOptionalNumber(value) {
 function buildPartialProduct(validation, metadata, providerStatus) {
   const jsonLd = metadata.jsonLd || {}
   const offers = Array.isArray(jsonLd.offers) ? jsonLd.offers[0] : jsonLd.offers
-  const name = jsonLd.name || metadata.title || titleFromUrl(new URL(validation.url)) || `Produto TikTok Shop ${validation.productId}`
-  const price = parseOptionalNumber(offers?.price ?? metadata.price)
-  const originalPrice = parseOptionalNumber(offers?.highPrice || jsonLd.priceSpecification?.price || metadata.originalPrice)
+  const fallbackData = metadata.pageData
+  const name = jsonLd.name || fallbackData.title || metadata.title || titleFromUrl(new URL(validation.url)) || `Produto TikTok Shop ${validation.productId}`
+  const price = parseOptionalNumber(offers?.price ?? fallbackData.price ?? metadata.price)
+  const originalPrice = parseOptionalNumber(offers?.highPrice || jsonLd.priceSpecification?.price || fallbackData.originalPrice || metadata.originalPrice)
   const images = [...new Set([
     ...(Array.isArray(jsonLd.image) ? jsonLd.image : [jsonLd.image]),
+    ...fallbackData.images,
     metadata.image,
   ].filter(Boolean))]
   const seller = offers?.seller || jsonLd.brand || {}
   const product = normalizeProduct({
     id: `tiktok-${validation.productId}`,
     name,
-    category: jsonLd.category || 'Não identificada',
+    category: jsonLd.category || fallbackData.category || 'Não identificada',
     price,
     originalPrice,
-    currency: offers?.priceCurrency || metadata.currency || 'BRL',
+    currency: offers?.priceCurrency || fallbackData.currency || metadata.currency || 'BRL',
     image: images[0] || null,
     images,
-    description: metadata.description || jsonLd.description || '',
-    shopName: seller.name || '',
+    description: fallbackData.description || metadata.description || jsonLd.description || '',
+    shopName: seller.name || fallbackData.shopName || '',
+    shopId: fallbackData.shopId || '',
+    rating: fallbackData.rating,
+    reviewCount: fallbackData.reviewCount,
+    sales: fallbackData.sales,
     url: validation.url,
     source: productSources.tiktokShop,
     sourceProductId: validation.productId,
+    details: fallbackData.variants,
     sourceMetadata: {
       type: productSources.tiktokShop,
       url: validation.url,
@@ -85,6 +223,21 @@ function buildPartialProduct(validation, metadata, providerStatus) {
       pageType: validation.type,
       providerStatus,
       importedAt: new Date().toISOString(),
+      extractedImageCount: images.length,
+      extractedDataFields: ['title', 'price', 'description', 'images', 'category', 'shop', 'rating', 'reviews', 'sales'].filter(field => {
+        const values = {
+          title: name,
+          price,
+          description: fallbackData.description || metadata.description || jsonLd.description,
+          images,
+          category: jsonLd.category || fallbackData.category,
+          shop: seller.name || fallbackData.shopName,
+          rating: fallbackData.rating,
+          reviews: fallbackData.reviewCount,
+          sales: fallbackData.sales,
+        }
+        return values[field] !== null && values[field] !== undefined && values[field] !== '' && (!Array.isArray(values[field]) || values[field].length)
+      }),
       affiliateUrl: '',
     },
     status: providerStatus === 'blocked' ? 'Importação limitada' : 'Em análise',
@@ -105,7 +258,11 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
 
   try {
     const response = await fetchImpl(validation.url, {
-      headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AchadosEm1Min/0.9 public-product-import' },
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/json',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+      },
       signal: controller.signal,
       redirect: 'follow',
     })
@@ -122,19 +279,22 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
   }
 
   const jsonLd = readJsonLd(html)
+  const pageData = collectPageProductData(html, jsonLd)
   const metadata = {
-    title: readMeta(html, 'og:title') || readMeta(html, 'twitter:title', 'name') || readMeta(html, 'title', 'name') || '',
-    image: readMeta(html, 'og:image') || readMeta(html, 'twitter:image', 'name') || '',
-    description: readMeta(html, 'og:description') || readMeta(html, 'twitter:description', 'name') || '',
-    price: readMeta(html, 'product:price:amount') || readMeta(html, 'price', 'name'),
-    originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original', 'name'),
-    currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency', 'name'),
+    title: readMeta(html, 'og:title') || readMeta(html, 'twitter:title') || '',
+    image: readMeta(html, 'og:image') || readMeta(html, 'twitter:image') || '',
+    description: readMeta(html, 'og:description') || readMeta(html, 'twitter:description') || '',
+    price: readMeta(html, 'product:price:amount') || readMeta(html, 'price'),
+    originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original'),
+    currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency'),
     jsonLd,
+    pageData,
   }
   const product = buildPartialProduct(validation, metadata, providerStatus)
   const missingFields = ['price', 'image', 'description'].filter(field => !product[field])
+  if (!product.images?.length) warnings.push('Nenhuma imagem do produto foi encontrada na resposta da TikTok Shop.')
   if (missingFields.length) warnings.push(`Complete manualmente: ${missingFields.join(', ')}.`)
-  if (providerStatus !== 'html') warnings.push('Você pode completar os dados manualmente e salvar este produto no Radar.')
+  if (providerStatus !== 'html') warnings.push('A página bloqueou parte da leitura. Os dados disponíveis foram aproveitados e os campos ausentes ficam editáveis.')
 
   return {
     ok: true,
