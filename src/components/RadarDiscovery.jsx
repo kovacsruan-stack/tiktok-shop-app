@@ -13,6 +13,19 @@ function Score({ label, value }) {
   return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
 }
 
+function ResearchSignals({ research }) {
+  if (!research) return null
+  return <div className="research-signals">
+    <div className="card-top"><span className="pill">Research IA</span><span className="trend">Confiança {research.confidence}%</span></div>
+    <div className="score-list">
+      <Score label="Demanda" value={research.demand} />
+      <Score label="Demonstração" value={research.demonstrability} />
+      <Score label="Diferenciação" value={research.differentiation} />
+    </div>
+    {research.gaps?.length > 0 && <span className="research-gap">A validar: {research.gaps[0]}</span>}
+  </div>
+}
+
 export default function RadarDiscovery({ onSelectProduct }) {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
@@ -35,7 +48,7 @@ export default function RadarDiscovery({ onSelectProduct }) {
       <div>
         <span className="eyebrow">RADAR • DISCOVERY</span>
         <h1>Oportunidades encontradas pela IA</h1>
-        <p>Produtos priorizados por tendência, potencial visual e oportunidade comercial.</p>
+        <p>Produtos priorizados por pesquisa, tendência, conteúdo e oportunidade comercial.</p>
       </div>
       <button className="primary" onClick={() => setVersion(value => value + 1)} aria-label={`Atualizar oportunidades ${version}`}><RefreshCw size={17} /> Atualizar oportunidades</button>
     </header>
@@ -51,7 +64,7 @@ export default function RadarDiscovery({ onSelectProduct }) {
 
     <div className="radar-note">
       <Bot size={18} />
-      <div><strong>IA encontra. Você aprova.</strong><span>O ranking é calculado por sinais do produto. Fontes externas só entram quando estiverem realmente disponíveis.</span></div>
+      <div><strong>IA encontra. Você aprova.</strong><span>O ranking agora combina pesquisa local, sinais de demanda, conteúdo, negócio e saturação. Fontes externas só entram quando estiverem realmente disponíveis.</span></div>
     </div>
 
     {products.length ? <div className="product-grid">{products.map(product => <button className="product-card" key={product.id} onClick={() => onSelectProduct?.(product)}>
@@ -65,6 +78,7 @@ export default function RadarDiscovery({ onSelectProduct }) {
           <Score label="Vídeo IA" value={product.aiVideo} />
           <Score label="Tendência" value={product.trendSignal} />
         </div>
+        <ResearchSignals research={product.research} />
         <div className="card-footer"><span className="status">{product.status}</span><ChevronRight size={18} /></div>
       </div>
     </button>)}</div> : <div className="empty-state"><Search size={28} /><strong>Nenhum produto encontrado</strong><span>Tente outro termo ou filtro.</span></div>}
