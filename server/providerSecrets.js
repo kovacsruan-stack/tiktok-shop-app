@@ -31,7 +31,12 @@ function deriveKey(salt) {
 }
 
 function isNetlifyRuntime() {
-  return process.env.NETLIFY === 'true' || Boolean(process.env.NETLIFY_RUNTIME) || Boolean(process.env.NETLIFY_FUNCTIONS_VERSION)
+  return process.env.NETLIFY === 'true'
+    || Boolean(process.env.NETLIFY_RUNTIME)
+    || Boolean(process.env.NETLIFY_FUNCTIONS_VERSION)
+    || Boolean(process.env.CONTEXT)
+    || Boolean(process.env.DEPLOY_ID)
+    || Boolean(process.env.DEPLOY_PRIME_URL)
 }
 
 function decryptStore(encoded) {
