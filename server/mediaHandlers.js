@@ -629,11 +629,23 @@ export async function handleVideoGeneration(body = {}, env = process.env) {
     }
   }
 
-  const video = await startGeminiVideo(body, env)
+  try {
+    const video = await startGeminiVideo(body, env)
 
-  return {
-    status: video.status === 'FAILED' ? 502 : video.status === 'COMPLETED' ? 200 : 202,
-    payload: { video },
+    return {
+      status: video.status === 'FAILED' ? 502 : video.status === 'COMPLETED' ? 200 : 202,
+      payload: { video },
+    }
+  } catch (error) {
+    return {
+      status: error.status || 502,
+      payload: providerError({
+        code: error.code || 'GEMINI_VIDEO_GENERATION_FAILED',
+        message: error.message || 'Não foi possível gerar o vídeo no provider Gemini.',
+        provider: 'gemini',
+        retryable: error.status === 429 || !error.status || error.status >= 500,
+      }),
+    }
   }
 }
 

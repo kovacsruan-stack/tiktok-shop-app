@@ -9,4 +9,4 @@ Validacoes executadas nesta etapa:
 - `git diff --check`
 - busca por referencias antigas de provider
 
-O projeto ainda nao possui runner de testes configurado. Nao houve teste real Gemini ou OpenAI: ambos dependem de chaves server-side ausentes neste ambiente.
+O teste real da OpenAI Images passou anteriormente. O ultimo teste real Gemini retornou HTTP 429 por quota/rate limit; V1 e V2 nao foram validados end-to-end. Os testes automatizados desta fase nao usam APIs externas nem chaves.

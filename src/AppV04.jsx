@@ -284,7 +284,7 @@ function Workflow({ currentStep }) {
 
 function CreativeDirector({ plan, strategyApproved, onApproveStrategy, onSelectStrategy }) {
   return <section className="panel director-panel">
-    <div className="panel-heading"><div><span className="eyebrow">RECOMENDAÇÃO DA IA • V0.7</span><h2>Estratégia recomendada</h2></div><Sparkles /></div>
+    <div className="panel-heading"><div><span className="eyebrow">RECOMENDAÇÃO DA IA • V0.9</span><h2>Estratégia recomendada</h2></div><Sparkles /></div>
     <div className="director-grid"><div><span className="director-label">OBJETIVO</span><strong>{plan.objective}</strong></div><div><span className="director-label">FORMATO</span><strong>{plan.formatLabel}</strong></div><div><span className="director-label">ÁUDIO</span><strong>{plan.videoStrategy.audioLabel}</strong></div><div><span className="director-label">CENAS</span><strong>{plan.sceneCount}</strong></div><div><span className="director-label">ORÇAMENTO</span><strong>{plan.budgetLabel}</strong></div><div><span className="director-label">DURAÇÃO</span><strong>{plan.duration}</strong></div><div><span className="director-label">AÇÃO</span><strong>{plan.action}</strong></div><div><span className="director-label">CTA</span><strong>{plan.cta}</strong></div></div>
     <div className="director-hook"><span className="director-label">HOOK</span><p>{plan.hook}</p></div>
     <div className="director-scenes">{plan.sceneStructure.map((scene, index) => <div className="director-scene" key={`${scene}-${index}`}><span>0{index + 1}</span><strong>{scene}</strong><small>{plan.videoStrategy.structure[index] || 'Desenvolvimento visual orientado ao produto.'}</small></div>)}</div>
@@ -362,7 +362,7 @@ function Campaigns({
   const recommendedFormat = recommendFormat(product, contentObjective)
 
   return <div className="page">
-    <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">V0.7 • PRODUÇÃO MOCK</span></header>
+    <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">V0.9 • PRODUÇÃO MOCK</span></header>
     <Workflow currentStep={currentStep} />
 
     <section className="panel creation-control-panel">
@@ -1033,7 +1033,7 @@ export default function AppV04() {
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">1M</div><div><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div></div>
       <nav>{navItems.map(({ id, label, icon: Icon }) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => navigate(id)} type="button"><Icon size={18} /><span>{label}</span></button>)}</nav>
-      <div className="sidebar-footer"><span>V0.7</span><small>IA trabalha. Você aprova.</small></div>
+      <div className="sidebar-footer"><span>V0.9</span><small>IA trabalha. Você aprova.</small></div>
     </aside>
     {menuOpen && <button className="sidebar-backdrop" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} type="button" />}
     <main className="main-content">
