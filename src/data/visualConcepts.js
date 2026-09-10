@@ -34,6 +34,9 @@ export function createVisualConceptSet(
   return concepts.map((concept, index) => ({
     ...concept,
     productId: product?.id || '',
+    productName: product?.name || 'Produto selecionado',
+    category: product?.category || 'Produto',
+    productImage: product?.image || product?.images?.[0] || null,
     formatId,
     score: calculateConceptScore(product, plan, index),
     action: plan.action,
