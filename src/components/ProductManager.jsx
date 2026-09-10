@@ -143,26 +143,26 @@ export default function ProductManager() {
   }
 
   return <>
-    <button className="product-manager-fab" onClick={() => setOpen(true)} type="button" aria-label="Gerenciar produtos">
+    <button className="product-manager-fab" onClick={() => setOpen(true)} type="button" aria-label="Cadastrar ou consultar produtos">
       <Package size={17} /> <span>Produtos</span>
     </button>
 
     {open && <div className="product-manager-backdrop" onClick={() => setOpen(false)}>
       <aside className="product-manager" onClick={event => event.stopPropagation()}>
         <div className="product-manager-header">
-          <div><span className="eyebrow">PRODUTOS</span><h2>Gerenciar produtos</h2><p>Adicione por link ou manualmente. Se faltar imagem, envie uma foto do produto.</p></div>
+          <div><span className="eyebrow">PRODUTOS</span><h2>Produtos</h2><p>Cadastre por link ou manualmente e mantenha seu catálogo salvo em um só lugar.</p></div>
           <button className="icon-button" onClick={() => setOpen(false)} type="button" aria-label="Fechar"><X size={19} /></button>
         </div>
 
         <div className="product-manager-tabs">
-          <button className={mode === 'link' ? 'filter active' : 'filter'} onClick={() => setMode('link')} type="button"><Link size={15} /> Por link</button>
-          <button className={mode === 'manual' ? 'filter active' : 'filter'} onClick={() => setMode('manual')} type="button"><Plus size={15} /> Manualmente</button>
+          <button className={mode === 'link' ? 'filter active' : 'filter'} onClick={() => setMode('link')} type="button"><Link size={15} /> Cadastrar por link</button>
+          <button className={mode === 'manual' ? 'filter active' : 'filter'} onClick={() => setMode('manual')} type="button"><Plus size={15} /> Cadastrar manualmente</button>
         </div>
 
         {mode === 'link' ? <section className="product-manager-form">
           <label>Link do produto<input value={url} onChange={event => setUrl(event.target.value)} placeholder="Cole aqui o link do produto" inputMode="url" /></label>
-          <button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Adicionar por link'}</button>
-          <small>Se a página bloquear a leitura automática, o formulário manual será aberto com o que foi identificado.</small>
+          <button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Cadastrar produto'}</button>
+          <small>Se a página bloquear a leitura automática, o formulário manual será aberto com os dados que foram identificados.</small>
         </section> : <section className="product-manager-form">
           <label>Nome do produto<input value={form.name} onChange={event => updateForm('name', event.target.value)} placeholder="Ex.: Mini aspirador portátil" /></label>
           <div className="product-manager-two-col">
@@ -183,12 +183,12 @@ export default function ProductManager() {
         {status && <div className="product-manager-status" role="status">{status}</div>}
 
         <section className="product-manager-list">
-          <div className="product-manager-list-header"><strong>Produtos adicionados</strong><span>{products.length}</span></div>
+          <div className="product-manager-list-header"><strong>Catálogo de produtos</strong><span>{products.length}</span></div>
           {products.length ? products.map(product => <div className="product-manager-item" key={product.id}>
             <div className="product-manager-item-image">{product.image ? <img src={product.image} alt="" /> : <Package size={18} />}</div>
             <div className="product-manager-item-info"><strong>{product.name}</strong><small>{product.category} {product.price != null ? `• R$ ${Number(product.price).toFixed(2).replace('.', ',')}` : ''}</small></div>
             <button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`} title="Excluir produto"><Trash2 size={17} /></button>
-          </div>) : <div className="product-manager-empty"><Package size={24} /><span>Nenhum produto adicionado ainda.</span></div>}
+          </div>) : <div className="product-manager-empty"><Package size={24} /><span>Seu catálogo ainda está vazio.</span></div>}
         </section>
       </aside>
     </div>}
