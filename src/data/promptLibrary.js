@@ -4,26 +4,31 @@ const formatDirections = {
     framing: 'câmera em primeira pessoa, mãos ou perspectiva do usuário quando fizer sentido',
     action: 'mostrar o problema e a solução acontecendo de forma contínua',
   },
+
   movimento: {
     label: 'Movimento',
     framing: 'plano vertical natural, câmera estável quando a fonte for fixa e movimento mínimo quando a ação exigir',
     action: 'usar um movimento simples para revelar função, transformação ou benefício',
   },
+
   'uso-real': {
     label: 'Uso real',
     framing: 'plano vertical natural, enquadramento próximo ou médio com produto claramente visível',
     action: 'mostrar uma pessoa usando o produto em uma situação cotidiana plausível',
   },
+
   unboxing: {
     label: 'Unboxing',
     framing: 'plano vertical próximo, embalagem e produto ocupando área relevante do quadro',
     action: 'abrir, revelar e fazer o primeiro teste do produto',
   },
+
   zoom: {
     label: 'Aproximação',
     framing: 'plano vertical com aproximação física ou mudança corporal sutil, sem zoom digital',
     action: 'destacar um detalhe funcional que explique visualmente o benefício',
   },
+
   'cobrir-camera': {
     label: 'Cobrir câmera',
     framing: 'enquadramento vertical preservado até a mão cobrir a lente',
@@ -32,10 +37,30 @@ const formatDirections = {
 }
 
 const variations = [
-  { id: 'a', label: 'Clareza', lighting: 'luz natural suave', style: 'UGC natural e limpo' },
-  { id: 'b', label: 'Demonstração', lighting: 'luz limpa e uniforme', style: 'demonstração realista' },
-  { id: 'c', label: 'Impacto', lighting: 'luz contrastada sem perder aparência natural', style: 'social-first com hook visual forte' },
-  { id: 'd', label: 'Cotidiano', lighting: 'iluminação ambiente realista', style: 'lifestyle espontâneo' },
+  {
+    id: 'a',
+    label: 'Clareza',
+    lighting: 'luz natural suave',
+    style: 'UGC natural e limpo',
+  },
+  {
+    id: 'b',
+    label: 'Demonstração',
+    lighting: 'luz limpa e uniforme',
+    style: 'demonstração realista',
+  },
+  {
+    id: 'c',
+    label: 'Impacto',
+    lighting: 'luz contrastada sem perder aparência natural',
+    style: 'social-first com hook visual forte',
+  },
+  {
+    id: 'd',
+    label: 'Cotidiano',
+    lighting: 'iluminação ambiente realista',
+    style: 'lifestyle espontâneo',
+  },
 ]
 
 const globalImageRules = [
@@ -69,11 +94,20 @@ const globalSpeechVideoRules = [
 ]
 
 const movementTemplates = {
-  approach: 'A pessoa faz um pequeno passo ou deslocamento de peso em direção à câmera fixa para aproximar o produto. Se sair do enquadramento, usar meio passo. A câmera não faz zoom nem se reposiciona.',
-  coverCamera: 'A pessoa apresenta o produto com um gesto curto, aproxima-se naturalmente da câmera fixa e usa a mão livre para cobrir a lente. O vídeo termina no momento em que a lente fica coberta.',
-  coverCameraNoProduct: 'Com as mãos vazias, a pessoa se aproxima naturalmente da câmera fixa e cobre a lente com a mão. O vídeo termina imediatamente quando a lente fica coberta.',
-  showProduct: 'A pessoa segura o produto com uma pegada natural e faz um pequeno gesto de apresentação, rotação ou ajuste que revele detalhes reais sem inventar funcionalidades.',
-  realUse: 'A pessoa executa a menor ação realista que demonstra a função do produto, respeitando tamanho, peso, suporte, gravidade e contato físico.',
+  approach:
+    'A pessoa faz um pequeno passo ou deslocamento de peso em direção à câmera fixa para aproximar o produto. Se sair do enquadramento, usar meio passo. A câmera não faz zoom nem se reposiciona.',
+
+  coverCamera:
+    'A pessoa apresenta o produto com um gesto curto, aproxima-se naturalmente da câmera fixa e usa a mão livre para cobrir a lente. O vídeo termina no momento em que a lente fica coberta.',
+
+  coverCameraNoProduct:
+    'Com as mãos vazias, a pessoa se aproxima naturalmente da câmera fixa e cobre a lente com a mão. O vídeo termina imediatamente quando a lente fica coberta.',
+
+  showProduct:
+    'A pessoa segura o produto com uma pegada natural e faz um pequeno gesto de apresentação, rotação ou ajuste que revele detalhes reais sem inventar funcionalidades.',
+
+  realUse:
+    'A pessoa executa a menor ação realista que demonstra a função do produto, respeitando tamanho, peso, suporte, gravidade e contato físico.',
 }
 
 const videoStrategies = {
@@ -82,6 +116,7 @@ const videoStrategies = {
     audio: 'sons naturais da ação, sem música',
     rules: globalSilentVideoRules,
   },
+
   speech: {
     label: 'Com fala',
     audio: 'voz natural em português do Brasil e sons discretos da ação, sem música',
@@ -92,51 +127,67 @@ const videoStrategies = {
 const sceneStrategies = {
   1: {
     label: '1 cena',
-    duration: 'curta',
-    structure: ['hook + demonstração ou apresentação + fechamento'],
+    duration: '4–6s',
+    structure: [
+      'Hook + demonstração ou apresentação + fechamento',
+    ],
     budget: 'economy-first',
   },
+
   2: {
     label: '2 cenas',
-    duration: 'curta',
-    structure: ['hook + apresentação', 'demonstração + CTA'],
+    duration: '8–12s',
+    structure: [
+      'Hook + apresentação',
+      'Demonstração + CTA',
+    ],
     budget: 'balanced',
   },
+
   3: {
     label: '3 cenas',
-    duration: 'curta a média',
-    structure: ['hook', 'problema ou demonstração', 'resultado + CTA'],
+    duration: '12–18s',
+    structure: [
+      'Hook',
+      'Problema ou demonstração',
+      'Resultado + CTA',
+    ],
     budget: 'full',
   },
 }
 
 const budgetProfiles = {
   economy: {
-    label: 'Economia máxima',
+    label: 'Economy',
     mode: 'economy',
     draft: true,
     resolution: 'draft',
     maxScenes: 1,
     preferDuration: 'short',
-    description: 'Validar rapidamente a ideia e o movimento antes do render final.',
+    description:
+      'Validar rapidamente a ideia e o movimento antes do render final.',
   },
+
   balanced: {
-    label: 'Equilibrado',
+    label: 'Balanced',
     mode: 'balanced',
     draft: true,
     resolution: 'draft',
     maxScenes: 2,
     preferDuration: 'short',
-    description: 'Equilibrar qualidade de validação e gasto de créditos.',
+    description:
+      'Equilibrar qualidade de validação e gasto de créditos.',
   },
+
   quality: {
-    label: 'Final',
+    label: 'Quality',
     mode: 'quality',
     draft: false,
     resolution: 'final',
     maxScenes: 3,
     preferDuration: 'short',
-    description: 'Gerar a versão final somente após aprovação do conceito e do rascunho.',
+    description:
+      'Gerar a versão final somente após aprovação do conceito e do rascunho.',
   },
 }
 
@@ -144,15 +195,28 @@ function clean(value, fallback) {
   return String(value ?? fallback).trim()
 }
 
-export function getVideoStrategy(audio = 'silent', scenes = 1, budget = 'economy') {
-  const normalizedScenes = Math.max(1, Math.min(3, Number(scenes) || 1))
-  const audioStrategy = videoStrategies[audio] || videoStrategies.silent
+export function getVideoStrategy(
+  audio = 'silent',
+  scenes = 1,
+  budget = 'economy',
+) {
+  const normalizedScenes = Math.max(
+    1,
+    Math.min(3, Number(scenes) || 1),
+  )
+
+  const audioStrategy =
+    videoStrategies[audio] || videoStrategies.silent
+
   const sceneStrategy = sceneStrategies[normalizedScenes]
-  const budgetProfile = budgetProfiles[budget] || budgetProfiles.economy
+
+  const budgetProfile =
+    budgetProfiles[budget] || budgetProfiles.economy
 
   return {
     audio,
     audioLabel: audioStrategy.label,
+    audioDescription: audioStrategy.audio,
     scenes: normalizedScenes,
     sceneLabel: sceneStrategy.label,
     duration: sceneStrategy.duration,
@@ -164,62 +228,150 @@ export function getVideoStrategy(audio = 'silent', scenes = 1, budget = 'economy
   }
 }
 
-export function buildVisualPrompt({ product, model, formatId = 'uso-real', scene = 'Produto em uso', variation = 0 }) {
-  const format = formatDirections[formatId] || formatDirections['uso-real']
-  const variant = variations[variation % variations.length]
-  const productName = clean(product?.name, 'produto')
-  const modelName = clean(model?.name, 'modelo base')
-  const category = clean(product?.category, 'categoria cotidiana')
+export function buildVisualPrompt({
+  product,
+  model,
+  formatId = 'uso-real',
+  scene = 'Produto em uso',
+  variation = 0,
+}) {
+  const format =
+    formatDirections[formatId] ||
+    formatDirections['uso-real']
+
+  const variant =
+    variations[variation % variations.length]
+
+  const productName = clean(
+    product?.name,
+    'produto',
+  )
+
+  const modelName = clean(
+    model?.name,
+    'modelo base',
+  )
+
+  const category = clean(
+    product?.category,
+    'categoria cotidiana',
+  )
 
   return [
-    `Criar uma imagem vertical 9:16 para conteúdo UGC de descoberta de produto.`,
+    'Criar uma imagem vertical 9:16 para conteúdo UGC de descoberta de produto.',
     `Produto: ${productName}. Categoria: ${category}.`,
     `Modelo: ${modelName}. Preservar a identidade visual e a aparência aprovadas do modelo base.`,
     `Cena: ${scene}.`,
     `Formato: ${format.label}. ${format.framing}.`,
     `Ação: ${format.action}.`,
     `Regras visuais: ${globalImageRules.join('; ')}.`,
-    `Ambiente coerente com o uso cotidiano do produto, sem elementos que roubem a atenção.`,
+    'Ambiente coerente com o uso cotidiano do produto, sem elementos que roubem a atenção.',
     `Iluminação: ${variant.lighting}. Estilo: ${variant.style}.`,
-    `Composição pensada para vídeo posterior: sujeito e produto bem separados do fundo e leitura imediata da ação.`,
+    'Composição pensada para vídeo posterior: sujeito e produto bem separados do fundo e leitura imediata da ação.',
   ].join(' ')
 }
 
-export function buildVideoPrompt({ product, model, formatId = 'uso-real', audio = 'silent', scenes = 1, budget = 'economy', action, dialogue = '', sceneDescription = '' }) {
-  const productName = clean(product?.name, 'produto')
-  const modelName = clean(model?.name, 'modelo base')
-  const format = formatDirections[formatId] || formatDirections['uso-real']
-  const strategy = getVideoStrategy(audio, scenes, budget)
-  const movement = action || movementTemplates.realUse
-  const speechLine = audio === 'speech' && dialogue
-    ? `A pessoa diz exatamente, em português do Brasil: ${dialogue}`
-    : ''
+export function buildVideoPrompt({
+  product,
+  model,
+  formatId = 'uso-real',
+  audio = 'silent',
+  scenes = 1,
+  budget = 'economy',
+  action,
+  dialogue = '',
+  sceneDescription = '',
+}) {
+  const productName = clean(
+    product?.name,
+    'produto',
+  )
+
+  const modelName = clean(
+    model?.name,
+    'modelo base',
+  )
+
+  const format =
+    formatDirections[formatId] ||
+    formatDirections['uso-real']
+
+  const strategy = getVideoStrategy(
+    audio,
+    scenes,
+    budget,
+  )
+
+  const movement =
+    action || movementTemplates.realUse
+
+  const speechLine =
+    audio === 'speech' && dialogue
+      ? `A pessoa diz exatamente, em português do Brasil: ${dialogue}`
+      : ''
 
   return [
     `Criar vídeo vertical 9:16 de UGC para ${productName}.`,
     `Modelo: ${modelName}. Formato: ${format.label}.`,
-    `A imagem fornecida é a primeira frame e a fonte de verdade visual.`,
+    'A imagem fornecida é a primeira frame e a fonte de verdade visual.',
     `Cena: ${sceneDescription || format.action}.`,
     `Ação: ${movement}.`,
-    `Preservar produto, identidade, roupa, ambiente, iluminação, perspectiva e composição.`,
+    'Preservar produto, identidade, roupa, ambiente, iluminação, perspectiva e composição.',
     strategy.rules.join('. '),
     speechLine,
-    `Áudio: ${strategy.audio}.`,
-  ].filter(Boolean).join(' ')
+    `Áudio: ${strategy.audioDescription}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
-export function buildVisualConcepts({ product, model, formatId = 'uso-real', scenes = [] }) {
-  const selectedScenes = scenes.length ? scenes : ['Hook visual', 'Produto em uso', 'Detalhe funcional', 'Resultado']
+export function buildVisualConcepts({
+  product,
+  model,
+  formatId = 'uso-real',
+  scenes = [],
+}) {
+  const selectedScenes = scenes.length
+    ? scenes
+    : [
+        'Hook visual',
+        'Produto em uso',
+        'Detalhe funcional',
+        'Resultado',
+      ]
 
-  return selectedScenes.slice(0, 4).map((scene, index) => ({
-    id: `${product?.id || 'produto'}-${formatId}-${index + 1}`,
-    scene,
-    formatId,
-    variation: variations[index].label,
-    framing: (formatDirections[formatId] || formatDirections['uso-real']).framing,
-    prompt: buildVisualPrompt({ product, model, formatId, scene, variation: index }),
-    status: 'aguardando-aprovacao',
-  }))
+  return selectedScenes
+    .slice(0, 4)
+    .map((scene, index) => ({
+      id: `${product?.id || 'produto'}-${formatId}-${index + 1}`,
+      index,
+      scene,
+      formatId,
+      variation:
+        variations[index % variations.length].label,
+      framing: (
+        formatDirections[formatId] ||
+        formatDirections['uso-real']
+      ).framing,
+      prompt: buildVisualPrompt({
+        product,
+        model,
+        formatId,
+        scene,
+        variation: index,
+      }),
+      status: 'aguardando-aprovacao',
+    }))
 }
 
-export { formatDirections, variations, movementTemplates, videoStrategies, sceneStrategies, budgetProfiles, globalImageRules, globalSilentVideoRules, globalSpeechVideoRules }
+export {
+  formatDirections,
+  variations,
+  movementTemplates,
+  videoStrategies,
+  sceneStrategies,
+  budgetProfiles,
+  globalImageRules,
+  globalSilentVideoRules,
+  globalSpeechVideoRules,
+}
