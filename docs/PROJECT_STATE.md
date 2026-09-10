@@ -1,14 +1,15 @@
-# ACHADOS EM 1 MIN — HANDOFF
+# ACHADOS EM 1 MIN — ESTADO DO PROJETO
 
 ## O que é o projeto
 
-Achados em 1 Min é uma aplicação React/Vite de descoberta de produtos e decisão criativa com aprovação humana antes de gerar assets.
+Achados em 1 Min é uma aplicação React/Vite para cadastrar produtos, organizar um catálogo salvo e conduzir uma criação com IA com aprovação humana antes de avançar entre etapas.
 
 ## Estado atual
 
 | Módulo | Estado | Natureza |
 |---|---|---|
-| Radar | 🟢 funcional | MOCK/MANUAL/TIKTOK SHOP URL |
+| Cadastro de produtos | 🟢 funcional | link/manual |
+| Catálogo salvo | 🟢 funcional | localStorage |
 | Product Domain | 🟢 funcional | determinístico |
 | Creative Intelligence | 🟢 funcional | determinístico |
 | Creative Director | 🟢 funcional | recomendação local |
@@ -19,94 +20,89 @@ Achados em 1 Min é uma aplicação React/Vite de descoberta de produtos e decis
 | Storyboard | 🟢 funcional | local |
 | Video Director | 🟢 funcional | local |
 | OpenAI Images | 🟡 preparado | REAL no backend, mock disponível |
-| Gemini/Interactions | 🟡 preparado | não validado end-to-end; último teste 429 |
+| Gemini/Interactions | 🟡 preparado | não validado end-to-end |
 | Veo | 🔴 não implementado | não substituir Gemini por nome de modelo |
-| Campaign Builder | 🟡 parcial | builder local, workspace dedicado pendente |
+| Campaign Builder | 🟡 parcial | builder local |
 | Learning Engine | 🟡 parcial | localStorage |
 | Content Library | 🟢 funcional | localStorage |
-| Model Library | 🟢 funcional | múltiplos modelos e referências em localStorage |
-| Creative Memory | 🔴 não implementado | hipóteses ainda não são memória persistente |
-| Analytics | 🟡 parcial | métricas manuais |
-| A/B Testing | 🟡 estrutural | variante inicial, sem comparação completa |
-| Campaign Workspace | 🔴 não implementado | conteúdo salvo existe |
+| Model Library | 🟢 funcional | localStorage |
+| Analytics | 🟡 parcial | métricas manuais/simuladas |
+| A/B Testing | 🟡 estrutural | comparação completa pendente |
+| Campaign Workspace | 🟡 parcial | conteúdo salvo existe |
 
-## Branch
+## Branch ativa
 
-`radar-discovery`. `main` não deve ser alterada diretamente.
+`main` é a branch ativa do projeto. O fluxo atual não depende da branch antiga `radar-discovery`.
 
 ## Versão
 
 V0.9 técnica.
 
-## O que funciona
+## Fluxo atual
 
-Radar, análise, scores, três estratégias, Quality Gate, conceitos, aprovação humana, storyboard, copy local, Campaign Builder e Content Library.
+**Cadastrar produto → Catálogo de produtos → Estratégia → Criativos → Storyboard → Vídeo → Conteúdo → Resultados**
 
-## O que é mock
+A IA recomenda e gera partes do fluxo, mas a aprovação humana continua sendo o gate entre as etapas principais.
 
-Catálogo de produtos, descoberta de mercado, provider de imagem em modo mock, provider de vídeo em modo mock e métricas não conectadas a plataforma externa.
+## Produtos
 
-## O que foi validado
+O catálogo não é mais preenchido automaticamente com oportunidades mock. O usuário adiciona produtos por link ou manualmente. O cadastro manual aceita imagem do produto. Produtos e alterações do catálogo são persistidos em `achados-em-1-min:imported-products` no localStorage.
 
-`pnpm test`, `pnpm lint`, `pnpm build` e `git diff --check` devem ser executados antes do commit. Testes automatizados não usam rede.
+A importação por URL tenta obter dados públicos. Quando a página está bloqueada ou incompleta, o produto parcial é encaminhado para complementação manual. CAPTCHA e URLs de desafio não devem ser tratados como imagens do produto.
 
-## O que não foi validado
+A integração oficial de TikTok Shop permanece separada e não é requisito para o fluxo atual de cadastro.
 
-Veo real, V1 real e V2 real. O último teste externo do provider de vídeo Gemini retornou HTTP 429 por quota/rate limit.
+## IA e credenciais
 
-## Integrações
+OpenAI e Google são configurados pela interface de integrações e as credenciais são armazenadas no backend usando `PROVIDER_SECRET_KEY`. O frontend não deve persistir API Keys reais.
 
-OpenAI Images usa backend em `server/mediaHandlers.js` e rota `api/images/generate.js`. O provider de vídeo atualmente implementado é Gemini Interactions, não Veo.
+OpenAI Images usa o adapter server-side com `gpt-image-2.5-sunburst` como modelo padrão. O provider de vídeo implementado continua sendo Gemini Interactions com `gemini-omni-1.1-flash`; Veo não é implementado por simples troca de model id.
 
-## Importação de produtos
+## Mock
 
-O Radar aceita URLs públicas de produtos da TikTok Shop Brasil. O frontend chama `/api/product/import`, que usa `server/productImport.js` para validar o domínio, extrair Open Graph, Twitter metadata e JSON-LD quando disponíveis e normalizar o resultado no Product Domain. O ID é extraído do caminho da URL, sem depender do slug.
+Mock continua disponível para validar a experiência sem depender de provider externo. O mock é uma estratégia de execução, não um catálogo automático de produtos.
 
-A área Modelos reutiliza `modelBases` como contrato e permite criar, editar, ativar/desativar, excluir e selecionar múltiplos modelos visuais. Fotos de referência e regras de consistência são persistidas localmente e entram nos prompts de imagem/vídeo; providers que não suportarem imagens de referência recebem apenas as instruções textuais, sem fingir suporte.
+## Validação
 
-Quando a página é bloqueada, expira ou não contém preço, imagem ou descrição, o endpoint retorna um produto parcial com `source: tiktok-shop`, `sourceMetadata.providerStatus` e avisos. O Radar abre o formulário de importação automática limitada para o usuário completar os campos; a URL original e o ID permanecem preservados. Produtos importados e manuais são persistidos em localStorage e combinados com os mocks. `affiliateUrl` fica reservado em `sourceMetadata` e nunca é gerado automaticamente.
-
-Não há API oficial, scraping autenticado, CAPTCHA ou credenciais TikTok. A análise e o Opportunity Score continuam determinísticos/simulados até um provider real ser conectado.
-
-## Bloqueios
-
-Quota/rate limit do Gemini. Veo exigiria um adapter e contrato próprios; não é seguro trocar somente o model id na implementação Interactions existente.
-
-## Arquivos principais
-
-- `src/AppV04.jsx`: fluxo ativo.
-- `src/services/imageProvider.js`: provider de imagem.
-- `src/services/videoProvider.js`: provider de vídeo e polling.
-- `server/mediaHandlers.js`: fronteira server-side.
-- `src/data/videoDirector.js`: storyboard/direção.
-- `src/services/promptEngine.js`: prompt final.
-- `tests/`: testes determinísticos.
-
-## Decisões importantes
-
-Ver [DECISIONS.md](DECISIONS.md). API keys ficam apenas no backend. Mock permanece disponível. Produto selecionado e storyboard são contratos de fluxo.
-
-## Riscos
-
-O arquivo legado `src/App.jsx` não é montado por `src/main.jsx`, mas deve continuar sujeito às mesmas regras do fluxo ativo. O `.env` local contém secrets fora do Git e deve ser rotacionado por incidente anterior de exposição em terminal.
-
-## Próxima tarefa
-
-Implementar um adapter de Veo separado, somente após confirmar o contrato oficial desejado, ou manter Gemini e validar quota real.
-
-## Como validar
+O repositório possui testes determinísticos em `tests/`. Os comandos previstos são:
 
 ```bash
 pnpm test
 pnpm lint
 pnpm build
-git diff --check
 ```
 
-## Regras para o próximo agente
+Não há workflow de GitHub Actions associado ao HEAD auditado nesta revisão. Portanto, não é possível afirmar que lint/test/build passaram no commit atual apenas pelo GitHub.
 
-Ler este documento, `HANDOFF.md`, `ARCHITECTURE.md`, `PRODUCT_FLOW.md` e `DECISIONS.md` antes de alterar. Não executar APIs externas sem solicitação explícita. Nunca imprimir secrets.
+## Arquitetura ativa
 
-## NEXT ACTION
+- `src/main.jsx`: entrada do aplicativo.
+- `src/AppV04.jsx`: fluxo ativo principal.
+- `src/components/ProductManager.jsx`: cadastro e catálogo de produtos.
+- `src/components/SettingsPage.jsx`: configurações de projeto, IA e preferências.
+- `src/services/productProvider.js`: leitura do catálogo salvo.
+- `src/services/imageProvider.js`: provider de imagem.
+- `src/services/videoProvider.js`: provider de vídeo.
+- `server/mediaHandlers.js`: fronteira server-side de mídia.
+- `server/providerSecrets.js`: armazenamento criptografado de credenciais.
+- `netlify/functions/api.mjs`: API serverless de produção.
 
-Resolver a decisão de provider de vídeo: validar quota Gemini ou especificar e implementar um adapter Veo separado.
+## Legado conhecido
+
+`src/App.jsx` não é montado por `src/main.jsx` e representa uma versão antiga do fluxo. `src/AppV04.jsx` ainda contém internamente partes antigas do componente Radar e discovery para preservar compatibilidade, mas a experiência visível atual prioriza cadastro e catálogo salvo.
+
+## Riscos atuais
+
+1. `pnpm-lock.yaml` não registra atualmente `@netlify/blobs`, embora `package.json` o declare. O deploy foi configurado para não usar frozen lockfile, mas o lockfile deve ser regenerado em ambiente com dependências instaláveis.
+2. Não há CI ativo para validar automaticamente o HEAD.
+3. A página de produção não pôde ser verificada diretamente pelo ambiente desta auditoria.
+4. O cadastro de produto usa localStorage; ainda não existe catálogo persistente por usuário em banco.
+5. A autenticação do provider confirma acesso à API, mas não garante que uma operação específica de geração esteja liberada por quota, billing ou verificação da organização.
+
+## Próximas prioridades
+
+1. Executar `pnpm install` para sincronizar `pnpm-lock.yaml` e depois `pnpm lint`, `pnpm test` e `pnpm build`.
+2. Fazer teste end-to-end da geração de imagem real.
+3. Fazer teste end-to-end do vídeo Gemini quando houver quota disponível.
+4. Substituir gradualmente o código legado do Radar em `AppV04.jsx` por uma tela de Produtos dedicada, sem depender de CSS para esconder funcionalidades antigas.
+5. Migrar catálogo e estado do workspace de localStorage para persistência real quando o produto estiver pronto para múltiplos usuários.
