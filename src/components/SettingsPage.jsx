@@ -1,55 +1,69 @@
-import { Bot, Check, Image, Settings, Sparkles } from 'lucide-react'
+import { Bot, Check, Image, Settings, Sparkles, Video } from 'lucide-react'
 import { useState } from 'react'
 import IntegrationsPanel from './IntegrationsPanel'
 
 export default function SettingsPage({ workspace, providers, products, modelBases, onSaveProvider, onRemoveProvider }) {
-  const [activeTab, setActiveTab] = useState('integracoes')
+  const [activeTab, setActiveTab] = useState('geral')
   const providerCount = Object.keys(providers).length
-  const videoProvider = providers.google
 
   return <div className="page">
     <header className="page-header">
       <div>
-        <span className="eyebrow">CONFIGURAÇÕES • V0.9</span>
+        <span className="eyebrow">CONFIGURAÇÕES</span>
         <h1>Configurações</h1>
-        <p>Conecte os providers reais sem expor suas credenciais no navegador.</p>
+        <p>Defina os padrões do seu fluxo e configure os serviços de IA usados pelo projeto.</p>
       </div>
     </header>
 
     <section className="settings-shell">
       <div className="settings-tabs" role="tablist" aria-label="Seções de configurações">
-        {[['geral', 'Geral'], ['integracoes', 'Integrações'], ['preferencias', 'Preferências']].map(([id, label]) => (
+        {[['geral', 'Geral'], ['ia', 'Inteligência artificial'], ['preferencias', 'Preferências']].map(([id, label]) => (
           <button key={id} className={activeTab === id ? 'settings-tab active' : 'settings-tab'} onClick={() => setActiveTab(id)} role="tab" aria-selected={activeTab === id} type="button">{label}</button>
         ))}
       </div>
 
       {activeTab === 'geral' && <div className="settings-grid">
         <section className="panel settings-card">
-          <div className="panel-heading"><div><span className="eyebrow">WORKSPACE</span><h2>{workspace.name}</h2></div><Check size={18} /></div>
+          <div className="panel-heading"><div><span className="eyebrow">PROJETO</span><h2>{workspace.name}</h2></div><Check size={18} /></div>
           <div className="setting-row"><div><strong>Status</strong><span>{workspace.status}</span></div><span className="mock-badge">ATIVO</span></div>
           <div className="setting-row"><div><strong>Criado em</strong><span>{new Date(workspace.createdAt).toLocaleDateString('pt-BR')}</span></div><Sparkles size={18} /></div>
-          <div className="setting-row"><div><strong>Escopo atual</strong><span>{products.length} produto(s), {modelBases.length} model base e {providerCount} integrações preparadas.</span></div><Settings size={18} /></div>
+          <div className="setting-row"><div><strong>Seu catálogo</strong><span>{products.length} produto(s) salvo(s) para criar conteúdo.</span></div><Image size={18} /></div>
+          <div className="setting-row"><div><strong>Modelos</strong><span>{modelBases.length} modelo(s) disponível(is) para o fluxo.</span></div><Bot size={18} /></div>
         </section>
 
         <section className="panel settings-card">
-          <div className="panel-heading"><div><span className="eyebrow">SEGURANÇA</span><h2>Guardrails atuais</h2></div><Settings size={18} /></div>
+          <div className="panel-heading"><div><span className="eyebrow">COMO FUNCIONA</span><h2>Fluxo de criação</h2></div><Sparkles size={18} /></div>
           <div className="settings-list">
-            <div className="setting-row compact"><div><strong>Sem chaves no frontend</strong><span>As API Keys reais são enviadas ao backend e não são gravadas em JSX, VITE_* ou localStorage.</span></div></div>
-            <div className="setting-row compact"><div><strong>Armazenamento criptografado</strong><span>O backend guarda as credenciais em formato criptografado usando PROVIDER_SECRET_KEY.</span></div></div>
-            <div className="setting-row compact"><div><strong>Mock preservado</strong><span>O app continua podendo operar em modo mock enquanto nenhum provider real estiver configurado.</span></div></div>
+            <div className="setting-row compact"><div><strong>1. Cadastre o produto</strong><span>Por link ou manualmente, com possibilidade de enviar a imagem do produto.</span></div></div>
+            <div className="setting-row compact"><div><strong>2. A IA prepara a criação</strong><span>Estratégia, criativos e storyboard são montados a partir do produto selecionado.</span></div></div>
+            <div className="setting-row compact"><div><strong>3. Você aprova</strong><span>O fluxo avança somente depois da sua aprovação.</span></div></div>
+            <div className="setting-row compact"><div><strong>4. Gere e acompanhe</strong><span>Produza vídeo, organize o conteúdo e acompanhe os resultados.</span></div></div>
           </div>
         </section>
       </div>}
 
-      {activeTab === 'integracoes' && <section className="panel settings-card">
-        <div className="panel-heading"><div><span className="eyebrow">INTEGRAÇÕES</span><h2>Provedores de IA</h2><p>Configure uma vez e o backend passa a usar a credencial salva nas gerações.</p></div><Settings size={18} /></div>
-        {videoProvider && <div className="settings-video-highlight"><div><span className="eyebrow">VÍDEO</span><strong>Provider padrão: {videoProvider.name}</strong><span>Modelo: {videoProvider.defaultModelLabel || 'Gemini Omni 1.1 Flash'}</span><span>Status atual: {videoProvider.runtimeModeLabel || 'Modo de teste'}</span></div>{videoProvider.technicalModelId && <small>{videoProvider.technicalModelId}</small>}</div>}
+      {activeTab === 'ia' && <section className="panel settings-card">
+        <div className="panel-heading"><div><span className="eyebrow">INTELIGÊNCIA ARTIFICIAL</span><h2>Provedores de IA</h2><p>Configure os serviços usados para gerar imagens e vídeos.</p></div><Bot size={18} /></div>
         <IntegrationsPanel providers={providers} onSaveProvider={onSaveProvider} onRemoveProvider={onRemoveProvider} />
       </section>}
 
       {activeTab === 'preferencias' && <div className="settings-grid">
-        <section className="panel settings-card"><div className="panel-heading"><div><span className="eyebrow">PREFERÊNCIAS</span><h2>Operação da equipe</h2></div><Bot size={18} /></div><div className="settings-list"><div className="setting-row compact"><div><strong>Aprovação obrigatória</strong><span>Estratégia, conceitos e storyboard seguem dependentes de aprovação explícita.</span></div></div><div className="setting-row compact"><div><strong>Mock primeiro</strong><span>O time pode validar experiência e layout antes de conectar um provider real.</span></div></div><div className="setting-row compact"><div><strong>Adapters preservados</strong><span>ImageProvider, VideoProvider e AudioProvider continuam separados para permitir evolução sem quebrar o fluxo.</span></div></div></div></section>
-        <section className="panel settings-card"><div className="panel-heading"><div><span className="eyebrow">BACKEND</span><h2>Credenciais por workspace</h2></div><Image size={18} /></div><div className="selection-note"><strong>Proteção do armazenamento</strong><span>Defina PROVIDER_SECRET_KEY no ambiente do servidor antes de cadastrar credenciais pela interface.</span></div><div className="selection-note"><strong>Providers atuais</strong><span>OpenAI e Google já possuem teste real de autenticação. Áudio permanece reservado para uma integração futura.</span></div></section>
+        <section className="panel settings-card">
+          <div className="panel-heading"><div><span className="eyebrow">FLUXO DE TRABALHO</span><h2>Padrões de criação</h2></div><Settings size={18} /></div>
+          <div className="settings-list">
+            <div className="setting-row compact"><div><strong>Aprovação antes de avançar</strong><span>A estratégia, os conceitos visuais e o storyboard passam pela sua aprovação antes da próxima etapa.</span></div><Check size={18} /></div>
+            <div className="setting-row compact"><div><strong>Formato padrão</strong><span>9:16, pensado para TikTok, Reels e Shorts.</span></div><Video size={18} /></div>
+            <div className="setting-row compact"><div><strong>Idioma</strong><span>Português Brasil.</span></div></div>
+            <div className="setting-row compact"><div><strong>Tom</strong><span>Direto, natural e conversacional.</span></div></div>
+          </div>
+        </section>
+
+        <section className="panel settings-card">
+          <div className="panel-heading"><div><span className="eyebrow">PRINCÍPIO DO PRODUTO</span><h2>IA trabalha. Você aprova.</h2></div><Sparkles size={18} /></div>
+          <div className="selection-note"><strong>Menos decisões repetitivas</strong><span>A IA recomenda a melhor direção com base no produto e no contexto da criação.</span></div>
+          <div className="selection-note"><strong>Mais controle</strong><span>Você continua decidindo o que entra na próxima etapa antes de gerar o material.</span></div>
+          <div className="selection-note"><strong>Mock quando necessário</strong><span>Os modos de teste continuam disponíveis para validar a experiência sem depender de um provider real.</span></div>
+        </section>
       </div>}
     </section>
   </div>
