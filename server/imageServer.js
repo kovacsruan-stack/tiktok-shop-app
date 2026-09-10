@@ -1,3 +1,5 @@
+/* global process, Buffer */
+
 import http from 'node:http'
 
 const port = Number(process.env.PORT || 8787)
