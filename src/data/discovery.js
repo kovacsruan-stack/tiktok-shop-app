@@ -1,4 +1,5 @@
-import { analyzeOpportunity } from './opportunityScore'
+import { calculateOpportunityScore } from './opportunityScore'
+import { buildProductResearch } from './productResearch'
 
 export const discoverySources = {
   mock: {
@@ -47,7 +48,21 @@ export function normalizeProduct(candidate = {}, source = 'mock') {
     sourceMetadata: candidate.sourceMetadata || {},
   }
 
-  return analyzeOpportunity(normalized)
+  const research = buildProductResearch(normalized)
+  const opportunityScore = calculateOpportunityScore(normalized, research)
+
+  return {
+    ...normalized,
+    research,
+    opportunityScore,
+    opportunity: opportunityScore.score,
+    status: {
+      'Produce Now': 'Produzir agora',
+      Test: 'Testar',
+      Observe: 'Observar',
+      Ignore: 'Ignorar',
+    }[opportunityScore.recommendation] || 'Em análise',
+  }
 }
 
 export function discoverProducts({ candidates = [], source = 'mock' } = {}) {
