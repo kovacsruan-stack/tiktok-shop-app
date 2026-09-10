@@ -7,6 +7,7 @@ import './v02.css'
 import './director.css'
 import './visual.css'
 import './product-manager.css'
+import './settings-cleanup.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
