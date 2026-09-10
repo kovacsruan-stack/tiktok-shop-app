@@ -31,7 +31,7 @@ function deriveKey(salt) {
 }
 
 function isNetlifyRuntime() {
-  return Boolean(process.env.NETLIFY || process.env.NETLIFY_RUNTIME)
+  return process.env.NETLIFY === 'true' || Boolean(process.env.NETLIFY_RUNTIME) || Boolean(process.env.NETLIFY_FUNCTIONS_VERSION)
 }
 
 function decryptStore(encoded) {
@@ -97,9 +97,16 @@ async function writeStore(store) {
   const encoded = encryptStore(store)
 
   if (isNetlifyRuntime()) {
-    const netlifyStore = getStore(blobStoreName)
-    await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
-    return
+    try {
+      const netlifyStore = getStore(blobStoreName)
+      await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
+      return
+    } catch (error) {
+      const wrapped = new Error('Não foi possível salvar as credenciais no Netlify Blobs. Verifique se o armazenamento do site está disponível.')
+      wrapped.status = 500
+      wrapped.code = 'PROVIDER_SECRET_STORE_WRITE_ERROR'
+      throw wrapped
+    }
   }
 
   await fs.mkdir(dataDir, { recursive: true })
