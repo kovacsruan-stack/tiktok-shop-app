@@ -4,6 +4,7 @@ import App from './App'
 import './styles.css'
 import './v02.css'
 import './director.css'
+import './visual.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
