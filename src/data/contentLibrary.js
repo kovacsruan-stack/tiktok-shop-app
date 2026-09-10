@@ -50,6 +50,7 @@ export function createContentRecord({
   results = createEmptyMetrics(),
   feedback = null,
   provider = {},
+  campaign = null,
 }) {
   const createdAt = new Date().toISOString()
 
@@ -100,6 +101,7 @@ export function createContentRecord({
     storyboard,
     video: selectedVideo,
     copy,
+    campaign,
     results: calculatePerformanceMetrics(results),
     feedback,
     score: product.opportunityScore || null,

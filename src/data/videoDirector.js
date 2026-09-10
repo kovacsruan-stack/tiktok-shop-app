@@ -1,6 +1,6 @@
 import { DEFAULT_VIDEO_ASPECT_RATIO, DEFAULT_VIDEO_AUDIO_MODE, DEFAULT_VIDEO_MODEL, DEFAULT_VIDEO_PROVIDER } from '../services/providerAdapters'
-import { buildVideoPrompt } from './promptLibrary'
 import { createPromptVersion } from './promptVersioning'
+import { buildCreativeVideoPrompt } from '../services/promptEngine'
 
 export const videoTasks = {
   textToVideo: 'text_to_video',
@@ -42,10 +42,10 @@ export function buildStructuredStoryboard({
 }) {
   return plan.sceneStructure.map((scene, index) => ({
     id: `${product.id}-scene-${index + 1}`,
+    order: index + 1,
     objective: plan.objective,
     hook: index === 0 ? plan.hook : '',
     product: product.name,
-    action: plan.action,
     camera: index === 0 ? 'smartphone handheld natural' : 'smartphone vertical estabilizado de forma orgânica',
     framing: plan.framing,
     environment: analysis?.naturalEnvironment || plan.environment,
@@ -55,6 +55,11 @@ export function buildStructuredStoryboard({
     approvedImageId,
     title: scene,
     detail: plan.videoStrategy.structure[index] || 'Desenvolvimento visual orientado ao produto.',
+    action: plan.action,
+    visual: scene,
+    movement: plan.visualApproach?.camera || 'movimento natural e curto',
+    textOverlay: index === 0 ? plan.hook : index === plan.sceneStructure.length - 1 ? plan.cta : '',
+    prompt: `${scene}. ${plan.action}. Preservar produto e uso real.`,
     style: plan.visualApproach?.style || 'UGC natural',
   }))
 }
@@ -76,19 +81,14 @@ export function buildVideoDirection({
     approvedImageId: approvedImage?.id || '',
   })
 
-  const sceneDescription = storyboard
-    .map(scene => `Cena ${scene.id}: ${scene.title}. ${scene.detail}.`)
-    .join(' ')
-
-  const prompt = buildVideoPrompt({
+  const prompt = buildCreativeVideoPrompt({
     product,
-    model,
-    formatId: plan.formatId,
+    creativeDNA: plan.creativeDNA,
+    strategy: { ...(plan.selectedStrategy || plan), model },
+    concept: approvedConcept,
+    storyboard,
+    objective: plan.objective,
     audio: plan.audio,
-    scenes: plan.sceneCount,
-    budget: plan.budget,
-    action: plan.action,
-    sceneDescription,
     environment: storyboard[0]?.environment || plan.environment,
     framing: storyboard[0]?.framing || plan.framing,
     lighting: approvedConcept?.lighting || storyboard[0]?.lighting,

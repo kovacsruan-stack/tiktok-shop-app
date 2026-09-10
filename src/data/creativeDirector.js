@@ -1,5 +1,10 @@
 import { formatDirections, getVideoStrategy } from './promptLibrary'
 import { analyzeProduct } from './productAnalysis'
+import { calculateCreativeScore } from './creativeScore'
+import { calculateOpportunityScore } from './opportunityScore'
+import { createCreativeDNA } from './creativeDNA'
+import { evaluateCreativeQualityGate } from './creativeQualityGate'
+import { calculateCampaignScore } from './campaignScore'
 
 export const creativeDirectorRules = {
   pov: ['Problema', 'Produto entra em cena', 'Uso em primeira pessoa', 'Resultado + CTA'],
@@ -8,6 +13,26 @@ export const creativeDirectorRules = {
   unboxing: ['Embalagem', 'Revelação', 'Primeiro teste', 'CTA'],
   zoom: ['Detalhe', 'Função', 'Benefício', 'CTA'],
   'cobrir-camera': ['Apresentação', 'Aproximação', 'Mão cobre a câmera'],
+}
+
+export function buildCreativeStrategies(product, analysis = analyzeProduct(product)) {
+  const creativeScore = calculateCreativeScore(product, analysis)
+  const opportunityScore = calculateOpportunityScore(product)
+  const base = [
+    { id: 'problem-solution', name: 'Problema -> Solucao', hook: `Mostrar ${analysis.problem} antes da solucao.`, angle: 'A dor cotidiana fica clara e o produto resolve em poucos segundos.', recommendedFormat: 'uso-real', estimatedDifficulty: 'low' },
+    { id: 'demonstration', name: 'Demonstracao', hook: `Veja ${product.name} funcionando agora.`, angle: 'Priorizar prova visual e resultado observavel.', recommendedFormat: 'movimento', estimatedDifficulty: 'medium' },
+    { id: 'curiosity', name: 'Curiosidade / descoberta', hook: 'O detalhe que muda essa tarefa cotidiana.', angle: 'Criar uma descoberta visual com ritmo social-first.', recommendedFormat: 'pov', estimatedDifficulty: 'medium' },
+  ]
+
+  return base.map((strategy, index) => ({
+    ...strategy,
+    audience: analysis.audience,
+    visualDirection: index === 1 ? analysis.idealApproach : `${analysis.naturalEnvironment}; produto visivel antes do segundo 2`,
+    storyStructure: creativeDirectorRules[strategy.recommendedFormat] || creativeDirectorRules['uso-real'],
+    creativeScore: Math.max(0, Math.min(100, creativeScore.score - index * 4)),
+    commercialPotential: product.commercial ?? opportunityScore.score,
+    strategyFit: opportunityScore.score,
+  }))
 }
 
 function chooseSceneCount(product, formatId) {
@@ -60,6 +85,9 @@ export function buildCreativePlan(product, formatId = 'uso-real', model, options
   const budget = opportunity >= 90 && demo >= 90 ? 'quality' : opportunity >= 78 ? 'balanced' : 'economy'
   const videoStrategy = getVideoStrategy(audio, sceneCount, budget)
   const sceneStructure = scenes.slice(0, sceneCount)
+  const strategies = buildCreativeStrategies(product, analysis, options)
+  const selectedStrategy = options.strategy || strategies.find(strategy => strategy.id === options.strategyId) || strategies[0]
+  const creativeScore = calculateCreativeScore(product, analysis)
   const duration = videoStrategy.duration
   const rationale = saturation >= 60
     ? 'Priorizar diferenciação visual por causa da maior saturação do mercado.'
@@ -70,12 +98,19 @@ export function buildCreativePlan(product, formatId = 'uso-real', model, options
     objective,
     objectiveSlug: slugifyObjective(objective),
     analysis,
+    strategies,
+    selectedStrategy,
+    creativeDNA: createCreativeDNA({ product, plan: { ...options, ...selectedStrategy, analysis, formatLabel: format.label, formatId: resolvedFormatId, hook: selectedStrategy.hook, visualApproach: { style: selectedStrategy.visualDirection } } }),
+    creativeScore,
+    qualityGate: evaluateCreativeQualityGate({ product, analysis, strategy: selectedStrategy, creativeScore }),
+      campaignScore: calculateCampaignScore({ product, opportunityScore: product.opportunityScore || calculateOpportunityScore(product), creativeScore, strategy: selectedStrategy }),
+    opportunityScore: product.opportunityScore || calculateOpportunityScore(product),
     formatId: resolvedFormatId,
     formatLabel: format.label,
     duration,
-    hook: resolvedFormatId === 'pov'
+    hook: selectedStrategy.hook || (resolvedFormatId === 'pov'
       ? 'Começar em primeira pessoa com o problema já acontecendo'
-      : 'Mostrar o problema antes de apresentar a solução',
+      : 'Mostrar o problema antes de apresentar a solução'),
     scenes: sceneStructure,
     sceneStructure,
     sceneCount,

@@ -428,10 +428,11 @@ function getInteractionStatus(data) {
 function extractInteractionVideo(data = {}) {
   const outputs = Array.isArray(data?.output) ? data.output : []
   const video = outputs.find(item => item?.type === 'video' || item?.mime_type?.startsWith('video/'))
+  const directVideo = data?.output_video || data?.outputVideo || null
   return {
-    mimeType: video?.mime_type || video?.mimeType || 'video/mp4',
-    videoData: video?.data || video?.video_data || '',
-    videoUrl: video?.url || video?.uri || video?.file_uri || '',
+    mimeType: directVideo?.mime_type || directVideo?.mimeType || video?.mime_type || video?.mimeType || 'video/mp4',
+    videoData: directVideo?.data || directVideo?.video_data || video?.data || video?.video_data || '',
+    videoUrl: directVideo?.url || directVideo?.uri || directVideo?.file_uri || video?.url || video?.uri || video?.file_uri || '',
   }
 }
 
@@ -501,11 +502,13 @@ async function startGeminiVideo(body, env) {
     throw new Error('O Gemini não retornou um interactionId válido.')
   }
 
+  const result = extractInteractionVideo(data)
+
   return {
     id: `${body.id || 'video'}-v${body.version || 1}`,
     interactionId,
     previousInteractionId: body.previousInteractionId || '',
-    status: getInteractionStatus(data),
+    status: result.videoData || result.videoUrl ? 'COMPLETED' : getInteractionStatus(data),
     provider: 'google-gemini-video-api',
     providerId: DEFAULT_VIDEO_PROVIDER,
     model,
@@ -520,6 +523,9 @@ async function startGeminiVideo(body, env) {
     durationLabel: body.durationLabel || DEFAULT_VIDEO_DURATION_LABEL,
     prompt: body.prompt,
     task: body.task || 'image_to_video',
+    videoUrl: result.videoUrl || (result.videoData ? `data:${result.mimeType};base64,${result.videoData}` : ''),
+    videoData: result.videoData,
+    mimeType: result.mimeType,
     version: body.version || 1,
   }
 }
@@ -626,7 +632,7 @@ export async function handleVideoGeneration(body = {}, env = process.env) {
   const video = await startGeminiVideo(body, env)
 
   return {
-    status: video.status === 'FAILED' ? 502 : 202,
+    status: video.status === 'FAILED' ? 502 : video.status === 'COMPLETED' ? 200 : 202,
     payload: { video },
   }
 }

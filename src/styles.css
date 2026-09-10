@@ -237,6 +237,17 @@ p { color: var(--muted); margin: 8px 0 0; line-height: 1.5; font-size: 13px; }
 .opportunity-score span { color: var(--muted); font-size: 12px; }
 .opportunity-score b { margin-left: auto; color: var(--accent-2); font-size: 11px; }
 .opportunity-scores { display: grid; gap: 5px; }
+.strategy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.strategy-card { display: grid; gap: 7px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #101b16; color: var(--text); text-align: left; }
+.strategy-card.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.strategy-card span, .strategy-card small { color: var(--muted); line-height: 1.4; }
+.quality-gate { display: flex; justify-content: space-between; gap: 14px; align-items: center; margin-top: 14px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: #101b16; }
+.quality-gate > div { display: grid; gap: 5px; }
+.quality-gate > span { color: var(--muted); font-size: 12px; }
+.quality-gate-ready { border-color: #3f9d6d; }
+.quality-gate-review { border-color: #c89b42; }
+.quality-gate-blocked { border-color: var(--danger); }
+@media (max-width: 700px) { .strategy-grid { grid-template-columns: 1fr; }.quality-gate { align-items: start; flex-direction: column; } }
 .opportunity-scores .score-row { font-size: 11px; }
 .opportunity-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .opportunity-actions button { min-height: 34px; padding: 0 10px; font-size: 12px; }

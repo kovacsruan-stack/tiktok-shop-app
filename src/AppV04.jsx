@@ -41,7 +41,9 @@ import { createManualProduct } from './services/productSources/manualProductSour
 import { importProductFromUrl } from './services/productSources/productSourceRegistry'
 import { buildPublishingCopy } from './data/copyGenerator'
 import { createContentRecord, createEmptyMetrics } from './data/contentLibrary'
+import { createCampaign } from './data/campaignBuilder'
 import { buildCreativeHypotheses } from './data/learningEngine'
+import { learningEventTypes, recordLearningEvent } from './services/learningEngine'
 import { recommendCreativeForProduct } from './data/creativeRecommender'
 import { calculatePerformanceMetrics } from './data/performanceMetrics'
 import { createDiscoveryCandidates } from './data/discoveryCandidate'
@@ -280,7 +282,7 @@ function Workflow({ currentStep }) {
   })}</div>
 }
 
-function CreativeDirector({ plan, strategyApproved, onApproveStrategy }) {
+function CreativeDirector({ plan, strategyApproved, onApproveStrategy, onSelectStrategy }) {
   return <section className="panel director-panel">
     <div className="panel-heading"><div><span className="eyebrow">RECOMENDAÇÃO DA IA • V0.7</span><h2>Estratégia recomendada</h2></div><Sparkles /></div>
     <div className="director-grid"><div><span className="director-label">OBJETIVO</span><strong>{plan.objective}</strong></div><div><span className="director-label">FORMATO</span><strong>{plan.formatLabel}</strong></div><div><span className="director-label">ÁUDIO</span><strong>{plan.videoStrategy.audioLabel}</strong></div><div><span className="director-label">CENAS</span><strong>{plan.sceneCount}</strong></div><div><span className="director-label">ORÇAMENTO</span><strong>{plan.budgetLabel}</strong></div><div><span className="director-label">DURAÇÃO</span><strong>{plan.duration}</strong></div><div><span className="director-label">AÇÃO</span><strong>{plan.action}</strong></div><div><span className="director-label">CTA</span><strong>{plan.cta}</strong></div></div>
@@ -288,6 +290,8 @@ function CreativeDirector({ plan, strategyApproved, onApproveStrategy }) {
     <div className="director-scenes">{plan.sceneStructure.map((scene, index) => <div className="director-scene" key={`${scene}-${index}`}><span>0{index + 1}</span><strong>{scene}</strong><small>{plan.videoStrategy.structure[index] || 'Desenvolvimento visual orientado ao produto.'}</small></div>)}</div>
     <div className="director-meta"><span><strong>Ambiente:</strong> {plan.environment}</span><span><strong>Estilo:</strong> {plan.visualApproach.style}</span><span><strong>Justificativa:</strong> {plan.rationale}</span></div>
     <div className="director-recommendation"><Bot size={18} /><div><strong>Por que recomendamos isso?</strong><span>{plan.analysis.angleRecommendation}. {plan.rationale}</span></div><b>{plan.confidence}%</b></div>
+    <div className="strategy-grid">{plan.strategies.map(strategy => <button key={strategy.id} className={plan.selectedStrategy?.id === strategy.id ? 'strategy-card active' : 'strategy-card'} onClick={() => onSelectStrategy?.(strategy.id)} type="button"><strong>{strategy.name}</strong><span>{strategy.hook}</span><small>Creative Score {strategy.creativeScore} • dificuldade {strategy.estimatedDifficulty}</small></button>)}</div>
+    <div className={`quality-gate quality-gate-${plan.qualityGate.state.toLowerCase()}`}><div><span className="director-label">CREATIVE QUALITY GATE</span><strong>{plan.qualityGate.score}/100 • {plan.qualityGate.state}</strong></div><span>{plan.qualityGate.reason}</span><b>Campaign Score {plan.campaignScore.score}</b></div>
     <div className="director-approval-row"><button className={strategyApproved ? 'secondary' : 'primary'} onClick={onApproveStrategy} type="button"><Check size={16} /> {strategyApproved ? 'Estratégia aprovada' : 'Aprovar estratégia'}</button><span>{strategyApproved ? 'Conceitos visuais estão liberados para geração.' : 'A IA já decidiu o plano. Você só precisa aprovar para seguir.'}</span></div>
   </section>
 }
@@ -328,6 +332,7 @@ function Campaigns({
   onOpenManual,
   onSelectFormat,
   onApproveStrategy,
+  onSelectStrategy,
   storyboardScenes,
   storyboardApproved,
   onApproveStoryboard,
@@ -415,7 +420,7 @@ function Campaigns({
       )}
     </section>
 
-    <CreativeDirector plan={plan} strategyApproved={strategyApproved} onApproveStrategy={onApproveStrategy} />
+    <CreativeDirector plan={plan} strategyApproved={strategyApproved} onApproveStrategy={onApproveStrategy} onSelectStrategy={onSelectStrategy} />
 
     {storyboardUnlocked && currentStep >= 4 && <>
       <section className="panel storyboard-panel" id="storyboard-panel">
@@ -537,6 +542,7 @@ export default function AppV04() {
   const [productsStatus, setProductsStatus] = useState(productProviderStatuses.loading)
   const [productsError, setProductsError] = useState('')
   const [selectedFormat, setSelectedFormat] = useState('')
+  const [selectedStrategyId, setSelectedStrategyId] = useState('')
   const [contentObjective, setContentObjective] = useState('Vender')
   const [creationMode, setCreationMode] = useState('assisted')
   const [currentStep, setCurrentStep] = useState(1)
@@ -619,9 +625,10 @@ export default function AppV04() {
       return buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', modelBase, {
         objective: contentObjective,
         analysis,
+        strategyId: selectedStrategyId,
       })
     },
-    [analysis, contentObjective, resolvedFormatId, selectedProduct],
+    [analysis, contentObjective, resolvedFormatId, selectedProduct, selectedStrategyId],
   )
   const activeConcepts = useMemo(
     () => (selectedProduct && activePlan
@@ -725,6 +732,7 @@ export default function AppV04() {
 
     setSelectedProduct(product)
     setSelectedFormat('')
+    setSelectedStrategyId('')
     setContentObjective('Vender')
     setCreationMode('assisted')
     resetMediaProgress()
@@ -732,6 +740,7 @@ export default function AppV04() {
     setCurrentStep(2)
     setPage('campanhas')
     setMenuOpen(false)
+    recordLearningEvent(learningEventTypes.productSelected, { productId: product.id })
   }
 
   const applyDraftSnapshot = () => {
@@ -777,6 +786,14 @@ export default function AppV04() {
     setCurrentStep(2)
   }
 
+  const handleSelectStrategy = strategyId => {
+    setSelectedStrategyId(strategyId)
+    resetMediaProgress()
+    setStrategyApproved(false)
+    setCurrentStep(2)
+    recordLearningEvent(learningEventTypes.strategySelected, { productId: selectedProduct?.id, strategyId })
+  }
+
   const applyAiRecommendation = () => {
     if (!selectedProduct) {
       setPage('radar')
@@ -802,6 +819,11 @@ export default function AppV04() {
   const approveStrategy = () => {
     if (!activePlan) {
       setPage('radar')
+      return
+    }
+
+    if (!activePlan.qualityGate.canContinue) {
+      setVideoError(`Quality Gate bloqueado: ${activePlan.qualityGate.reason}`)
       return
     }
 
@@ -881,6 +903,7 @@ export default function AppV04() {
       setCopyVersion(nextVersion)
       setCopyDraft(buildCopy(video, nextVersion))
       setVideoState(videoUiStatuses.generated)
+      recordLearningEvent(learningEventTypes.videoGenerated, { productId: selectedProduct.id, strategyId: videoInput.strategyId, assetId: video.id, metadata: { version: video.version, status: video.status } })
     } catch (error) {
       setVideoError(error.message || 'Não foi possível gerar o vídeo.')
       setVideoState(videoUiStatuses.error)
@@ -894,6 +917,7 @@ export default function AppV04() {
 
     setVideoApproved(true)
     setVideoState(videoUiStatuses.approved)
+    recordLearningEvent(learningEventTypes.videoApproved, { productId: selectedProduct.id, assetId: selectedVideo.id, metadata: { version: selectedVideo.version } })
   }
 
   const handleEditVideo = async prompt => {
@@ -923,6 +947,7 @@ export default function AppV04() {
       setCopyVersion(nextVersion)
       setCopyDraft(buildCopy(video, nextVersion))
       setVideoState(videoUiStatuses.generated)
+      recordLearningEvent(learningEventTypes.videoEdited, { productId: selectedProduct.id, strategyId: videoInput.strategyId, assetId: video.id, metadata: { version: video.version, previousInteractionId: selectedVideo.interactionId } })
     } catch (error) {
       setVideoError(error.message || 'Não foi possível editar o vídeo.')
       setVideoState(videoUiStatuses.error)
@@ -957,6 +982,14 @@ export default function AppV04() {
         .sort((a, b) => (b.version || 1) - (a.version || 1))[0] || null
       : null
 
+    const campaign = createCampaign({
+      product: selectedProduct,
+      strategy: activePlan.selectedStrategy,
+      concept: approvedConcept,
+      imageVersion: approvedImage,
+      videoVersion: selectedVideo,
+      copy: copyDraft,
+    })
     const content = createContentRecord({
       workspaceId: workspace.id,
       product: selectedProduct,
@@ -967,17 +1000,12 @@ export default function AppV04() {
       storyboard: storyboardScenes,
       selectedVideo,
       copy: copyDraft,
-      results: selectedVideo.version === 1 ? createEmptyMetrics() : {
-        views: 1200 * selectedVideo.version,
-        likes: 140 * selectedVideo.version,
-        comments: 18 * selectedVideo.version,
-        shares: 7 * selectedVideo.version,
-        clicks: 21 * selectedVideo.version,
-        conversions: selectedVideo.version,
-      },
+      campaign,
+      results: createEmptyMetrics(),
     })
 
     saveContent(content)
+    recordLearningEvent(learningEventTypes.campaignCreated, { productId: selectedProduct.id, strategyId: campaign.strategyId, campaignId: campaign.id, assetId: selectedVideo.id })
     setPage('conteudos')
   }
 
@@ -994,7 +1022,7 @@ export default function AppV04() {
   const content = {
     dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
     radar: <Radar productsList={productsList} providerContext={productProviderContext} providerStatus={productsStatus} productsError={productsError} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} onSelectProduct={selectProduct} onAddProduct={product => { setProductsList(current => [product, ...current]); setPage('radar') }} onRefreshProducts={async () => { const response = await getProducts(); setProductsList(response.products || []); setProductsStatus(response.status || productProviderStatuses.ready); setProductsError(response.error || '') }} />,
-    campanhas: <Campaigns selectedProduct={selectedProduct} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} />,
+    campanhas: <Campaigns selectedProduct={selectedProduct} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} />,
     criativos: <Creatives selectedProduct={selectedProduct} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} />,

@@ -1,5 +1,22 @@
 export function createCreativeDNA({ product = {}, plan = {}, concept = {}, video = {}, copy = {}, storyboard = [] } = {}) {
+  const analysis = plan.analysis || product.aiAnalysis || {}
+  const benefits = product.benefits || analysis.benefits || []
+  const demonstrations = product.demonstrations || analysis.demonstrations || []
   return {
+    productProblem: product.problem || analysis.problem || product.reason || '',
+    targetAudience: product.audience || analysis.audience || '',
+    desiredTransformation: benefits[0] || '',
+    visualDemo: demonstrations[0] || analysis.idealApproach || '',
+    mainBenefits: benefits,
+    objections: product.objections || [],
+    salesAngle: plan.angle || analysis.angleRecommendation || '',
+    hookAngles: [plan.hook, ...(plan.hookAngles || [])].filter(Boolean),
+    recommendedFormats: plan.recommendedFormats || [plan.formatLabel || plan.formatId].filter(Boolean),
+    visualStyles: [plan.visualApproach?.style, concept.style].filter(Boolean),
+    videoPotential: product.aiVideo ?? 0,
+    ugcPotential: product.aiVideo ?? 0,
+    demonstrationPotential: product.demo ?? 0,
+    storytellingPotential: product.viral ?? 0,
     productCategory: product.category || '',
     format: plan.formatLabel || plan.formatId || '',
     hookType: plan.hook || '',
