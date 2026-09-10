@@ -16,6 +16,15 @@ function toScoreValue(value, fallback = 50) {
   return typeof value === 'number' ? value : fallback
 }
 
+function recommendationToStatus(recommendation) {
+  return {
+    'Produce Now': 'Produzir agora',
+    Test: 'Testar',
+    Observe: 'Observar',
+    Ignore: 'Ignorar',
+  }[recommendation] || 'Em análise'
+}
+
 export function normalizeProduct(rawProduct = {}) {
   const scores = rawProduct.scores || {}
   const aiAnalysis = rawProduct.aiAnalysis || {
@@ -84,6 +93,9 @@ export function normalizeProduct(rawProduct = {}) {
 
   normalizedProduct.opportunityScore = calculateOpportunityScore(normalizedProduct)
   normalizedProduct.opportunity = normalizedProduct.opportunityScore.score || normalizedProduct.opportunity
+  normalizedProduct.research = normalizedProduct.opportunityScore.research
+  normalizedProduct.status = recommendationToStatus(normalizedProduct.opportunityScore.recommendation)
+  normalizedProduct.reason = normalizedProduct.research ? `${normalizedProduct.reason || 'Produto analisado pela IA.'} ${normalizedProduct.research.status}.` : normalizedProduct.reason
 
   return normalizedProduct
 }
