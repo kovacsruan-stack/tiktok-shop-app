@@ -1,80 +1,210 @@
 import { useMemo, useState } from 'react'
 import { Check, Copy, Eye, LoaderCircle, Sparkles, X } from 'lucide-react'
 import { createVisualConceptSet } from '../data/visualConcepts'
-import { buildCreativePlan } from '../data/creativeDirector'
-import { generateImages, getImageProviderMode } from '../services/imageProvider'
-
-const audioLabels = {
-  silent: 'Sem fala',
-  speech: 'Com fala',
-}
-
-const budgetLabels = {
-  economy: 'Economy',
-  balanced: 'Balanced',
-  quality: 'Quality',
-}
+import {
+  buildGenerationSummary,
+  createGenerationRecord,
+  generationRecordStatuses,
+  generationStatuses,
+  updateGenerationRecordsStatus,
+} from '../data/imageGeneration'
+import {
+  generateImages,
+  getImageProviderContext,
+  getImageProviderMode,
+} from '../services/imageProvider'
 
 export default function VisualConceptsPanel({
   product,
   model,
-  formatId,
+  plan,
+  generatedImages,
+  setGeneratedImages,
+  generationRecords,
+  setGenerationRecords,
+  strategyApproved,
+  onResetStrategy,
+  onConceptApprovalChange,
   approvedCreatives,
   setApprovedCreatives,
 }) {
   const [selected, setSelected] = useState(null)
-  const [generatedImages, setGeneratedImages] = useState([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState('')
-  const [strategyApproved, setStrategyApproved] = useState(false)
-
-  const creativePlan = useMemo(
-    () => buildCreativePlan(product, formatId, model),
-    [product, formatId, model],
-  )
+  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)
 
   const concepts = useMemo(
-    () => createVisualConceptSet(product, model, formatId),
-    [product, model, formatId],
+    () => createVisualConceptSet(product, model, plan.formatId),
+    [model, plan.formatId, product],
   )
 
   const approved = approvedCreatives || []
+  const generationSummary = useMemo(
+    () => buildGenerationSummary(concepts),
+    [concepts],
+  )
+  const providerMode = getImageProviderMode()
+  const providerContext = getImageProviderContext()
+  const workspaceId = product?.workspaceId || model?.workspaceId || 'workspace-achados-1min'
+
+  const getGeneratedImage = conceptId => generatedImages
+    .filter(image => image.conceptId === conceptId)
+    .sort((a, b) => (b.version || 1) - (a.version || 1))[0]
+
+  const getImageVersionCount = conceptId => generatedImages
+    .filter(image => image.conceptId === conceptId)
+    .length
 
   const toggleApproval = index => {
+    if (!strategyApproved) {
+      setError('Aprove a estratégia antes de aprovar conceitos.')
+      setGenerationStatus(generationStatuses.error)
+      return
+    }
+
+    const concept = concepts.find(item => item.index === index)
+    const generated = concept ? getGeneratedImage(concept.id) : null
+
+    if (!generated || (!generated.url && !generated.b64Json)) {
+      setError('Gere a imagem deste conceito antes de aprová-lo.')
+      setGenerationStatus(generationStatuses.error)
+      return
+    }
+
+    setError('')
+    setGenerationStatus(generationStatuses.generated)
+    onConceptApprovalChange?.()
+    setGenerationRecords(current => updateGenerationRecordsStatus(
+      current,
+      [{ creativeId: concept.id, version: generated?.version || 1 }],
+      approvedCreatives.includes(index)
+        ? generationRecordStatuses.rejected
+        : generationRecordStatuses.approved,
+    ))
     setApprovedCreatives(current => current.includes(index)
       ? current.filter(item => item !== index)
       : [...current, index])
   }
 
-  const approveStrategy = () => {
-    setStrategyApproved(true)
-    setError('')
-  }
-
   const reset = () => {
     setApprovedCreatives([])
     setGeneratedImages([])
+    setGenerationRecords([])
     setSelected(null)
     setError('')
-    setStrategyApproved(false)
+    setGenerationStatus(generationStatuses.idle)
+    onResetStrategy()
   }
 
   const handleGenerate = async () => {
-    if (!strategyApproved) {
+    if (!strategyApproved || isGenerating) {
       setError('Aprove a estratégia antes de gerar as imagens.')
+      setGenerationStatus(generationStatuses.error)
+      return
+    }
+
+    if (!concepts.length) {
+      setError('Nenhum conceito disponível para gerar.')
+      setGenerationStatus(generationStatuses.error)
       return
     }
 
     setIsGenerating(true)
     setError('')
+    setGenerationStatus(generationStatuses.generating)
+    const conceptsWithVersions = concepts.map(concept => ({
+      ...concept,
+      version: getImageVersionCount(concept.id) + 1,
+    }))
+
+    setGenerationRecords(current => [
+      ...current,
+      ...conceptsWithVersions.map(concept => createGenerationRecord({
+        workspaceId,
+        providerId: providerContext.providerId,
+        model: providerContext.model,
+        productId: product.id,
+        creativeId: concept.id,
+        strategyId: `${product.id}-${plan.formatId}-${plan.objectiveSlug}`,
+        prompt: concept.promptVersion?.renderedPrompt || concept.prompt,
+        status: generationRecordStatuses.generating,
+        version: concept.version,
+      })),
+    ])
 
     try {
-      const selectedConcepts = concepts.filter(concept => approved.includes(concept.index))
-      const conceptsToGenerate = selectedConcepts.length ? selectedConcepts : concepts
-      const images = await generateImages(conceptsToGenerate)
-      setGeneratedImages(images)
+      const images = await generateImages(conceptsWithVersions)
+      setGeneratedImages(current => [...current, ...images])
+      setGenerationRecords(current => updateGenerationRecordsStatus(
+        current,
+        conceptsWithVersions.map(concept => ({
+          creativeId: concept.id,
+          version: concept.version,
+        })),
+        generationRecordStatuses.generated,
+      ))
+      setGenerationStatus(generationStatuses.generated)
     } catch (generationError) {
       setError(generationError.message || 'Não foi possível gerar as imagens.')
+      setGenerationRecords(current => updateGenerationRecordsStatus(
+        current,
+        conceptsWithVersions.map(concept => ({
+          creativeId: concept.id,
+          version: concept.version,
+        })),
+        generationRecordStatuses.error,
+      ))
+      setGenerationStatus(generationStatuses.error)
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const handleGenerateAnotherVersion = async concept => {
+    if (!strategyApproved || isGenerating) {
+      setError('Aprove a estratégia antes de gerar outra versão.')
+      setGenerationStatus(generationStatuses.error)
+      return
+    }
+
+    const nextVersion = getImageVersionCount(concept.id) + 1
+
+    setIsGenerating(true)
+    setError('')
+    setGenerationStatus(generationStatuses.generating)
+    setGenerationRecords(current => [
+      ...current,
+      createGenerationRecord({
+        workspaceId,
+        providerId: providerContext.providerId,
+        model: providerContext.model,
+        productId: product.id,
+        creativeId: concept.id,
+        approvedImageId: getGeneratedImage(concept.id)?.id || '',
+        strategyId: `${product.id}-${plan.formatId}-${plan.objectiveSlug}`,
+        prompt: concept.promptVersion?.renderedPrompt || concept.prompt,
+        status: generationRecordStatuses.generating,
+        version: nextVersion,
+      }),
+    ])
+
+    try {
+      const [image] = await generateImages([{ ...concept, version: nextVersion }])
+      setGeneratedImages(current => [...current, image])
+      setGenerationRecords(current => updateGenerationRecordsStatus(
+        current,
+        [{ creativeId: concept.id, version: nextVersion }],
+        generationRecordStatuses.generated,
+      ))
+      setGenerationStatus(generationStatuses.generated)
+    } catch (generationError) {
+      setError(generationError.message || 'Não foi possível gerar outra versão da imagem.')
+      setGenerationRecords(current => updateGenerationRecordsStatus(
+        current,
+        [{ creativeId: concept.id, version: nextVersion }],
+        generationRecordStatuses.error,
+      ))
+      setGenerationStatus(generationStatuses.error)
     } finally {
       setIsGenerating(false)
     }
@@ -90,129 +220,18 @@ export default function VisualConceptsPanel({
     <section className="panel visual-concepts-panel">
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">V0.5 • CREATIVE DIRECTOR</span>
-          <h2>Defina a estratégia antes de gerar</h2>
+          <span className="eyebrow">CONCEITOS VISUAIS</span>
+          <h2>Revise os conceitos aprovados pela estratégia</h2>
         </div>
         <Sparkles />
       </div>
 
-      <div className="creative-strategy-card">
-        <div className="creative-strategy-header">
-          <div>
-            <span className="eyebrow">ESTRATÉGIA RECOMENDADA</span>
-            <h3>
-              {creativePlan.formatId === 'uso-real'
-                ? 'Uso real'
-                : creativePlan.formatId}
-            </h3>
-          </div>
-
-          {strategyApproved && (
-            <span className="strategy-approved">
-              <Check size={14} />
-              Aprovada
-            </span>
-          )}
-        </div>
-
-        <div className="creative-strategy-grid">
-          <div className="strategy-item">
-            <span>Áudio</span>
-            <strong>{audioLabels[creativePlan.audio]}</strong>
-          </div>
-
-          <div className="strategy-item">
-            <span>Cenas</span>
-            <strong>{creativePlan.sceneCount}</strong>
-          </div>
-
-          <div className="strategy-item">
-            <span>Orçamento</span>
-            <strong>{budgetLabels[creativePlan.budget]}</strong>
-          </div>
-
-          <div className="strategy-item">
-            <span>Duração estimada</span>
-            <strong>{creativePlan.duration}</strong>
-          </div>
-
-          <div className="strategy-item">
-            <span>Enquadramento</span>
-            <strong>{creativePlan.framing}</strong>
-          </div>
-
-          <div className="strategy-item">
-            <span>Confiança</span>
-            <strong>{creativePlan.confidence}%</strong>
-          </div>
-        </div>
-
-        <div className="strategy-summary">
-          <div>
-            <span>Direção</span>
-            <strong>{creativePlan.hook}</strong>
-          </div>
-
-          <div>
-            <span>Ação principal</span>
-            <strong>{creativePlan.action}</strong>
-          </div>
-
-          <div>
-            <span>CTA</span>
-            <strong>{creativePlan.cta}</strong>
-          </div>
-        </div>
-
-        <div className="strategy-scenes">
-          <div className="strategy-scenes-heading">
-            <span className="eyebrow">ESTRUTURA</span>
-            <span>{creativePlan.sceneCount} cena(s)</span>
-          </div>
-
-          {creativePlan.videoStrategy.sceneStructure.map((scene, index) => (
-            <div className="strategy-scene" key={`${scene}-${index}`}>
-              <span>0{index + 1}</span>
-              <div>
-                <strong>{scene}</strong>
-                <p>
-                  {creativePlan.videoStrategy.structure[index] ||
-                    'Desenvolvimento visual orientado ao produto.'}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="strategy-rationale">
-          <span>Por que essa estratégia?</span>
-          <p>{creativePlan.rationale}</p>
-        </div>
-
-        <div className="strategy-actions">
-          <button
-            className={strategyApproved ? 'secondary' : 'primary'}
-            onClick={approveStrategy}
-            type="button"
-          >
-            <Check size={15} />
-            {strategyApproved ? 'Estratégia aprovada' : 'Aprovar estratégia'}
-          </button>
-
-          <span>
-            A geração visual só fica liberada depois desta aprovação.
-          </span>
-        </div>
-      </div>
-
       <div className="visual-concepts-toolbar">
         <div>
-          <strong>{approved.length} de {concepts.length} aprovados</strong>
-          <span>
-            {getImageProviderMode() === 'api'
-              ? 'Provider de imagem conectado.'
-              : 'Modo demonstração: provider de imagem em mock.'}
-          </span>
+          <strong>Estratégia aprovada para {plan.formatLabel}</strong>
+          <span>{plan.videoStrategy.audioLabel} • {plan.sceneCount} cena(s) • {plan.budgetLabel} • {plan.duration}</span>
+          <span>{providerMode === 'api' ? 'Provider OpenAI ativo via endpoint do servidor.' : 'Provider mock ativo para demonstração local.'}</span>
+          <span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>
         </div>
 
         <div className="visual-concepts-actions">
@@ -228,21 +247,22 @@ export default function VisualConceptsPanel({
             type="button"
           >
             {isGenerating
-              ? <><LoaderCircle className="spin" size={15} /> Gerando...</>
+              ? <><LoaderCircle className="spin" size={15} /> Gerando imagens...</>
               : <><Sparkles size={15} /> Gerar imagens</>}
           </button>
         </div>
       </div>
 
-      {!strategyApproved && (
-        <div className="strategy-lock">
-          <span>1</span>
+      {generationStatus === generationStatuses.idle && (
+        <div className="generation-result">
+          <Eye size={17} />
+
           <div>
-            <strong>Aprove a estratégia primeiro</strong>
-            <p>
-              Depois você escolhe quais conceitos visuais devem seguir para
-              geração.
-            </p>
+            <strong>{generationSummary.total} conceito(s) prontos para geração</strong>
+            <span>
+              Gere as imagens primeiro. A aprovação individual só fica liberada
+              depois que cada imagem existir de fato.
+            </span>
           </div>
         </div>
       )}
@@ -252,10 +272,10 @@ export default function VisualConceptsPanel({
       <div className="visual-concepts-grid">
         {concepts.map(concept => {
           const isApproved = approved.includes(concept.index)
-          const generated = generatedImages.find(
-            image => image.conceptId === concept.id,
-          )
+          const generated = getGeneratedImage(concept.id)
           const generatedSource = getGeneratedSource(generated)
+          const canApprove = strategyApproved && Boolean(generatedSource)
+          const versionCount = getImageVersionCount(concept.id)
 
           return (
             <article
@@ -294,16 +314,32 @@ export default function VisualConceptsPanel({
 
                 <h3>{concept.scene}</h3>
                 <p>{concept.framing}</p>
+                {versionCount > 0 && <small className="concept-version-note">Versões geradas: {versionCount} • atual v{generated?.version || 1}</small>}
 
                 <button
                   className={isApproved ? 'primary full' : 'secondary full'}
                   onClick={() => toggleApproval(concept.index)}
+                  disabled={!canApprove}
                   type="button"
                 >
                   {isApproved
                     ? <><Check size={15} /> Aprovado</>
-                    : 'Aprovar conceito'}
+                    : generatedSource
+                      ? 'Aprovar conceito'
+                      : 'Gere a imagem primeiro'}
                 </button>
+
+                {generatedSource && (
+                  <button
+                    className="secondary full concept-variant-button"
+                    onClick={() => handleGenerateAnotherVersion(concept)}
+                    disabled={isGenerating}
+                    type="button"
+                  >
+                    <Sparkles size={15} />
+                    Gerar outra versão
+                  </button>
+                )}
               </div>
             </article>
           )
@@ -317,8 +353,22 @@ export default function VisualConceptsPanel({
           <div>
             <strong>{generatedImages.length} imagem(ns) processada(s)</strong>
             <span>
-              As imagens ficam vinculadas aos conceitos aprovados para a
-              próxima etapa.
+              As imagens geradas ficam disponíveis para aprovação individual e
+              depois seguem para o storyboard.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {generationRecords.length > 0 && (
+        <div className="generation-result">
+          <Copy size={17} />
+
+          <div>
+            <strong>{generationRecords.length} registro(s) de geração prontos para o domínio</strong>
+            <span>
+              Cada imagem gerada já está vinculada a workspace, provider, produto,
+              criativo e prompt renderizado para a futura persistência multiusuário.
             </span>
           </div>
         </div>

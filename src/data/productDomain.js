@@ -1,0 +1,86 @@
+export const productSources = {
+  mock: 'mock',
+  manual: 'manual',
+  tiktokShop: 'tiktok-shop',
+}
+
+export const productSourceLabels = {
+  [productSources.mock]: 'MOCK',
+  [productSources.manual]: 'MANUAL',
+  [productSources.tiktokShop]: 'TIKTOK SHOP',
+}
+
+import { calculateOpportunityScore } from './opportunityScore.js'
+
+function toScoreValue(value, fallback = 0) {
+  return typeof value === 'number' ? value : fallback
+}
+
+export function normalizeProduct(rawProduct = {}) {
+  const scores = rawProduct.scores || {}
+  const aiAnalysis = rawProduct.aiAnalysis || {
+    problem: rawProduct.problem || rawProduct.reason || '',
+    benefits: rawProduct.benefits || [],
+    audience: rawProduct.audience || '',
+    demonstrations: rawProduct.demonstrations || [],
+    notes: rawProduct.notes || rawProduct.description || '',
+  }
+
+  const normalizedProduct = {
+    id: rawProduct.id || '',
+    workspaceId: rawProduct.workspaceId || '',
+    source: rawProduct.source || productSources.mock,
+    sourceLabel: productSourceLabels[rawProduct.source || productSources.mock] || 'MOCK',
+    sourceProductId: rawProduct.sourceProductId || rawProduct.id || '',
+    name: rawProduct.name || 'Produto',
+    category: rawProduct.category || 'Categoria',
+    image: rawProduct.image || rawProduct.images?.[0] || null,
+    images: rawProduct.images || [],
+    price: rawProduct.price ?? null,
+    currency: rawProduct.currency || 'BRL',
+    rating: rawProduct.rating ?? null,
+    reviewCount: rawProduct.reviewCount ?? null,
+    sales: rawProduct.sales ?? null,
+    trend: rawProduct.trend || '',
+    shopName: rawProduct.shopName || '',
+    shopId: rawProduct.shopId || '',
+    url: rawProduct.url || rawProduct.link || '',
+    sourceMetadata: rawProduct.sourceMetadata || {},
+    aiAnalysis,
+    description: rawProduct.description || rawProduct.reason || '',
+    reason: rawProduct.reason || rawProduct.description || '',
+    status: rawProduct.status || 'Em análise',
+    benefits: rawProduct.benefits || aiAnalysis.benefits || [],
+    problem: rawProduct.problem || aiAnalysis.problem || '',
+    audience: rawProduct.audience || aiAnalysis.audience || '',
+    notes: rawProduct.notes || aiAnalysis.notes || '',
+    materials: rawProduct.materials || [],
+    colors: rawProduct.colors || [],
+    size: rawProduct.size || '',
+    details: rawProduct.details || [],
+    useMoments: rawProduct.useMoments || [],
+    demonstrations: rawProduct.demonstrations || aiAnalysis.demonstrations || [],
+    relatedContents: rawProduct.relatedContents || [],
+    scores: {
+      viral: toScoreValue(scores.viral, rawProduct.viral),
+      aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo),
+      contentDemo: toScoreValue(scores.contentDemo, rawProduct.demo),
+      commercial: toScoreValue(scores.commercial, rawProduct.commercial),
+      productionCost: toScoreValue(scores.productionCost, rawProduct.cost),
+      opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity),
+      saturation: toScoreValue(scores.saturation, rawProduct.saturation),
+    },
+    viral: toScoreValue(scores.viral, rawProduct.viral),
+    aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo),
+    demo: toScoreValue(scores.contentDemo, rawProduct.demo),
+    commercial: toScoreValue(scores.commercial, rawProduct.commercial),
+    cost: toScoreValue(scores.productionCost, rawProduct.cost),
+    opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity),
+    saturation: toScoreValue(scores.saturation, rawProduct.saturation),
+  }
+
+  normalizedProduct.opportunityScore = calculateOpportunityScore(normalizedProduct)
+  normalizedProduct.opportunity = normalizedProduct.opportunityScore.score || normalizedProduct.opportunity
+
+  return normalizedProduct
+}
