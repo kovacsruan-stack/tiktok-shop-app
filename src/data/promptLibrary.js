@@ -145,17 +145,20 @@ function clean(value, fallback) {
 }
 
 export function getVideoStrategy(audio = 'silent', scenes = 1, budget = 'economy') {
+  const normalizedScenes = Math.max(1, Math.min(3, Number(scenes) || 1))
   const audioStrategy = videoStrategies[audio] || videoStrategies.silent
-  const sceneStrategy = sceneStrategies[Math.max(1, Math.min(3, Number(scenes) || 1))]
+  const sceneStrategy = sceneStrategies[normalizedScenes]
   const budgetProfile = budgetProfiles[budget] || budgetProfiles.economy
 
   return {
     audio,
     audioLabel: audioStrategy.label,
-    scenes: Number(scenes) || 1,
+    scenes: normalizedScenes,
     sceneLabel: sceneStrategy.label,
+    duration: sceneStrategy.duration,
     structure: sceneStrategy.structure,
     budget,
+    budgetLabel: budgetProfile.label,
     budgetProfile,
     rules: audioStrategy.rules,
   }
