@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, Copy, Eye, Sparkles, X } from 'lucide-react'
 import { createVisualConceptSet } from '../data/visualConcepts'
 
-export default function VisualConceptsPanel({ product, model, formatId }) {
-  const [approved, setApproved] = useState([])
+export default function VisualConceptsPanel({ product, model, formatId, approvedCreatives, setApprovedCreatives }) {
   const [selected, setSelected] = useState(null)
 
   const concepts = useMemo(
@@ -11,14 +10,16 @@ export default function VisualConceptsPanel({ product, model, formatId }) {
     [product, model, formatId],
   )
 
-  const toggleApproval = id => {
-    setApproved(current => current.includes(id)
-      ? current.filter(item => item !== id)
-      : [...current, id])
+  const approved = approvedCreatives || []
+
+  const toggleApproval = index => {
+    setApprovedCreatives(current => current.includes(index)
+      ? current.filter(item => item !== index)
+      : [...current, index])
   }
 
   const reset = () => {
-    setApproved([])
+    setApprovedCreatives([])
     setSelected(null)
   }
 
@@ -44,7 +45,7 @@ export default function VisualConceptsPanel({ product, model, formatId }) {
 
       <div className="visual-concepts-grid">
         {concepts.map(concept => {
-          const isApproved = approved.includes(concept.id)
+          const isApproved = approved.includes(concept.index)
           return (
             <article className={`visual-concept-card ${isApproved ? 'approved' : ''}`} key={concept.id}>
               <button className="visual-concept-preview" onClick={() => setSelected(concept)} type="button">
@@ -65,7 +66,7 @@ export default function VisualConceptsPanel({ product, model, formatId }) {
                 <p>{concept.framing}</p>
                 <button
                   className={isApproved ? 'primary full' : 'secondary full'}
-                  onClick={() => toggleApproval(concept.id)}
+                  onClick={() => toggleApproval(concept.index)}
                   type="button"
                 >
                   {isApproved ? <><Check size={15} /> Aprovado</> : 'Aprovar conceito'}
