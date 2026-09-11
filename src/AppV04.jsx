@@ -191,6 +191,8 @@ function Dashboard({
 
     <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>
 
+    <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>
+
     <section className="home-action-grid">
       <button className="home-action-card" onClick={onOpenRadar} type="button">
         <Package />
@@ -488,6 +490,7 @@ function Campaigns({
 
       <div className="mode-description">
         {creationModes.find(mode => mode.id === creationMode)?.description}
+        {creationMode === 'automatic' && <span className="ai-plan-status">{aiPlanStatus === 'loading' ? 'Consultando OpenAI...' : aiPlanStatus === 'ready' ? '✓ Estratégia decidida pela OpenAI' : aiPlanStatus === 'error' ? `⚠ ${aiPlanError}` : 'Aguardando análise da OpenAI'}</span>}
       </div>
 
       <div className="objective-row">
@@ -653,6 +656,9 @@ const productProviderContext = getProductProviderContext()
   const [aiPlan, setAiPlan] = useState(null)
   const [aiPlanStatus, setAiPlanStatus] = useState('idle')
   const [aiPlanError, setAiPlanError] = useState('')
+  const [aiPlan, setAiPlan] = useState(null)
+  const [aiPlanStatus, setAiPlanStatus] = useState('idle')
+  const [aiPlanError, setAiPlanError] = useState('')
   const [currentStep, setCurrentStep] = useState(1)
   const [strategyApproved, setStrategyApproved] = useState(false)
   const [storyboardApproved, setStoryboardApproved] = useState(false)
@@ -761,6 +767,18 @@ const addCatalogProduct = product => {
   const resolvedFormatId = creationMode === 'manual'
     ? selectedFormat || recommendedFormat
     : recommendedFormat
+  useEffect(() => {
+    let cancelled = false
+    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
+    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+    setAiPlanStatus('loading'); setAiPlanError('')
+    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
+      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
+      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
+      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+    return () => { cancelled = true }
+  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
+
   useEffect(() => {
     let cancelled = false
     if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
