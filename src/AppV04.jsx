@@ -113,17 +113,29 @@ function readStoredModels() {
   }
 }
 
+function resolveProductImage(product) {
+  return product?.image
+    || product?.images?.[0]
+    || product?.sourceMetadata?.imageUrl
+    || product?.sourceMetadata?.image
+    || product?.sourceMetadata?.thumbnailUrl
+    || product?.sourceMetadata?.thumbnail
+    || ''
+}
+
 function Score({ value, label }) {
   return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
 }
 
 function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
+  const image = resolveProductImage(product)
+
   return <article className="product-card">
     <button className="product-favorite-button" onClick={() => onToggleFavorite(product.id)} type="button" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
       <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
     </button>
     <button className="product-card-main" onClick={() => onSelect(product)} type="button">
-      <div className="product-thumb"><Package size={30} /></div>
+      <div className="product-thumb">{image ? <img src={image} alt={product.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} /> : <Package size={30} />}</div>
       <div className="product-card-body">
         <div className="card-top"><span className="pill">{product.category}</span><span className="trend">{product.trend}</span></div>
         <h3>{product.name}</h3><p>{product.reason}</p>
