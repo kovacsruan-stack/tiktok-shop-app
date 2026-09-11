@@ -31,6 +31,7 @@ import './mobile-responsive.css'
 import './mobile-layout-fixes.css'
 import './mobile-layout-fixes-v2.css'
 import './mobile-layout-fixes-v4.css'
+import './mobile-layout-fixes-v5.css'
 
 installApiAuthInterceptor()
 
