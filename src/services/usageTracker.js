@@ -1,3 +1,5 @@
+import { spendWalletUsd } from './creditWallet'
+
 const STORAGE_KEY = 'achados-em-1-min:usage-v1'
 const BUDGET_KEY = 'achados-em-1-min:budgets-v1'
 const MAX_EVENTS = 2000
@@ -65,13 +67,17 @@ export function estimateAction(action, details = {}) {
 }
 
 export function recordUsage({ action, provider = '', costUsd = 0, estimated = true, details = {} }) {
+  const normalizedCost = Math.max(0, Number(costUsd || 0))
+  const walletCharge = normalizedCost > 0 ? spendWalletUsd({ amountUsd: normalizedCost, action, provider }) : { ok: true }
   const event = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     action,
     label: ACTION_LABELS[action] || action,
     provider,
-    costUsd: Math.max(0, Number(costUsd || 0)),
+    costUsd: normalizedCost,
     estimated: Boolean(estimated),
+    walletDebited: Boolean(walletCharge.ok),
+    walletReason: walletCharge.reason || '',
     details,
     createdAt: new Date().toISOString(),
   }
