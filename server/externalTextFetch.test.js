@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const { safeUrl } = vi.hoisted(() => ({
-  safeUrl: vi.fn(async value => new URL(value)),
+  safeUrl: vi.fn(async value => new URL(String(value || 'https://example.com/start'))),
 }))
 
 vi.mock('./externalUrlSecurity.js', () => ({
@@ -10,7 +10,7 @@ vi.mock('./externalUrlSecurity.js', () => ({
 
 const { fetchExternalText } = await import('./externalTextFetch.js')
 
-function response({ status = 200, body = '', location = '', url = '' } = {}) {
+function response({ status = 200, body = '', location = '', url = 'https://example.com/final' } = {}) {
   const bytes = new TextEncoder().encode(body)
   return {
     status,
@@ -33,12 +33,11 @@ function response({ status = 200, body = '', location = '', url = '' } = {}) {
 }
 
 describe('fetchExternalText', () => {
-  beforeEach(() => safeUrl.mockClear())
-
   it('revalida cada redirecionamento e retorna a URL final', async () => {
+    safeUrl.mockClear()
     const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(response({ status: 302, location: '/final' }))
-      .mockResolvedValueOnce(response({ body: '<html>ok</html>' }))
+      .mockResolvedValueOnce(response({ status: 302, location: '/final', url: 'https://example.com/start' }))
+      .mockResolvedValueOnce(response({ body: '<html>ok</html>', url: 'https://example.com/final' }))
 
     const result = await fetchExternalText('https://example.com/start', { fetchImpl })
 
@@ -50,6 +49,7 @@ describe('fetchExternalText', () => {
   })
 
   it('revalida a URL final reportada pela implementação de fetch', async () => {
+    safeUrl.mockClear()
     const fetchImpl = vi.fn().mockResolvedValue(response({
       body: '<html>ok</html>',
       url: 'https://example.com/final',
@@ -62,7 +62,8 @@ describe('fetchExternalText', () => {
   })
 
   it('interrompe respostas maiores que o limite durante o streaming', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(response({ body: '123456' }))
+    safeUrl.mockClear()
+    const fetchImpl = vi.fn().mockResolvedValue(response({ body: '123456', url: 'https://example.com/large' }))
 
     await expect(fetchExternalText('https://example.com/large', { fetchImpl, maxBytes: 5 }))
       .rejects.toThrow('excede o tamanho máximo permitido')
