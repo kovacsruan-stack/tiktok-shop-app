@@ -12,24 +12,46 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 
 ## Registro de mudanças recentes — 11/09/2026
 
+### Decisão arquitetural — descoberta de produtos com OpenAI Web Search
+
+**Decisão:** substituir o Bing RSS como mecanismo principal de descoberta por pesquisa via OpenAI Responses API + Web Search.
+
+**Motivo:** a implementação atual baseada em Bing está apresentando mistura de fontes, imagens quebradas, resultados irrelevantes e comportamento inconsistente quando diferentes filtros são selecionados. A OpenAI Responses API possui Web Search nativo e permite restringir a pesquisa por `allowed_domains`, o que se encaixa melhor na necessidade de respeitar os filtros de TikTok Shop, Shopee, Mercado Livre e Web. citeturn1search0
+
+**Arquitetura pretendida:**
+- OpenAI Web Search será o mecanismo principal de descoberta e pesquisa de produto.
+- Para cada fonte selecionada, o backend definirá os domínios permitidos correspondentes.
+- A resposta será estruturada em JSON via Structured Outputs, evitando depender de texto livre para montar cards.
+- A IA deverá retornar nome, categoria, descrição, preço somente quando encontrado, URL real da página, imagem quando encontrada e evidências/fonte.
+- Produtos sem URL verificável não devem ser apresentados como encontrados.
+- A imagem retornada será tratada como candidata e validada antes de aparecer no card.
+- O score comercial continuará sendo separado da descoberta: primeiro encontrar/verificar o produto, depois analisar potencial e score.
+- O Bing poderá permanecer futuramente como fallback técnico, mas não será a fonte principal da experiência.
+
+**Fontes/domínios:** a documentação da OpenAI confirma que Web Search aceita `allowed_domains`, incluindo subdomínios dos domínios permitidos. citeturn1search0
+
+**Modelo inicial:** `gpt-5.6-luna`, por ser o modelo de menor custo entre os modelos atuais da linha GPT-5.6 e possuir Web Search via Responses API. citeturn0search0
+
+**Não fazer:** não misturar indiscriminadamente resultados de fontes diferentes. Se o usuário marcar somente uma fonte, o resultado deve respeitar essa fonte; se marcar várias, cada produto deve carregar a origem real identificada.
+
 ### Busca de produtos, imagens e fontes
 
 - Identificado que a descoberta pública estava misturando fontes porque resultados do Bing RSS não eram revalidados adequadamente pelo domínio real da página.
-- Corrigida a estratégia para tratar TikTok Shop, Shopee, Mercado Livre e Web como fontes distintas, com validação de domínio antes de aceitar o resultado.
-- Corrigado o parser de resultados de imagens do Bing para trabalhar com `imageUrl`, `pageUrl` e `title`, permitindo usar a imagem como fallback quando a página do produto não fornece imagem.
-- Adicionado fallback de pesquisa por IA quando a busca pública não retorna um produto utilizável.
+- O parser de resultados de imagens do Bing foi preparado para trabalhar com `imageUrl`, `pageUrl` e `title`, permitindo usar a imagem como fallback quando a página do produto não fornece imagem.
+- Foi adicionado fallback de pesquisa por IA quando a busca pública não retorna um produto utilizável.
+- Com a nova decisão arquitetural, esses mecanismos passam a ser considerados compatibilidade/fallback até a validação da OpenAI Web Search.
 - Mantida a distinção entre pesquisa pública e integração oficial do TikTok Shop; a busca pública não deve se apresentar como API oficial do TikTok.
-- O problema observado pelo usuário em `saia rosa` com `Unexpected non-whitespace character after JSON at position 236` foi registrado como falha a ser eliminada/diagnosticada no fluxo de descoberta e resposta da API, evitando esconder a resposta real do servidor.
+- O problema observado pelo usuário em `saia rosa` com `Unexpected non-whitespace character after JSON at position 236` foi registrado como falha a ser eliminada/diagnosticada no fluxo de descoberta e resposta da API.
 
 ### Autenticação do painel
 
 - Identificado que a versão publicada ainda utilizava `sessionStorage` para o token de acesso, causando nova solicitação ao perder a sessão do navegador.
-- Foi preparada a correção para persistir o token no navegador e reutilizá-lo em novas visitas, mantendo o token fora do frontend como segredo de servidor.
+- Foi preparada a correção para persistir o token de acesso no navegador e reutilizá-lo em novas visitas.
 - A tela de acesso deve informar corretamente que o token é reutilizado no mesmo navegador e pode ser solicitado novamente após limpeza dos dados do site ou uso de outro dispositivo/navegador.
 
 ### IA de produtos e imagem
 
-- `server/productAi.js` já utiliza Structured Outputs e pesquisa web para análise de produto, com suporte a `input_image` para imagens enviadas ou URLs HTTPS de imagem.
+- `server/productAi.js` utiliza Structured Outputs e pesquisa web para análise de produto, com suporte a `input_image` para imagens enviadas ou URLs HTTPS de imagem.
 - A análise por IA não deve inventar preço, vendas, avaliações, disponibilidade ou outros fatos sem evidência.
 - `server/creativePlan.js` recebeu tratamento mais robusto de JSON e Structured Outputs para reduzir o erro de parsing observado durante a criação automática.
 - A geração de imagem com referências deve priorizar o endpoint de edição da OpenAI com `gpt-image-2`, mantendo fallback controlado quando a operação com referência falhar.
@@ -48,7 +70,7 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 - `56882cb585a501e72a526fb0d4bb6cf6aa888c71` — estabilização do acesso e descoberta real de fontes; deploy iniciado no Render.
 - `8742bdedb710ac33024633713973756d88b04067` — registro/aplicação adicional das correções de descoberta e acesso; deploy iniciado automaticamente pelo Render.
 
-**Observação de deploy:** no momento do último registro, o Render ainda estava processando o deploy mais recente. Não considerar a versão nova como validada em produção até o status ficar `live` e o fluxo ser testado no endereço do serviço.
+**Observação de deploy:** o mecanismo de descoberta com OpenAI Web Search foi decidido e registrado, mas ainda não foi implementado/validado em produção neste registro.
 
 ## Estado atual
 
@@ -75,7 +97,7 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 | Analytics | 🟡 parcial | métricas manuais/simuladas |
 | A/B Testing | 🟡 estrutural | comparação completa pendente |
 | Campaign Workspace | 🟡 parcial | conteúdo salvo existe |
-| Descoberta pública por fonte | 🟡 em correção/validação | Bing + páginas públicas + IA |
+| Descoberta pública por fonte | 🟡 em refatoração | migração planejada para OpenAI Web Search |
 | Autenticação do painel | 🟡 em correção/validação | token de acesso + backend |
 
 ## Branch ativa
@@ -129,7 +151,7 @@ O Render, por outro lado, conseguiu compilar e colocar a aplicação no ar nos c
 - `src/services/videoProvider.js`: provider de vídeo.
 - `server/mediaHandlers.js`: fronteira server-side de mídia.
 - `server/productAi.js`: análise de produtos com OpenAI e pesquisa web.
-- `server/publicDiscoveryFast.js`: descoberta pública por fontes e imagens.
+- `server/publicDiscoveryFast.js`: descoberta pública por fontes e imagens; mecanismo atual em processo de substituição.
 - `server/creativePlan.js`: plano criativo estruturado por IA.
 - `server/providerSecrets.js`: armazenamento criptografado de credenciais.
 - `server/imageServer.js`: servidor HTTP, API e frontend no Render.
@@ -142,24 +164,25 @@ A entrada antiga `src/App.jsx` foi removida porque não era montada por `src/mai
 
 1. O CI precisa ser mantido verde e validado após as últimas alterações.
 2. O armazenamento de credenciais em `server/providerSecrets.js` usa arquivo local criptografado. O serviço Render atual está no plano Free e sem disco persistente; portanto, credenciais salvas pelo painel podem ser perdidas após reinício/redeploy.
-3. As APIs de provider em `server/imageServer.js` agora possuem camada de autenticação por token de acesso, mas ainda precisam de validação end-to-end em produção.
+3. As APIs de provider em `server/imageServer.js` possuem camada de autenticação por token de acesso, mas ainda precisam de validação end-to-end em produção.
 4. O catálogo e o estado do workspace usam localStorage; ainda não existe persistência por usuário em banco.
 5. A autenticação do provider confirma acesso à API, mas não garante que uma operação específica de geração esteja liberada por quota, billing ou política da conta.
 6. A documentação antiga e o `.env.example` tinham referência ao modelo de imagem inexistente no adapter atual; ambos foram alinhados para `gpt-image-2`.
 7. O repositório ainda contém documentação histórica de Lovable/Netlify que não representa o runtime atual do Render e deve ser tratada como legado, não como arquitetura ativa.
-8. A descoberta pública depende de páginas acessíveis sem autenticação; TikTok Shop, Shopee e outros sites podem bloquear scraping, alterar HTML ou retornar páginas de desafio.
+8. A descoberta pública depende de páginas acessíveis sem autenticação; TikTok Shop, Shopee e outros sites podem bloquear scraping, alterar HTML ou retornar páginas de desafio. A migração para OpenAI Web Search deve reduzir parte da complexidade, mas não garante que toda página comercial seja acessível.
 9. A validação de URLs de imagem/referência ainda precisa de endurecimento contra DNS rebinding antes de considerar o fluxo público seguro.
 
 ## Próximas prioridades
 
-1. Confirmar que o deploy mais recente está `live`.
-2. Testar o token: entrar uma vez, recarregar e abrir novamente sem nova solicitação.
-3. Testar individualmente TikTok Shop, Shopee, Mercado Livre e Web com `saia rosa` e `vestido preto`.
-4. Confirmar que cada resultado realmente pertence à fonte selecionada.
-5. Confirmar imagem válida em todos os cards; quando a primeira imagem falhar, tentar os candidatos seguintes sem mostrar ícone quebrado.
-6. Confirmar que scores ausentes aparecem como `—` em vez de valores sintéticos.
-7. Confirmar que o erro JSON não volta no fluxo de descoberta nem no `Criar com IA`.
-8. Testar o preenchimento de produto por imagem e a importação de links incompletos.
-9. Testar geração real de imagem com produto/modelo de referência usando `gpt-image-2`, sem fallback mock silencioso.
-10. Validar CI/lint/test/build depois das últimas alterações.
-11. Manter este arquivo atualizado a cada alteração relevante para permitir continuidade em outro chat.
+1. Implementar a camada de descoberta via OpenAI Responses API + Web Search.
+2. Criar mapa explícito de fontes/domínios permitidos para TikTok Shop, Shopee, Mercado Livre e Web.
+3. Fazer Structured Outputs com schema de produto e validação de URL, preço e imagem antes de salvar resultados.
+4. Testar `saia rosa` e `vestido preto` com cada combinação de fontes e confirmar que a origem real corresponde ao filtro.
+5. Confirmar que imagens válidas aparecem nos cards e que imagens quebradas usam candidatos alternativos ou ficam sem imagem sem quebrar o layout.
+6. Remover a dependência do Bing RSS da experiência principal após a validação da nova busca.
+7. Confirmar que scores ausentes aparecem como `—` em vez de valores sintéticos.
+8. Confirmar que o erro JSON não volta no fluxo de descoberta nem no `Criar com IA`.
+9. Testar o preenchimento de produto por imagem e a importação de links incompletos.
+10. Testar geração real de imagem com produto/modelo de referência usando `gpt-image-2`, sem fallback mock silencioso.
+11. Validar CI/lint/test/build depois das últimas alterações.
+12. Manter este arquivo atualizado a cada alteração relevante para permitir continuidade em outro chat.
