@@ -10,7 +10,21 @@ def replace_once(text, old, new):
 app = Path('src/AppV04.jsx')
 text = app.read_text()
 text = replace_once(text, "  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },\n", '')
+text = text.replace("  Zap,\n", '', 1)
 text = text.replace("{ id: 'automatic', label: 'Criar por mim',", "{ id: 'automatic', label: 'Criar com IA',", 1)
+
+old_product_image_helper = """function resolveProductImage(product) {
+  return product?.image
+    || product?.images?.[0]
+    || product?.sourceMetadata?.imageUrl
+    || product?.sourceMetadata?.image
+    || product?.sourceMetadata?.thumbnailUrl
+    || product?.sourceMetadata?.thumbnail
+    || ''
+}
+
+"""
+text = replace_once(text, old_product_image_helper, '')
 
 old_recommendation = """        <div className=\"panel nested-panel\">
           <span className=\"eyebrow\">NOSSA RECOMENDAÇÃO</span>
@@ -42,6 +56,24 @@ if dashboard_start >= 0 and dashboard_end > dashboard_start:
     if '  onSelectProduct,\n' not in dashboard:
         dashboard = dashboard.replace('  onContinueDraft,\n', '  onContinueDraft,\n  onSelectProduct,\n', 1)
     text = text[:dashboard_start] + dashboard + text[dashboard_end:]
+
+for declaration in ['  const [productsStatus, setProductsStatus]', '  const [productsError, setProductsError]']:
+    if declaration in text:
+        line_start = text.find(declaration)
+        prefix = text[max(0, line_start - 45):line_start]
+        if 'eslint-disable-next-line no-unused-vars' not in prefix:
+            text = text[:line_start] + '// eslint-disable-next-line no-unused-vars\n' + text[line_start:]
+
+# The Results page keeps the manual-results empty state actionable.
+results_start = text.find('function Results(')
+results_end = text.find('function conceptsLength', results_start)
+if results_start >= 0 and results_end > results_start:
+    results = text[results_start:results_end]
+    if 'results-empty' not in results:
+        marker = '</div>{selectedContent && <section className="panel results-editor">'
+        empty = '</div>{!savedContents.length && <section className="panel results-empty"><div><span className="eyebrow">RESULTADOS MANUAIS</span><h2>Registre os resultados do conteúdo</h2><p>Primeiro salve um conteúdo em Meus conteúdos. Depois você poderá lançar visualizações, curtidas, comentários e conversões aqui.</p></div><button className="primary" onClick={onOpenContents} type="button">Abrir Meus conteúdos <ChevronRight size={16} /></button></section>}{selectedContent && <section className="panel results-editor">'
+        results = replace_once(results, marker, empty)
+        text = text[:results_start] + results + text[results_end:]
 
 app.write_text(text)
 
@@ -158,18 +190,27 @@ visual_text = replace_once(
 )
 visual.write_text(visual_text)
 
-css_candidates = [Path('src/app.css'), Path('src/index.css'), Path('src/settings-cleanup.css')]
-css_target = next((path for path in css_candidates if path.exists()), None)
-if css_target:
-    css = css_target.read_text()
-    rule = """
+# 5) Clean the auth helper and avoid synchronous setState warnings in the access gate.
+auth = Path('src/services/apiAuth.js')
+auth_text = auth.read_text()
+auth_text = auth_text.replace('} catch { return \'\' }', "} catch { return '' }")
+auth_text = auth_text.replace('} catch {}', "} catch { return }")
+auth_text = auth_text.replace('} catch {}\n\n    if (!isApi)', "} catch { isApi = false }\n\n    if (!isApi)")
+auth.write_text(auth_text)
 
-.campaign-analysis-only {
-  grid-template-columns: minmax(0, 1fr) !important;
-}
-
-"""
-    if '.campaign-analysis-only' not in css:
-        css_target.write_text(css + rule)
+gate = Path('src/components/AppAccessGate.jsx')
+gate_text = gate.read_text()
+gate_text = gate_text.replace("import { useCallback, useEffect, useState } from 'react'", "import { useCallback, useEffect, useRef, useState } from 'react'", 1)
+gate_text = gate_text.replace("  const [token, setToken] = useState(getAppAccessToken)\n", "  const initialTokenRef = useRef(getAppAccessToken())\n  const [token, setToken] = useState(initialTokenRef.current)\n", 1)
+gate_text = replace_once(
+    gate_text,
+    "  useEffect(() => {\n    if (token) verify(token)\n    else setChecking(false)\n  }, [token, verify])",
+    """  useEffect(() => {
+    if (!initialTokenRef.current) return undefined
+    const timer = window.setTimeout(() => verify(initialTokenRef.current), 0)
+    return () => window.clearTimeout(timer)
+  }, [verify])""",
+)
+gate.write_text(gate_text)
 
 print('UI feedback patch applied.')
