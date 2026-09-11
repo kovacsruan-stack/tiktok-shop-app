@@ -192,7 +192,6 @@ function Dashboard({
 
 
 
-    <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>
 
     <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>
 
