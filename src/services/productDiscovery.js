@@ -18,9 +18,9 @@ export async function discoverProducts(options = {}) {
   })
 
   const payload = await response.json().catch(() => ({}))
-  if (!response.ok || !payload.ok) {
+  if (!response.ok || payload.ok === false) {
     throw new Error(payload.error?.message || 'Não foi possível pesquisar produtos.')
   }
 
-  return payload
+  return { ok: true, ...payload }
 }
