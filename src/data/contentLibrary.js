@@ -1,5 +1,6 @@
 import { createCreativeDNA } from './creativeDNA'
 import { calculatePerformanceMetrics } from './performanceMetrics'
+import { createContentProject } from './contentProject'
 
 export const contentStatuses = {
   inProduction: 'Em produção',
@@ -51,11 +52,29 @@ export function createContentRecord({
   feedback = null,
   provider = {},
   campaign = null,
+  model = null,
 }) {
   const createdAt = new Date().toISOString()
+  const calculatedResults = calculatePerformanceMetrics(results)
+  const project = createContentProject({
+    workspaceId,
+    product,
+    model,
+    plan,
+    analysis,
+    concept: approvedConcept,
+    image: approvedImage,
+    storyboard,
+    video: selectedVideo,
+    copy,
+    campaign,
+    results: calculatedResults,
+  })
 
   return {
     id: `content-${product.id}-${createdAt}`,
+    projectId: project.id,
+    project,
     workspaceId,
     type: 'Vídeo UGC',
     status: selectedVideo ? contentStatuses.ready : contentStatuses.inProduction,
@@ -102,7 +121,7 @@ export function createContentRecord({
     video: selectedVideo,
     copy,
     campaign,
-    results: calculatePerformanceMetrics(results),
+    results: calculatedResults,
     feedback,
     score: product.opportunityScore || null,
     provider: {
