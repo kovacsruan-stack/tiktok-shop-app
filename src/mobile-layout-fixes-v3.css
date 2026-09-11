@@ -1,0 +1,16 @@
+@media (max-width: 520px) {
+  .search,
+  .saved-products-search,
+  .products-search,
+  .product-search { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; }
+  .search svg,
+  .saved-products-search svg,
+  .products-search svg,
+  .product-search svg { flex: 0 0 20px; width: 20px; height: 20px; }
+  .search input,
+  .saved-products-search input,
+  .products-search input,
+  .product-search input { flex: 1 1 auto; min-width: 0; width: 0; max-width: 100%; box-sizing: border-box; }
+  .section-head, .section-head > div, .panel, .panel-heading, .product-card, .product-card-main, .product-card-body { min-width: 0; max-width: 100%; }
+  .section-head h2, .section-head p, .panel h2, .panel p, .product-card h3, .product-card p { overflow-wrap: anywhere; word-break: break-word; }
+}
