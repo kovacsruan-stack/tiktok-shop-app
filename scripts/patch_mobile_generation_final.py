@@ -40,7 +40,7 @@ addition = r'''
 if 'Final responsive pass from real-device review.' not in text:
     p.write_text(text.rstrip() + '\n' + addition)
 
-# 2) Remove the old standalone audio-provider placeholder from the registry.
+# 2) Keep the provider registry focused on image + video; do not expose a standalone audio provider.
 p = Path('src/services/providerAdapters.js')
 text = p.read_text()
 start = text.find("export const audioProviderAdapters = {")
@@ -50,23 +50,22 @@ if start >= 0 and end > start:
 text = text.replace("\nexport function getAudioProviderAdapter() { return audioProviderAdapters.default }\n", "\n")
 p.write_text(text)
 
-# 3) Hide technical provider/model metadata in the visual step even if a legacy rule renders it.
+# 3) Hide technical provider/model metadata and expose a clear way back to strategy.
 p = Path('src/components/VisualConceptsPanel.jsx')
 text = p.read_text()
-text = text.replace("<button className=\"secondary\" onClick={reset} type=\"button\"><Sparkles size={15} /> Nova estratégia</button>", "<button className=\"secondary\" onClick={reset} type=\"button\"><ChevronLeft size={15} /> Voltar para estratégia</button>", 1)
 if 'ChevronLeft' not in text.split('\n',1)[0]:
     text = text.replace("import { Check, Copy, Download, Eye, LoaderCircle, Sparkles, X }", "import { Check, ChevronLeft, Copy, Download, Eye, LoaderCircle, Sparkles, X }", 1)
-# Remove technical lines if an older copy is still present.
+text = text.replace("<button className=\"secondary\" onClick={reset} type=\"button\"><Sparkles size={15} /> Nova estratégia</button>", "<button className=\"secondary\" onClick={reset} type=\"button\"><ChevronLeft size={15} /> Voltar para estratégia</button>", 1)
 for fragment in [
     "<span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>",
     "<span>Provider OpenAI ativo via endpoint do servidor.</span>",
     "<span>Provider mock ativo para demonstração local.</span>",
 ]:
     text = text.replace(fragment, "")
+text = text.replace("  const providerMode = getImageProviderMode()\n", "")
 p.write_text(text)
 
-# 4) When reference generation fails upstream, retry once without binary references. This keeps the real image flow usable
-#    while the provider/reference combination is unavailable, instead of surfacing a generic HTTP 502.
+# 4) When reference generation fails upstream, retry once without binary references. This keeps the real image flow usable.
 p = Path('server/imageServer.js')
 text = p.read_text()
 old = """    const result = url.pathname === '/api/images/generate'\n      ? await handleImageGeneration(body, runtimeEnv)\n      : await handleVideoGeneration(body, runtimeEnv)\n    return sendJson(response, result.status, result.payload)"""
@@ -74,6 +73,15 @@ new = """    if (url.pathname === '/api/images/generate') {\n      let result = 
 if old not in text:
     raise SystemExit('image endpoint target missing')
 text = text.replace(old, new, 1)
+p.write_text(text)
+
+# 5) Remove lint-only empty catches introduced by compact source files.
+p = Path('server/genericProductImport.js')
+text = p.read_text().replace("if(error.name!=='AbortError'){}", "if(error.name!=='AbortError')html=''", 1)
+p.write_text(text)
+
+p = Path('src/components/ProductManager.jsx')
+text = p.read_text().replace("}catch{}setStatus('Produto salvo. A análise por IA ficará disponível quando o provider estiver pronto.')", "}catch(error){setStatus(error?.message||'Produto salvo. A análise por IA ficará disponível quando o provider estiver pronto.')}", 1)
 p.write_text(text)
 
 print('mobile/generation final patch applied')
