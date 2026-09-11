@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,34 +15,16 @@ def patch(path, fn):
 
 
 def app_patch(text):
-    # Creation state: make the three modes and objectives explicit controlled state.
+    # State and handlers live in AppV04; Campaigns must receive those handlers as props.
     if "const [audioMode, setAudioMode]" not in text:
-        marker = "const [creationMode, setCreationMode] = useState('automatic')"
+        marker = "const [creationMode, setCreationMode] = useState('assisted')"
         if marker in text:
-            text = text.replace(marker, marker + "\n  const [audioMode, setAudioMode] = useState('auto')")
+            text = text.replace(marker, marker + "\n  const [audioMode, setAudioMode] = useState('auto')", 1)
 
-    if "const handleCreationModeChange =" not in text:
-        marker = "const [creationMode, setCreationMode] = useState('automatic')"
-        insert = """
-  const handleCreationModeChange = modeId => {
-    setCreationMode(modeId)
-    setAiPlan(null)
-    setAiPlanError('')
-    setAiPlanStatus(modeId === 'automatic' ? 'loading' : 'idle')
-    setStrategyApproved(false)
-    resetMediaProgress()
-    if (modeId === 'automatic') setSelectedFormat('')
-  }
-
-  const handleObjectiveChange = objective => {
-    setContentObjective(objective)
-    setAiPlan(null)
-    setAiPlanError('')
-    setAiPlanStatus(creationMode === 'automatic' ? 'loading' : 'idle')
-    setStrategyApproved(false)
-    resetMediaProgress()
-  }
-
+    if "const handleAudioModeChange =" not in text:
+        marker = "const handleCreationModeChange = modeId => {"
+        if marker in text:
+            insert = """
   const handleAudioModeChange = mode => {
     setAudioMode(mode)
     setAiPlan(null)
@@ -53,92 +34,103 @@ def app_patch(text):
     resetMediaProgress()
   }
 """
-        if marker in text:
-            text = text.replace(marker, marker + insert, 1)
-
-    text = text.replace("onClick={() => setCreationMode(mode.id)}", "onClick={() => handleCreationModeChange(mode.id)}")
-    text = text.replace("onClick={() => setContentObjective(item)}", "onClick={() => handleObjectiveChange(item)}")
-
-    # Pass the explicit audio choice into the local creative plan.
-    text = text.replace("objective: contentObjective,", "objective: contentObjective,\n      audioMode,")
-    text = text.replace("objective: contentObjective,\n        selectedModel", "objective: contentObjective,\n        audioMode,\n        selectedModel")
-
-    # If the AI plan returns audio, respect the user choice when they explicitly chose one.
-    text = text.replace("const mergedPlan = { ...localPlan, ...plan }", "const mergedPlan = { ...localPlan, ...plan, ...(audioMode !== 'auto' ? { audio: audioMode === 'voice' ? 'speech' : 'silent', speech: audioMode === 'voice', narration: audioMode === 'voice' } : {}) }")
-
-    # Add a visible audio selector immediately after the objective control block when it is not already present.
-    if 'Áudio do vídeo' not in text and 'audio-mode-control' not in text:
-        marker = "{objectiveOptions.map(item => ("
-        idx = text.find(marker)
-        if idx >= 0:
-            # Find the closing expression by looking for the next ')}' after the map body.
-            end = text.find("))}", idx)
+            end = text.find("\n  }", text.find(marker))
             if end >= 0:
-                end += 3
-                control = """
-              <div className=\"audio-mode-control\" role=\"group\" aria-label=\"Áudio do vídeo\">
-                <span className=\"field-label\">Áudio do vídeo</span>
-                <div className=\"audio-mode-options\">
-                  <button type=\"button\" className={audioMode === 'voice' ? 'secondary active' : 'secondary'} onClick={() => handleAudioModeChange('voice')}>Com voz</button>
-                  <button type=\"button\" className={audioMode === 'silent' ? 'secondary active' : 'secondary'} onClick={() => handleAudioModeChange('silent')}>Sem voz</button>
-                  <button type=\"button\" className={audioMode === 'auto' ? 'secondary active' : 'secondary'} onClick={() => handleAudioModeChange('auto')}>IA decide</button>
-                </div>
-                <small>{audioMode === 'voice' ? 'Narração/voz priorizada.' : audioMode === 'silent' ? 'Vídeo sem narração.' : 'A IA escolhe conforme objetivo e produto.'}</small>
-              </div>
-"""
-                text = text[:end] + control + text[end:]
+                end += len("\n  }")
+                text = text[:end] + insert + text[end:]
+
+    # Campaigns prop contract.
+    text = text.replace("  setCreationMode,\n  contentObjective,\n  setContentObjective,", "  onChangeCreationMode,\n  contentObjective,\n  onChangeObjective,\n  audioMode,\n  onChangeAudioMode,")
+    text = text.replace("handleCreationModeChange(mode.id)", "onChangeCreationMode(mode.id)")
+    text = text.replace("handleObjectiveChange(item)", "onChangeObjective(item)")
+    text = text.replace("handleAudioModeChange('voice')", "onChangeAudioMode('voice')")
+    text = text.replace("handleAudioModeChange('silent')", "onChangeAudioMode('silent')")
+    text = text.replace("handleAudioModeChange('auto')", "onChangeAudioMode('auto')")
+
+    # Add the audio control after the objective row in the current compact JSX.
+    if 'Áudio do vídeo' not in text:
+        objective_row = "      <div className=\"objective-row\">\n        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => onChangeObjective(item)} type=\"button\">{item}</button>)}\n      </div>"
+        if objective_row in text:
+            audio_row = objective_row + """
+
+      <div className="audio-mode-control" role="group" aria-label="Áudio do vídeo">
+        <span className="field-label">Áudio do vídeo</span>
+        <div className="audio-mode-options">
+          <button type="button" className={audioMode === 'voice' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('voice')}>Com voz</button>
+          <button type="button" className={audioMode === 'silent' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('silent')}>Sem voz</button>
+          <button type="button" className={audioMode === 'auto' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('auto')}>IA decide</button>
+        </div>
+        <small>{audioMode === 'voice' ? 'Narração/voz priorizada.' : audioMode === 'silent' ? 'Vídeo sem narração.' : 'A IA escolhe conforme objetivo e produto.'}</small>
+      </div>"""
+            text = text.replace(objective_row, audio_row, 1)
+
+    # Pass props from the App invocation into Campaigns.
+    invocation = "creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective}"
+    replacement = "creationMode={creationMode} onChangeCreationMode={handleCreationModeChange} contentObjective={contentObjective} onChangeObjective={handleObjectiveChange} audioMode={audioMode} onChangeAudioMode={handleAudioModeChange}"
+    text = text.replace(invocation, replacement)
+
+    # Explicit audio choice must survive the OpenAI plan merge.
+    old_merge = "audio: aiPlan.audio || localPlan.audio, budget: aiPlan.budget || localPlan.budget"
+    new_merge = "audio: audioMode === 'voice' ? 'speech' : audioMode === 'silent' ? 'silent' : (aiPlan.audio || localPlan.audio), speech: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.speech ?? localPlan.speech), narration: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.narration ?? localPlan.narration), budget: aiPlan.budget || localPlan.budget"
+    text = text.replace(old_merge, new_merge)
+
+    # Ensure audio changes retrigger the creative plan.
+    text = text.replace("[analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]", "[analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]")
+    text = text.replace("[aiPlan, analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]", "[aiPlan, analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]")
+
+    # Persist the audio preference in drafts.
+    text = text.replace("contentObjective,\n      creationMode,", "contentObjective,\n      audioMode,\n      creationMode,")
+    text = text.replace("[activePlan, approvedCreatives, contentObjective, copyDraft", "[activePlan, approvedCreatives, audioMode, contentObjective, copyDraft")
 
     return text
 
 
 def creative_patch(text):
-    # Explicit audio choice must override the automatic heuristic.
     old = "const audio = product?.preferredAudio === 'speech' || commercial >= 85 ? 'speech' : 'silent'"
     new = "const audio = options.audioMode === 'voice' ? 'speech' : options.audioMode === 'silent' ? 'silent' : (product?.preferredAudio === 'speech' || commercial >= 85 ? 'speech' : 'silent')"
     return text.replace(old, new)
 
 
 def server_plan_patch(text):
-    # Keep server-generated plans aligned with an explicit UI audio choice.
-    if "audioMode" not in text:
+    if "audioMode = 'auto'" not in text:
         text = text.replace("export async function generateCreativePlan({ product, model, objective, localPlan, apiKey, textModel })", "export async function generateCreativePlan({ product, model, objective, audioMode = 'auto', localPlan, apiKey, textModel })")
-        text = text.replace("Objective: ${objective}", "Objective: ${objective}\nÁudio solicitado: ${audioMode}")
+    text = text.replace("Objective: ${objective}", "Objective: ${objective}\nÁudio solicitado: ${audioMode}")
     return text
 
 
-def score_patch(text):
-    # Avoid presenting synthetic 50/50/50 bars when no evidence exists. Preserve AI scores.
-    old = "const scoreValue = key => dimensions[key]?.value ?? 0"
-    new = "const scoreValue = key => dimensions[key]?.value ?? null"
+def product_card_patch(text):
+    old = "const scoreItems = [['Viral', 'viral'], ['Vídeo IA', 'aiVideo'], ['Demo', 'demo'], ['Comercial', 'commercial'], ['Oportunidade', 'opportunity']]"
+    new = "const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]"
     text = text.replace(old, new)
-    # The card component can show a dash for missing evidence instead of a misleading zero.
-    old2 = "const displayValue = Number.isFinite(Number(value)) ? Number(value) : '—'"
-    # Already safe; keep it.
-    return text
+    old_map = "{scoreItems.slice(0, 3).map(([itemLabel, key]) => <Score key={key} label={itemLabel} value={product[key]} />)}"
+    new_map = "{scoreItems.slice(0, 3).map(([itemLabel, key]) => <Score key={key} label={itemLabel} value={product.opportunityScore?.dimensions?.[key]?.value ?? product[key]} />)}"
+    return text.replace(old_map, new_map)
 
 
 def domain_patch(text):
-    # Do not overwrite an AI score with the local formula when an AI score is present.
-    return text
+    # Prevent repeated "Análise preliminar." suffixes after each normalization pass.
+    old = "normalizedProduct.reason = normalizedProduct.research ? `${normalizedProduct.reason || 'Produto analisado pela IA.'} ${normalizedProduct.research.status}.` : normalizedProduct.reason"
+    new = "normalizedProduct.reason = normalizedProduct.research ? String(normalizedProduct.reason || 'Produto analisado pela IA.').replace(/(?:\\s*(?:Análise preliminar|Análise por IA \\+ pesquisa web|Estimativa local)\\.)+$/i, '').trim() : normalizedProduct.reason"
+    return text.replace(old, new)
 
 
 def product_manager_patch(text):
-    # Improve discovery result formatting and make AI image fill action obvious.
-    old = "<div className=\"discovery-result-actions\"><button className=\"primary\" onClick={()=>onSave(product)} type=\"button\"><Plus size={15}/> Aprovar produto</button>"
-    new = "<div className=\"discovery-result-actions\"><button className=\"primary\" onClick={()=>onSave(product)} type=\"button\"><Plus size={15}/> Aprovar produto</button>"
-    text = text.replace(old, new)
-    # The manual image panel gets a visible AI action, if the existing upload area is present.
+    # The upload area is represented by a label in the current ProductManager. Add a clear AI action beside it.
     if 'Preencher com IA' not in text:
-        marker = "<div className=\"product-image-upload\">"
+        marker = "<label className=\"product-image-upload\">"
         if marker in text:
-            text = text.replace(marker, marker + "<button className=\"ai-image-fill\" type=\"button\" onClick={analyzeImageWithAi} disabled={aiImageLoading || !form.image}><Sparkles size={15}/>{aiImageLoading?'Analisando...':'Preencher com IA'}</button>", 1)
+            replacement = marker + "<button className=\"ai-image-fill\" type=\"button\" onClick={analyzeImageWithAi} disabled={aiImageLoading || !form.image}><Sparkles size={15}/>{aiImageLoading?'Analisando...':'Preencher com IA'}</button>"
+            text = text.replace(marker, replacement, 1)
     return text
 
 
 def css_patch(text):
     addition = """
 
-/* Functional polish: creation controls, audio choice and result hierarchy */
+/* Functional polish: creation controls, audio choice, scoring and result hierarchy */
+.home-brand-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.1; margin: 2px 0 12px; }
+.home-brand-line strong { display: block; }
+.home-brand-line span { display: block; color: rgba(235,245,239,.58); font-size: 12px; }
 .audio-mode-control { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.08); display: grid; gap: 8px; }
 .audio-mode-control .field-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .audio-mode-options { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -164,10 +156,12 @@ def css_patch(text):
         text += addition
     return text
 
+
 patch('src/AppV04.jsx', app_patch)
 patch('src/data/creativeDirector.js', creative_patch)
 patch('server/creativePlan.js', server_plan_patch)
-patch('src/AppV04.jsx', score_patch)
+patch('src/AppV04.jsx', product_card_patch)
+patch('src/data/productDomain.js', domain_patch)
 patch('src/components/ProductManager.jsx', product_manager_patch)
 patch('src/product-radar-ai.css', css_patch)
 patch('src/ui-polish.css', css_patch)
