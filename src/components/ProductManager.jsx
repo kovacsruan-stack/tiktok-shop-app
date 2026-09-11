@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Link, Package, Plus, Trash2, Upload, X } from 'lucide-react'
+import { Check, ImagePlus, Link, Package, Plus, Search, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { createManualProduct } from '../services/productSources/manualProductSource'
 import { importProductFromUrl } from '../services/productSources/productSourceRegistry'
+import { discoverProducts, discoverySourceOptions } from '../services/productDiscovery'
 import { normalizeProduct } from '../data/productDomain'
 
 const STORAGE_KEY = 'achados-em-1-min:imported-products'
@@ -30,15 +31,46 @@ function fileToDataUrl(file) {
 }
 
 const emptyForm = { name: '', category: 'Casa', description: '', price: '', url: '', image: '', features: '' }
+const categories = ['Todos', 'Casa', 'Tecnologia', 'Lifestyle', 'Beleza', 'Fitness', 'Acessórios']
+
+function ProductResult({ product, onSave }) {
+  const imageConfidence = product.sourceMetadata?.imageConfidence || 0
+  const score = product.opportunityScore?.score ?? product.opportunity ?? 0
+
+  return <article className="discovery-result-card">
+    <div className="discovery-result-image">
+      {product.image ? <img src={product.image} alt={product.name} /> : <Package size={34} />}
+      <span className={imageConfidence >= 80 ? 'discovery-image-badge verified' : 'discovery-image-badge'}>
+        {imageConfidence >= 80 ? <><Check size={12} /> Imagem confirmada</> : 'Imagem encontrada'}
+      </span>
+    </div>
+    <div className="discovery-result-body">
+      <div className="discovery-result-meta"><span>{product.sourceLabel}</span><span>{product.category}</span></div>
+      <h3>{product.name}</h3>
+      {product.price != null && <strong className="discovery-price">R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong>}
+      <div className="discovery-score-line"><strong>{score}</strong><span>Opportunity Score</span><small>{product.opportunityScore?.recommendation || 'Analisar'}</small></div>
+      <p>{product.description || 'Produto encontrado em página pública e pronto para análise.'}</p>
+      <div className="discovery-result-actions">
+        <button className="primary" onClick={() => onSave(product)} type="button"><Plus size={15} /> Aprovar produto</button>
+        {product.url && <a className="text-button" href={product.url} target="_blank" rel="noreferrer">Ver página</a>}
+      </div>
+    </div>
+  </article>
+}
 
 export default function ProductManager() {
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState('link')
+  const [mode, setMode] = useState('discover')
   const [url, setUrl] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [products, setProducts] = useState(readProducts)
+  const [results, setResults] = useState([])
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('Todos')
+  const [selectedSources, setSelectedSources] = useState(['tiktok', 'shopee'])
+  const [limit, setLimit] = useState(8)
   const fileRef = useRef(null)
 
   useEffect(() => {
@@ -77,11 +109,31 @@ export default function ProductManager() {
     const next = [normalized, ...products.filter(item => item.id !== normalized.id)]
     setProducts(next)
     saveProducts(next)
-    setOpen(false)
-    setUrl('')
-    setForm(emptyForm)
-    setStatus('Produto salvo no catálogo.')
-    window.location.reload()
+    setResults(current => current.filter(item => item.id !== normalized.id))
+    setStatus('Produto aprovado e salvo no catálogo.')
+  }
+
+  const runDiscovery = async () => {
+    if (!selectedSources.length) {
+      setStatus('Selecione pelo menos uma fonte.')
+      return
+    }
+    setLoading(true)
+    setStatus('Pesquisando páginas públicas e procurando imagens reais...')
+    setResults([])
+    try {
+      const payload = await discoverProducts({ query, category, sources: selectedSources, limit })
+      setResults((payload.products || []).map(normalizeProduct))
+      setStatus(payload.products?.length ? `${payload.products.length} produto(s) com imagem encontrados.` : payload.warnings?.join(' ') || 'Nenhum resultado encontrado.')
+    } catch (error) {
+      setStatus(error.message || 'Não foi possível executar a pesquisa.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const toggleSource = id => {
+    setSelectedSources(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
   }
 
   const handleLinkImport = async () => {
@@ -99,15 +151,7 @@ export default function ProductManager() {
       }
       if (result.requiresManual) {
         const product = normalizeProduct(result.product)
-        setForm(current => ({
-          ...current,
-          name: product.name || '',
-          category: product.category === 'Não identificada' ? 'Casa' : product.category || 'Casa',
-          description: product.description || '',
-          price: product.price ?? '',
-          url: product.url || url.trim(),
-          image: product.image || '',
-        }))
+        setForm(current => ({ ...current, name: product.name || '', category: product.category === 'Não identificada' ? 'Casa' : product.category || 'Casa', description: product.description || '', price: product.price ?? '', url: product.url || url.trim(), image: product.image || '' }))
         setMode('manual')
         setStatus(result.warnings?.join(' ') || 'Complete os dados que faltaram e salve.')
         return
@@ -126,13 +170,7 @@ export default function ProductManager() {
       return
     }
     const parsedPrice = String(form.price).trim().replace(',', '.')
-    const result = createManualProduct({
-      ...form,
-      name: form.name.trim(),
-      price: parsedPrice ? Number(parsedPrice) : null,
-      image: form.image || null,
-      features: form.features.split(',').map(item => item.trim()).filter(Boolean),
-    })
+    const result = createManualProduct({ ...form, name: form.name.trim(), price: parsedPrice ? Number(parsedPrice) : null, image: form.image || null, features: form.features.split(',').map(item => item.trim()).filter(Boolean) })
     if (!result.ok) {
       setStatus(result.error?.message || 'Não foi possível salvar o produto.')
       return
@@ -145,31 +183,54 @@ export default function ProductManager() {
     setProducts(next)
     saveProducts(next)
     setStatus('Produto removido do catálogo.')
-    window.location.reload()
   }
 
   return <>
-    <button className="product-manager-fab" onClick={() => setOpen(true)} type="button" aria-label="Cadastrar ou consultar produtos">
-      <Package size={17} /> <span>Produtos</span>
+    <button className="product-manager-fab" onClick={() => setOpen(true)} type="button" aria-label="Abrir radar de produtos">
+      <Search size={17} /> <span>Achar produtos</span>
     </button>
 
     {open && <div className="product-manager-backdrop" onClick={() => setOpen(false)}>
-      <aside className="product-manager" onClick={event => event.stopPropagation()}>
+      <aside className="product-manager product-radar-manager" onClick={event => event.stopPropagation()}>
         <div className="product-manager-header">
-          <div><span className="eyebrow">PRODUTOS</span><h2>Produtos</h2><p>Cadastre por link ou manualmente e mantenha seu catálogo salvo em um só lugar.</p></div>
+          <div><span className="eyebrow">RADAR DE PRODUTOS</span><h2>Achar produtos</h2><p>A IA pesquisa páginas públicas, prioriza produtos com imagem real e só depois calcula o score.</p></div>
           <button className="icon-button" onClick={() => setOpen(false)} type="button" aria-label="Fechar"><X size={19} /></button>
         </div>
 
         <div className="product-manager-tabs">
-          <button className={mode === 'link' ? 'filter active' : 'filter'} onClick={() => setMode('link')} type="button"><Link size={15} /> Cadastrar por link</button>
-          <button className={mode === 'manual' ? 'filter active' : 'filter'} onClick={() => setMode('manual')} type="button"><Plus size={15} /> Cadastrar manualmente</button>
+          <button className={mode === 'discover' ? 'filter active' : 'filter'} onClick={() => setMode('discover')} type="button"><Sparkles size={15} /> Achar produtos</button>
+          <button className={mode === 'link' ? 'filter active' : 'filter'} onClick={() => setMode('link')} type="button"><Link size={15} /> Por link</button>
+          <button className={mode === 'manual' ? 'filter active' : 'filter'} onClick={() => setMode('manual')} type="button"><Plus size={15} /> Manual</button>
         </div>
 
-        {mode === 'link' ? <section className="product-manager-form">
+        {mode === 'discover' && <section className="discovery-panel">
+          <div className="discovery-source-grid">
+            {discoverySourceOptions.map(source => <label className={selectedSources.includes(source.id) ? 'discovery-source active' : 'discovery-source'} key={source.id}>
+              <input type="checkbox" checked={selectedSources.includes(source.id)} onChange={() => toggleSource(source.id)} />
+              <span><strong>{source.label}</strong><small>{source.description}</small></span>
+            </label>)}
+          </div>
+          <div className="discovery-controls">
+            <label>O que procurar<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Ex.: produto viral para casa" onKeyDown={event => { if (event.key === 'Enter') runDiscovery() }} /></label>
+            <label>Categoria<select value={category} onChange={event => setCategory(event.target.value)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
+            <label>Quantidade<select value={limit} onChange={event => setLimit(Number(event.target.value))}><option value="5">5</option><option value="8">8</option><option value="12">12</option></select></label>
+          </div>
+          <button className="primary full" onClick={runDiscovery} disabled={loading} type="button"><Search size={16} /> {loading ? 'Pesquisando...' : 'Achar oportunidades'}</button>
+          <div className="discovery-priority"><ImagePlus size={17} /><span><strong>Prioridade: imagem real</strong> Produtos sem imagem confiável ficam fora do ranking principal.</span></div>
+
+          {results.length > 0 && <div className="discovery-results">
+            <div className="product-manager-list-header"><strong>Resultados encontrados</strong><span>{results.length}</span></div>
+            {results.map(product => <ProductResult key={product.id} product={product} onSave={addProduct} />)}
+          </div>}
+        </section>}
+
+        {mode === 'link' && <section className="product-manager-form">
           <label>Link do produto<input value={url} onChange={event => setUrl(event.target.value)} placeholder="Cole aqui o link do produto" inputMode="url" /></label>
-          <button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Cadastrar produto'}</button>
-          <small>Se a página bloquear a leitura automática, o formulário manual será aberto com os dados que foram identificados.</small>
-        </section> : <section className="product-manager-form">
+          <button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Ler produto'}</button>
+          <small>Sem API de marketplace: tentamos dados públicos, metadados e imagem. Se houver bloqueio, o preenchimento manual continua disponível.</small>
+        </section>}
+
+        {mode === 'manual' && <section className="product-manager-form">
           <label>Nome do produto<input value={form.name} onChange={event => updateForm('name', event.target.value)} placeholder="Ex.: Mini aspirador portátil" /></label>
           <div className="product-manager-two-col">
             <label>Categoria<select value={form.category} onChange={event => updateForm('category', event.target.value)}><option>Casa</option><option>Tecnologia</option><option>Lifestyle</option></select></label>
@@ -192,7 +253,7 @@ export default function ProductManager() {
           <div className="product-manager-list-header"><strong>Catálogo de produtos</strong><span>{products.length}</span></div>
           {products.length ? products.map(product => <div className="product-manager-item" key={product.id}>
             <div className="product-manager-item-image">{product.image ? <img src={product.image} alt="" /> : <Package size={18} />}</div>
-            <div className="product-manager-item-info"><strong>{product.name}</strong><small>{product.category} {product.price != null ? `• R$ ${Number(product.price).toFixed(2).replace('.', ',')}` : ''}</small></div>
+            <div className="product-manager-item-info"><strong>{product.name}</strong><small>{product.sourceLabel || product.category} {product.price != null ? `• R$ ${Number(product.price).toFixed(2).replace('.', ',')}` : ''}</small></div>
             <button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`} title="Excluir produto"><Trash2 size={17} /></button>
           </div>) : <div className="product-manager-empty"><Package size={24} /><span>Seu catálogo ainda está vazio.</span></div>}
         </section>
