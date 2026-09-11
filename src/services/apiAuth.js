@@ -2,27 +2,17 @@ const STORAGE_KEY = 'achados-em-1-min:access-token'
 
 export function getAppAccessToken() {
   if (typeof window === 'undefined') return ''
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) || ''
-  } catch {
-    return ''
-  }
+  try { return window.sessionStorage.getItem(STORAGE_KEY) || '' } catch { return '' }
 }
 
 export function setAppAccessToken(token) {
   if (typeof window === 'undefined') return
-  const value = String(token || '').trim()
-  try {
-    if (value) window.localStorage.setItem(STORAGE_KEY, value)
-    else window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    return
-  }
+  try { window.sessionStorage.setItem(STORAGE_KEY, String(token || '').trim()) } catch { return }
 }
 
 export function clearAppAccessToken() {
   if (typeof window === 'undefined') return
-  try { window.localStorage.removeItem(STORAGE_KEY) } catch { return }
+  try { window.sessionStorage.removeItem(STORAGE_KEY) } catch { return }
 }
 
 export function installApiAuthInterceptor() {
