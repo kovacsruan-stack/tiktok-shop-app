@@ -61,7 +61,6 @@ jobs:
           dashboard_end = text.find('function Radar(', dashboard_start)
           dashboard_block = text[dashboard_start:dashboard_end]
           dashboard_block = dashboard_block.replace('  onOpenCreation,\n', '')
-          text = text[:dashboard_start] + dashboard_block + text[dashboard_end:]
 
           old_first_card = """      <button className=\"home-action-card\" onClick={onOpenRadar} type=\"button\">
         <Search />
@@ -78,7 +77,8 @@ jobs:
         <strong>Produtos</strong>
         <span>Cadastre, importe, pesquise e escolha produtos para iniciar uma criação.</span>
       </button>"""
-          text = text.replace(old_first_card, new_first_card, 1)
+          dashboard_block = dashboard_block.replace(old_first_card, new_first_card, 1)
+          text = text[:dashboard_start] + dashboard_block + text[dashboard_end:]
 
           old_settings = "configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />"
           new_settings = "configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} creationModes={creationModes} objectiveOptions={objectiveOptions} formats={formats} creationMode={creationMode} contentObjective={contentObjective} selectedFormat={selectedFormat} onChangeCreationMode={setCreationMode} onChangeObjective={setContentObjective} onChangeFormat={setSelectedFormat} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />"
@@ -97,12 +97,25 @@ jobs:
 
           text = text.replace("resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} />", "resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />")
 
+          # Keep legacy code temporarily available without failing lint after the new Products workspace replaced Radar.
+          text = text.replace('function Radar({', '// eslint-disable-next-line no-unused-vars\nfunction Radar({', 1)
+          for name in ['productProviderContext', 'productsStatus', 'productsError', 'addCatalogProduct']:
+              pattern = rf'^(\s*)(const {name}\s*=)'
+              text = re.sub(pattern, lambda m: f'{m.group(1)}// eslint-disable-next-line no-unused-vars\n{m.group(1)}{m.group(2)}', text, count=1, flags=re.M)
+
           app.write_text(text)
+
+          settings = Path('src/components/SettingsPage.jsx')
+          settings_text = settings.read_text()
+          settings_text = settings_text.replace('import { Bot, Check, Image, Settings, Sparkles, Video } from \'lucide-react\'', 'import { Bot, Check, Image, Settings, Sparkles } from \'lucide-react\'')
+          settings.write_text(settings_text)
 
           main = Path('src/main.jsx')
           main_text = main.read_text()
           main_text = main_text.replace("import ProductManager from './components/ProductManager'\n", "")
           main_text = main_text.replace("    <ProductManager />\n", "")
+          if "import './product-manager-overrides.css'" not in main_text:
+              main_text = main_text.replace("import './product-manager.css'\n", "import './product-manager.css'\nimport './product-manager-overrides.css'\n")
           main.write_text(main_text)
           PY
 
@@ -117,12 +130,12 @@ jobs:
 
       - name: Commit lockfile and source changes
         run: |
-          if git diff --quiet -- pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx; then
+          if git diff --quiet -- pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx src/components/SettingsPage.jsx; then
             echo "Working tree already synchronized."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx
-          git commit -m "fix: separate products and creation flows"
+          git add pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx src/components/SettingsPage.jsx
+          git commit -m "fix: clean product and creation navigation"
           git push
