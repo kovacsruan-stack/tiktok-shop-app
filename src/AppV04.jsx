@@ -182,7 +182,6 @@ function Dashboard({
   onOpenRadar,
   onOpenContents,
   onContinueDraft,
-  onSelectProduct,
   favoriteProductIds,
   onToggleFavorite,
 }) {
@@ -443,7 +442,6 @@ function Campaigns({
   approvedCreatives,
   generatedImages,
   strategyApproved,
-  onOpenManual,
   onSelectFormat,
   onApproveStrategy,
   onSelectStrategy,
