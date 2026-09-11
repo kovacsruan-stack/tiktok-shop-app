@@ -106,7 +106,7 @@ export function normalizeProduct(rawProduct = {}) {
     normalizedProduct.research = normalizedProduct.opportunityScore.research
   }
   normalizedProduct.status = recommendationToStatus(normalizedProduct.opportunityScore.recommendation)
-  normalizedProduct.reason = normalizedProduct.research ? `${normalizedProduct.reason || 'Produto analisado pela IA.'} ${normalizedProduct.research.status}.` : normalizedProduct.reason
+  normalizedProduct.reason = normalizedProduct.research ? String(normalizedProduct.reason || 'Produto analisado pela IA.').replace(/(?:\s*(?:Análise preliminar|Análise por IA \+ pesquisa web|Estimativa local)\.)+$/i, '').trim() : normalizedProduct.reason
 
   return normalizedProduct
 }

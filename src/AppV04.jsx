@@ -68,7 +68,7 @@ const navItems = [
   { id: 'configuracoes', label: 'Configurações', icon: Settings },
 ]
 
-const scoreItems = [['Viral', 'viral'], ['Vídeo IA', 'aiVideo'], ['Demo', 'demo'], ['Comercial', 'commercial'], ['Oportunidade', 'opportunity']]
+const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]
 const workflowSteps = [['01', 'Produto', Package], ['02', 'Estratégia', WandSparkles], ['03', 'Imagens', Image], ['04', 'Storyboard', Target], ['05', 'Vídeo', Play]]
 const objectiveOptions = ['Vender', 'Explicar', 'Viralizar', 'Testar']
 const creationModes = [
@@ -140,7 +140,7 @@ function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
       <div className="product-card-body">
         <div className="card-top"><span className="pill">{product.category}</span><span className="trend">{product.trend}</span></div>
         <h3>{product.name}</h3><p>{product.reason}</p>
-        <div className="score-list">{scoreItems.slice(0, 3).map(([itemLabel, key]) => <Score key={key} label={itemLabel} value={product[key]} />)}</div>
+        <div className="score-list">{scoreItems.slice(0, 3).map(([itemLabel, key]) => <Score key={key} label={itemLabel} value={product.opportunityScore?.dimensions?.[key]?.value ?? product[key]} />)}</div>
         <div className="card-footer"><span className="status">{product.status}</span><span className="pill">{product.sourceLabel}</span><ChevronRight size={18} /></div>
       </div>
     </button>
@@ -432,9 +432,11 @@ function Campaigns({
   aiPlanStatus,
   aiPlanError,
   creationMode,
-  setCreationMode,
+  onChangeCreationMode,
   contentObjective,
-  setContentObjective,
+  onChangeObjective,
+  audioMode,
+  onChangeAudioMode,
   plan,
   concepts,
   analysis,
@@ -487,7 +489,7 @@ function Campaigns({
       </div>
 
       <div className="mode-row">
-        {creationModes.map(mode => <button key={mode.id} className={creationMode === mode.id ? 'filter active' : 'filter'} onClick={() => handleCreationModeChange(mode.id)} type="button">{mode.label}</button>)}
+        {creationModes.map(mode => <button key={mode.id} className={creationMode === mode.id ? 'filter active' : 'filter'} onClick={() => onChangeCreationMode(mode.id)} type="button">{mode.label}</button>)}
       </div>
 
       <label className="campaign-model-select">Modelo visual<select value={selectedModelId} onChange={event => onSelectModel(event.target.value)}>{models.filter(model => model.status === 'active').map(model => <option value={model.id} key={model.id}>{model.name}</option>)}</select><small>As referências selecionadas serão usadas nos prompts quando o provider suportar imagens de referência.</small></label>
@@ -498,7 +500,17 @@ function Campaigns({
       </div>
 
       <div className="objective-row">
-        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => handleObjectiveChange(item)} type="button">{item}</button>)}
+        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => onChangeObjective(item)} type="button">{item}</button>)}
+      </div>
+
+      <div className="audio-mode-control" role="group" aria-label="Áudio do vídeo">
+        <span className="field-label">Áudio do vídeo</span>
+        <div className="audio-mode-options">
+          <button type="button" className={audioMode === 'voice' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('voice')}>Com voz</button>
+          <button type="button" className={audioMode === 'silent' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('silent')}>Sem voz</button>
+          <button type="button" className={audioMode === 'auto' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('auto')}>IA decide</button>
+        </div>
+        <small>{audioMode === 'voice' ? 'Narração/voz priorizada.' : audioMode === 'silent' ? 'Vídeo sem narração.' : 'A IA escolhe conforme objetivo e produto.'}</small>
       </div>
 
       <div className="campaign-layout campaign-analysis-only">
@@ -657,6 +669,7 @@ const productProviderContext = getProductProviderContext()
   const [selectedStrategyId, setSelectedStrategyId] = useState('')
   const [contentObjective, setContentObjective] = useState('Vender')
   const [creationMode, setCreationMode] = useState('assisted')
+  const [audioMode, setAudioMode] = useState('auto')
   const [aiPlan, setAiPlan] = useState(null)
   const [aiPlanStatus, setAiPlanStatus] = useState('idle')
   const [aiPlanError, setAiPlanError] = useState('')
@@ -812,7 +825,7 @@ const addCatalogProduct = product => {
 
     loadAiPlan()
     return () => { cancelled = true }
-  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
+  }, [analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
   const activePlan = useMemo(
     () => {
@@ -824,9 +837,9 @@ const addCatalogProduct = product => {
       audioMode,
       audioMode, analysis, strategyId: selectedStrategyId })
       if (creationMode !== 'automatic' || !aiPlan) return localPlan
-      return { ...localPlan, ...aiPlan, formatId: aiPlan.formatId || localPlan.formatId, formatLabel: formats.find(item => item.id === (aiPlan.formatId || localPlan.formatId))?.name || localPlan.formatLabel, sceneCount: aiPlan.sceneCount || localPlan.sceneCount, audio: aiPlan.audio || localPlan.audio, budget: aiPlan.budget || localPlan.budget, objective: aiPlan.objective || localPlan.objective, analysis: aiPlan.analysis || localPlan.analysis, visualApproach: { ...localPlan.visualApproach, ...(aiPlan.visualApproach || {}) }, source: 'openai' }
+      return { ...localPlan, ...aiPlan, formatId: aiPlan.formatId || localPlan.formatId, formatLabel: formats.find(item => item.id === (aiPlan.formatId || localPlan.formatId))?.name || localPlan.formatLabel, sceneCount: aiPlan.sceneCount || localPlan.sceneCount, audio: audioMode === 'voice' ? 'speech' : audioMode === 'silent' ? 'silent' : (aiPlan.audio || localPlan.audio), speech: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.speech ?? localPlan.speech), narration: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.narration ?? localPlan.narration), budget: aiPlan.budget || localPlan.budget, objective: aiPlan.objective || localPlan.objective, analysis: aiPlan.analysis || localPlan.analysis, visualApproach: { ...localPlan.visualApproach, ...(aiPlan.visualApproach || {}) }, source: 'openai' }
     },
-    [aiPlan, analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId],
+    [aiPlan, analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId],
   )
   const activeConcepts = useMemo(
     () => (selectedProduct && activePlan
@@ -870,6 +883,7 @@ const addCatalogProduct = product => {
       selectedFormat,
       selectedModelId,
       contentObjective,
+      audioMode,
       creationMode,
       currentStep,
       strategyApproved,
@@ -889,7 +903,7 @@ const addCatalogProduct = product => {
         selectedVideo,
       }),
     })
-  }, [activePlan, approvedCreatives, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
+  }, [activePlan, approvedCreatives, audioMode, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
 
   const handleCreationModeChange = modeId => {
     setCreationMode(modeId)
@@ -900,6 +914,15 @@ const addCatalogProduct = product => {
     resetMediaProgress()
     if (modeId === 'automatic') setSelectedFormat('')
   }
+  const handleAudioModeChange = mode => {
+    setAudioMode(mode)
+    setAiPlan(null)
+    setAiPlanError('')
+    setAiPlanStatus(creationMode === 'automatic' ? 'loading' : 'idle')
+    setStrategyApproved(false)
+    resetMediaProgress()
+  }
+
 
   const handleObjectiveChange = objective => {
     setContentObjective(objective)
@@ -1243,7 +1266,7 @@ const addCatalogProduct = product => {
   const content = {
     dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('radar')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
     radar: <ProductManager embedded onSelectProduct={selectProduct} />,
-    campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
+    campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} onChangeCreationMode={handleCreationModeChange} contentObjective={contentObjective} onChangeObjective={handleObjectiveChange} audioMode={audioMode} onChangeAudioMode={handleAudioModeChange} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
