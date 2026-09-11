@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        '/api': 'http://localhost:8787',
+        '/api': 'http://localhost:10000',
       },
     },
   }
