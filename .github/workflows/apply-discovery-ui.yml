@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/patch_discovery_ui_20260911.py'
+      - '.github/workflows/apply-discovery-ui.yml'
 
 jobs:
   patch:
