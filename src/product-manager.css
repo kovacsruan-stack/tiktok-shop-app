@@ -8,8 +8,6 @@
 .radar-input-panel .panel-heading h2::after{content:'Cadastrar produto por link';font-size:1.5rem}
 .radar-input-panel .panel-heading p{font-size:0}
 .radar-input-panel .panel-heading p::after{content:'Cole o link do produto para tentar preencher os dados automaticamente. Se faltar alguma informação, complete manualmente pelo painel Produtos.';font-size:1rem}
-
-/* Home terminology now matches the product workflow. */
 .page-header:has(+ .home-action-grid)>.primary{font-size:0}
 .page-header:has(+ .home-action-grid)>.primary::after{content:'Cadastrar produto';font-size:1rem}
 .home-action-grid .home-action-card:nth-child(1) strong{font-size:0}
@@ -20,21 +18,49 @@
 .home-action-grid .home-action-card:nth-child(2) strong::after{content:'Catálogo de produtos';font-size:1.1rem}
 .home-action-grid .home-action-card:nth-child(2) span{font-size:0}
 .home-action-grid .home-action-card:nth-child(2) span::after{content:'Veja os produtos já cadastrados e escolha qual vai virar conteúdo.';font-size:1rem}
-
-/* Sidebar terminology. */
 .nav-item:nth-child(2) span{font-size:0}
 .nav-item:nth-child(2) span::after{content:'Produtos';font-size:inherit}
-
-/* The Radar route is now a lightweight registration surface. */
 .page:has(.radar-input-panel)>.page-header h1{font-size:0}
 .page:has(.radar-input-panel)>.page-header h1::after{content:'Produtos';font-size:2.5rem}
 .page:has(.radar-input-panel)>.page-header .eyebrow{font-size:0}
 .page:has(.radar-input-panel)>.page-header .eyebrow::after{content:'PRODUTOS';font-size:.75rem}
 .page:has(.radar-input-panel)>.page-header p{font-size:0}
 .page:has(.radar-input-panel)>.page-header p::after{content:'Cadastre produtos por link ou manualmente e use o catálogo salvo para começar uma criação.';font-size:1rem}
-
-/* Images now default to the real provider path; keep the UI honest. */
 .page:has(.creative-banner)>.page-header .mock-badge{font-size:0}
 .page:has(.creative-banner)>.page-header .mock-badge::after{content:'IMAGENS • IA';font-size:.75rem}
 
-@media(max-width:640px){.product-manager-fab{right:12px;bottom:12px;padding:11px 14px}.product-manager{padding:18px 16px}.product-manager-two-col{grid-template-columns:1fr}.product-manager-header p{font-size:13px}.product-manager-tabs{position:sticky;top:-18px;background:#fff;padding-top:18px;z-index:2}.product-image-preview img{height:190px}.page:has(.radar-input-panel)>.page-header h1::after{font-size:2rem}}
+/* Image-first public discovery radar. */
+.product-radar-manager{width:min(760px,100%)}
+.product-radar-manager .product-manager-tabs{grid-template-columns:1.3fr 1fr 1fr}
+.discovery-panel{display:grid;gap:14px}
+.discovery-source-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.discovery-source{display:flex;gap:10px;align-items:flex-start;border:1px solid #e0e8e3;border-radius:12px;padding:11px;background:#fbfdfc;cursor:pointer}
+.discovery-source.active{border-color:#7da48b;background:#f2f8f4}
+.discovery-source input{margin-top:3px;accent-color:#254b36}
+.discovery-source span{display:grid;gap:3px}
+.discovery-source strong{font-size:13px;color:#1d2a22}
+.discovery-source small{font-size:11px;color:#748079;line-height:1.35}
+.discovery-controls{display:grid;grid-template-columns:1.5fr .8fr .6fr;gap:10px}
+.discovery-controls label{display:grid;gap:7px;font-size:12px;font-weight:700;color:#27322c}
+.discovery-controls input,.discovery-controls select{width:100%;box-sizing:border-box;border:1px solid #d9e2dc;border-radius:10px;padding:12px;background:#fff;font:inherit;color:#18211c}
+.discovery-priority{display:flex;gap:9px;align-items:flex-start;padding:11px 12px;border-radius:10px;background:#f0f6f2;color:#34483b;font-size:12px;line-height:1.4}
+.discovery-priority strong{display:block}
+.discovery-results{display:grid;gap:12px;margin-top:4px}
+.discovery-result-card{display:grid;grid-template-columns:190px 1fr;gap:14px;border:1px solid #e1e8e3;border-radius:14px;padding:10px;background:#fff;overflow:hidden}
+.discovery-result-image{position:relative;min-height:220px;border-radius:10px;background:#f4f7f5;display:grid;place-items:center;overflow:hidden}
+.discovery-result-image img{width:100%;height:100%;min-height:220px;object-fit:contain}
+.discovery-image-badge{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.94);font-size:10px;font-weight:800;color:#52635a}
+.discovery-image-badge.verified{color:#1e5b38}
+.discovery-result-body{display:grid;align-content:start;gap:8px;padding:4px 4px 4px 0}
+.discovery-result-meta{display:flex;gap:7px;flex-wrap:wrap}
+.discovery-result-meta span{font-size:10px;font-weight:800;text-transform:uppercase;padding:5px 7px;border-radius:999px;background:#eef3ef;color:#5e6d65}
+.discovery-result-body h3{margin:0;font-size:17px;line-height:1.25;color:#17231c}
+.discovery-price{font-size:16px;color:#1c5b37}
+.discovery-score-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.discovery-score-line strong{font-size:22px}
+.discovery-score-line span{font-size:11px;color:#69776f}
+.discovery-score-line small{margin-left:auto;font-size:10px;font-weight:800;padding:5px 7px;border-radius:999px;background:#f0f5f1}
+.discovery-result-body p{margin:0;color:#68766e;font-size:12px;line-height:1.45}
+.discovery-result-actions{display:flex;gap:10px;align-items:center;margin-top:4px}
+.discovery-result-actions .primary{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:640px){.product-manager-fab{right:12px;bottom:12px;padding:11px 14px}.product-manager{padding:18px 16px}.product-manager-two-col{grid-template-columns:1fr}.product-manager-header p{font-size:13px}.product-manager-tabs{position:sticky;top:-18px;background:#fff;padding-top:18px;z-index:2}.product-image-preview img{height:190px}.page:has(.radar-input-panel)>.page-header h1::after{font-size:2rem}.product-radar-manager .product-manager-tabs{grid-template-columns:1fr}.discovery-source-grid,.discovery-controls{grid-template-columns:1fr}.discovery-result-card{grid-template-columns:1fr}.discovery-result-image{min-height:260px}.discovery-result-image img{min-height:260px}.discovery-score-line small{margin-left:0}}
