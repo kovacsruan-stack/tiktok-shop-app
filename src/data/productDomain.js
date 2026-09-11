@@ -87,13 +87,13 @@ export function normalizeProduct(rawProduct = {}) {
       opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity),
       saturation: toScoreValue(scores.saturation, rawProduct.saturation),
     },
-    viral: toScoreValue(scores.viral, rawProduct.viral ?? 50),
-    aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo ?? 50),
+    viral: toScoreValue(scores.viral, rawProduct.viral),
+    aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo),
     demo: toScoreValue(scores.contentDemo, rawProduct.demo),
-    commercial: toScoreValue(scores.commercial, rawProduct.commercial ?? 50),
+    commercial: toScoreValue(scores.commercial, rawProduct.commercial),
     cost: toScoreValue(scores.productionCost, rawProduct.cost),
-    opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity ?? 50),
-    saturation: toScoreValue(scores.saturation, rawProduct.saturation ?? 50),
+    opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity),
+    saturation: toScoreValue(scores.saturation, rawProduct.saturation),
   }
 
   normalizedProduct.opportunityScore = calculateOpportunityScore(normalizedProduct)
