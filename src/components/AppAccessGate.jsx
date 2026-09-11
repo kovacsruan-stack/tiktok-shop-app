@@ -19,9 +19,11 @@ export default function AppAccessGate({ children }) {
       setAppAccessToken(candidate)
       setAuthorized(true)
     } catch (err) {
+      const isStoredToken = candidate === initialTokenRef.current
       clearAppAccessToken()
       setAuthorized(false)
-      setError(err.message || 'Não foi possível validar o acesso.')
+      setToken(isStoredToken ? '' : candidate)
+      setError(isStoredToken ? '' : (err.message || 'Não foi possível validar o acesso.'))
     } finally {
       setChecking(false)
     }

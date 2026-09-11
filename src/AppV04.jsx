@@ -463,7 +463,7 @@ function Campaigns({
   const storyboardUnlocked = strategyApproved && approvedCreatives.length > 0
 
   return <div className="page">
-    <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">PRODUTO • {product.sourceLabel}</span></header>
+    <header className="page-header creation-page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">PRODUTO • {product.sourceLabel}</span></header>
     <Workflow currentStep={currentStep} />
 
     <section className="panel creation-control-panel">
