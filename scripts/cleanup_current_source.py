@@ -7,6 +7,12 @@ def write(path, text):
     (ROOT / path).write_text(text)
     print(f'normalized {path}')
 
+# mediaHandlers.js accumulated repeated image limits during the audit patches.
+p = ROOT / 'server/mediaHandlers.js'
+text = p.read_text()
+text = re.sub(r"(?:const maxImageConcepts = 3\nconst maxImagePromptLength = 9000\n)+", "const maxImageConcepts = 3\nconst maxImagePromptLength = 9000\n", text)
+write('server/mediaHandlers.js', text)
+
 # imageServer.js accumulated repeated idempotency patches. Keep one declaration,
 # one route flag and one handler block.
 p = ROOT / 'server/imageServer.js'
@@ -65,8 +71,6 @@ boundary = """class AppErrorBoundary extends React.Component {
 }
 """
 text = re.sub(r"class AppErrorBoundary extends React\.Component \{[\s\S]*?\n\}\n\nimport ReactDOM", boundary + "\nimport ReactDOM", text, count=1)
-if 'class AppErrorBoundary extends React.Component' not in text:
-    text = text.replace("import React from 'react'\n", "import React from 'react'\n\n" + boundary)
 write('src/main.jsx', text)
 
 # AppAccessGate: React 19's hooks lint no longer allows reading ref.current during render.
