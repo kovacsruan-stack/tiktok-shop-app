@@ -26,6 +26,19 @@ jobs:
       - name: Normalize current source
         run: python scripts/cleanup_current_source.py
 
+      - name: Normalize repeated media reference entries
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('server/mediaHandlers.js')
+          text = p.read_text()
+          entry = "  const references = await loadGenerationReferences(concept)\n  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)\n"
+          while text.count(entry) > 1:
+              text = text.replace(entry, '', 1)
+          p.write_text(text)
+          print('normalized repeated media reference entries')
+          PY
+
       - name: Commit normalized source
         run: |
           if git diff --quiet; then
@@ -35,6 +48,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/cleanup_current_source.py
+          git add scripts/cleanup_current_source.py .github/workflows/apply-ux-patch.yml
           git commit -m "fix: normalize current source"
           git push
