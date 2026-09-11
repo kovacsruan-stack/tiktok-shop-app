@@ -770,61 +770,211 @@ const addCatalogProduct = product => {
     : recommendedFormat
   useEffect(() => {
     let cancelled = false
-    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
-    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-    setAiPlanStatus('loading'); setAiPlanError('')
-    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
-      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
-      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
-      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+
+    async function loadAiPlan() {
+      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
+        setAiPlan(null)
+        setAiPlanStatus('idle')
+        setAiPlanError('')
+        return
+      }
+
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      setAiPlanStatus('loading')
+      setAiPlanError('')
+
+      try {
+        const response = await fetch('/api/creative/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
+        }
+        if (!cancelled) {
+          setAiPlan(payload.plan)
+          setAiPlanStatus('ready')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAiPlan(null)
+          setAiPlanStatus('error')
+          setAiPlanError(error.message || 'OpenAI indisponível.')
+        }
+      }
+    }
+
+    loadAiPlan()
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
   useEffect(() => {
     let cancelled = false
-    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
-    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-    setAiPlanStatus('loading'); setAiPlanError('')
-    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
-      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
-      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
-      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+
+    async function loadAiPlan() {
+      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
+        setAiPlan(null)
+        setAiPlanStatus('idle')
+        setAiPlanError('')
+        return
+      }
+
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      setAiPlanStatus('loading')
+      setAiPlanError('')
+
+      try {
+        const response = await fetch('/api/creative/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
+        }
+        if (!cancelled) {
+          setAiPlan(payload.plan)
+          setAiPlanStatus('ready')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAiPlan(null)
+          setAiPlanStatus('error')
+          setAiPlanError(error.message || 'OpenAI indisponível.')
+        }
+      }
+    }
+
+    loadAiPlan()
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
   useEffect(() => {
     let cancelled = false
-    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
-    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-    setAiPlanStatus('loading'); setAiPlanError('')
-    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
-      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
-      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
-      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+
+    async function loadAiPlan() {
+      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
+        setAiPlan(null)
+        setAiPlanStatus('idle')
+        setAiPlanError('')
+        return
+      }
+
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      setAiPlanStatus('loading')
+      setAiPlanError('')
+
+      try {
+        const response = await fetch('/api/creative/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
+        }
+        if (!cancelled) {
+          setAiPlan(payload.plan)
+          setAiPlanStatus('ready')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAiPlan(null)
+          setAiPlanStatus('error')
+          setAiPlanError(error.message || 'OpenAI indisponível.')
+        }
+      }
+    }
+
+    loadAiPlan()
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
   useEffect(() => {
     let cancelled = false
-    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
-    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-    setAiPlanStatus('loading'); setAiPlanError('')
-    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
-      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
-      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
-      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+
+    async function loadAiPlan() {
+      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
+        setAiPlan(null)
+        setAiPlanStatus('idle')
+        setAiPlanError('')
+        return
+      }
+
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      setAiPlanStatus('loading')
+      setAiPlanError('')
+
+      try {
+        const response = await fetch('/api/creative/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
+        }
+        if (!cancelled) {
+          setAiPlan(payload.plan)
+          setAiPlanStatus('ready')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAiPlan(null)
+          setAiPlanStatus('error')
+          setAiPlanError(error.message || 'OpenAI indisponível.')
+        }
+      }
+    }
+
+    loadAiPlan()
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
   useEffect(() => {
     let cancelled = false
-    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
-    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-    setAiPlanStatus('loading'); setAiPlanError('')
-    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
-      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
-      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
-      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+
+    async function loadAiPlan() {
+      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
+        setAiPlan(null)
+        setAiPlanStatus('idle')
+        setAiPlanError('')
+        return
+      }
+
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      setAiPlanStatus('loading')
+      setAiPlanError('')
+
+      try {
+        const response = await fetch('/api/creative/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
+        }
+        if (!cancelled) {
+          setAiPlan(payload.plan)
+          setAiPlanStatus('ready')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAiPlan(null)
+          setAiPlanStatus('error')
+          setAiPlanError(error.message || 'OpenAI indisponível.')
+        }
+      }
+    }
+
+    loadAiPlan()
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 

@@ -8,6 +8,7 @@ import { discoverPublicProducts } from './publicDiscoveryFast.js'
 import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
 import { analyzeModelReferences } from './modelAnalysis.js'
 import { generateCreativePlan } from './creativePlan.js'
+import { analyzeProductWithOpenAI, mergeAiProduct } from './productAi.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
 
 const port = Number(process.env.PORT || 10000)
@@ -133,11 +134,12 @@ const server = http.createServer(async (request, response) => {
   const isDiscovery = request.method === 'POST' && url.pathname === '/api/discovery'
   const isModelAnalysis = request.method === 'POST' && url.pathname === '/api/models/analyze'
   const isCreativePlan = request.method === 'POST' && url.pathname === '/api/creative/plan'
+  const isProductAnalysis = request.method === 'POST' && url.pathname === '/api/products/analyze'
   const isProviderList = request.method === 'GET' && url.pathname === '/api/providers'
   const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
   const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
-  const isApiRoute = isAuthCheck || isVideoStatus || isMediaPost || isProductImport || isDiscovery || isModelAnalysis || isCreativePlan || isProviderList || isProviderSave || isProviderTest || isProviderDelete
+  const isApiRoute = isAuthCheck || isVideoStatus || isMediaPost || isProductImport || isDiscovery || isModelAnalysis || isCreativePlan || isProductAnalysis || isProviderList || isProviderSave || isProviderTest || isProviderDelete
 
   if (isHealth) return sendJson(response, 200, { ok: true, service: 'achados-em-1-min' })
   if (!isApiRoute) return serveFrontend(request, response)
@@ -194,6 +196,14 @@ const server = http.createServer(async (request, response) => {
       const body = await readJsonBody(request)
       const result = await analyzeModelReferences({ images: body?.images, apiKey: runtimeEnv.OPENAI_API_KEY })
       return sendJson(response, result.status, result)
+    }
+
+    if (isProductAnalysis) {
+      const body = await readJsonBody(request)
+      const ai = await analyzeProductWithOpenAI(body?.product || {}, body?.query || body?.product?.name || 'produto')
+      if (!ai) return sendJson(response, 503, { ok: false, error: { code: 'PRODUCT_AI_UNAVAILABLE', message: 'A análise por IA não está disponível no momento.', retryable: true } })
+      const product = mergeAiProduct(body?.product || {}, ai)
+      return sendJson(response, 200, { ok: true, product })
     }
 
     if (isVideoStatus) {

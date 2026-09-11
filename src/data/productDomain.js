@@ -97,8 +97,14 @@ export function normalizeProduct(rawProduct = {}) {
   }
 
   normalizedProduct.opportunityScore = calculateOpportunityScore(normalizedProduct)
-  normalizedProduct.opportunity = normalizedProduct.opportunityScore.score || normalizedProduct.opportunity
-  normalizedProduct.research = normalizedProduct.opportunityScore.research
+  if (rawProduct.opportunityScore?.isAi) {
+    normalizedProduct.opportunityScore = rawProduct.opportunityScore
+    normalizedProduct.opportunity = rawProduct.opportunityScore.score ?? normalizedProduct.opportunity
+    normalizedProduct.research = rawProduct.opportunityScore.research || normalizedProduct.research
+  } else {
+    normalizedProduct.opportunity = normalizedProduct.opportunityScore.score || normalizedProduct.opportunity
+    normalizedProduct.research = normalizedProduct.opportunityScore.research
+  }
   normalizedProduct.status = recommendationToStatus(normalizedProduct.opportunityScore.recommendation)
   normalizedProduct.reason = normalizedProduct.research ? `${normalizedProduct.reason || 'Produto analisado pela IA.'} ${normalizedProduct.research.status}.` : normalizedProduct.reason
 

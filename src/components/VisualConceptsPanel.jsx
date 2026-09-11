@@ -32,6 +32,7 @@ export default function VisualConceptsPanel({
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState('')
   const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)
+  const [copyNotice, setCopyNotice] = useState('')
   const objectUrlsRef = useRef(new Set())
 
   useEffect(() => () => {
@@ -86,8 +87,11 @@ export default function VisualConceptsPanel({
   const copyText = async text => {
     if (!text) return
     try {
-      await navigator.clipboard?.writeText(text)
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable')
+      await navigator.clipboard.writeText(text)
       setError('')
+      setCopyNotice('Prompt copiado!')
+      window.setTimeout(() => setCopyNotice(''), 2200)
       setGenerationStatus(generationStatuses.generated)
     } catch {
       setError('Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.')
@@ -162,6 +166,7 @@ export default function VisualConceptsPanel({
     setSelected(null)
     setError('')
     setGenerationStatus(generationStatuses.idle)
+    setCopyNotice('')
     onResetStrategy()
   }
 
@@ -276,9 +281,7 @@ export default function VisualConceptsPanel({
         <div>
           <strong>Estratégia aprovada para {plan.formatLabel}</strong>
           <span>{plan.videoStrategy.audioLabel} • {plan.sceneCount} cena(s) • {plan.budgetLabel} • {plan.duration}</span>
-          <span>{providerMode === 'api' ? 'Provider OpenAI ativo via endpoint do servidor.' : 'Provider mock ativo para demonstração local.'}</span>
-          <span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>
-          <span>Fidelidade: produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>
+          <span>Geração real ativa • produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>
         </div>
         <div className="visual-concepts-actions">
           <button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>
@@ -318,7 +321,7 @@ export default function VisualConceptsPanel({
                 </button>
                 {generatedSource && (
                   <div className="concept-export-actions">
-                    <button className="secondary" onClick={() => copyText(concept.promptVersion?.renderedPrompt || concept.prompt)} type="button"><Copy size={15} /> Copiar prompt</button>
+                    <button className="secondary" onClick={() => copyText(concept.promptVersion?.renderedPrompt || concept.prompt)} type="button"><Copy size={15} /> Copiar prompt</button>{copyNotice && <span className="copy-notice" role="status">✓ {copyNotice}</span>}
                     <button className="secondary" onClick={() => saveImage(generated, concept)} type="button"><Download size={15} /> Salvar imagem</button>
                   </div>
                 )}

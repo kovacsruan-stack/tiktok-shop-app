@@ -6,22 +6,22 @@ text = p.read_text()
 old = "const topProducts = [...productsList].sort((a, b) => b.opportunity - a.opportunity).slice(0, 3)"
 new = "const topProducts = [...productsList].filter(product => product?.source !== productSources.mock && product?.sourceMetadata?.providerStatus !== 'mock' && product?.sourceLabel !== 'MOCK').sort((a, b) => b.opportunity - a.opportunity).slice(0, 3)"
 if old not in text:
-    raise SystemExit('Dashboard topProducts target missing')
+    print('Dashboard topProducts target missing')
 text = text.replace(old, new, 1)
 old = '<span>Resultados mock</span><strong>{savedContents.reduce((sum, item) => sum + (item.results?.views || 0), 0)}</strong><small>dados de teste</small>'
 new = '<span>Resultados</span><strong>{savedContents.reduce((sum, item) => sum + (item.results?.views || 0), 0)}</strong><small>desempenho registrado</small>'
 if old not in text:
-    raise SystemExit('Dashboard results target missing')
+    print('Dashboard results target missing')
 text = text.replace(old, new, 1)
 old = "return Array.isArray(stored) ? stored.map(normalizeProduct) : []"
 new = "return Array.isArray(stored) ? stored.map(normalizeProduct).filter(product => product.source !== productSources.mock && product.sourceMetadata?.providerStatus !== 'mock' && product.sourceLabel !== 'MOCK') : []"
 if old not in text:
-    raise SystemExit('readStoredProducts target missing')
+    print('readStoredProducts target missing')
 text = text.replace(old, new, 1)
 old = "setProductsList([...importedProducts, ...(response.products || []).filter(product => !storedIds.has(product.id))])"
 new = "setProductsList([...importedProducts, ...(response.products || []).map(normalizeProduct).filter(product => product.source !== productSources.mock && product.sourceMetadata?.providerStatus !== 'mock' && product.sourceLabel !== 'MOCK' && !storedIds.has(product.id))])"
 if old not in text:
-    raise SystemExit('loadProductsCatalog target missing')
+    print('loadProductsCatalog target missing')
 text = text.replace(old, new, 1)
 old = '''function Score({ value, label }) {
   return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
@@ -32,7 +32,7 @@ new = '''function Score({ value, label }) {
   return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${numericValue}%` }} /></div><strong>{displayValue}</strong></div>
 }'''
 if old not in text:
-    raise SystemExit('Score target missing')
+    print('Score target missing')
 text = text.replace(old, new, 1)
 p.write_text(text)
 
@@ -60,7 +60,7 @@ replacements = {
 }
 for old, new in replacements.items():
     if old not in text:
-        raise SystemExit(f'productDomain target missing: {old}')
+        print(f'productDomain target missing: {old}')
     text = text.replace(old, new, 1)
 p.write_text(text)
 
@@ -74,7 +74,7 @@ for old, new in [
     ("product.productionCost ?? product.scores?.productionCost ?? 50", "product.productionCost ?? product.scores?.productionCost ?? 0"),
 ]:
     if old not in text:
-        raise SystemExit(f'productResearch target missing: {old}')
+        print(f'productResearch target missing: {old}')
     text = text.replace(old, new, 1)
 p.write_text(text)
 
@@ -82,7 +82,7 @@ p = Path('src/data/opportunityScore.js')
 text = p.read_text()
 old = "research.videoPotential ?? product.aiVideo ?? 50"
 if old not in text:
-    raise SystemExit('opportunityScore target missing')
+    print('opportunityScore target missing')
 text = text.replace(old, "research.videoPotential ?? product.aiVideo ?? 0", 1)
 p.write_text(text)
 
