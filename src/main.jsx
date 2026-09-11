@@ -24,6 +24,7 @@ import './product-radar-ai.css'
 import './settings-cleanup.css'
 import './ui-polish.css'
 import './auth.css'
+import './ai-copilot.css'
 
 installApiAuthInterceptor()
 
