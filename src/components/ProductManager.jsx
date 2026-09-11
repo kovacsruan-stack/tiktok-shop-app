@@ -11,9 +11,7 @@ function readProducts() {
   try {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '[]')
     return Array.isArray(stored) ? stored.map(normalizeProduct) : []
-  } catch {
-    return []
-  }
+  } catch { return [] }
 }
 
 function saveProducts(products) {
@@ -76,10 +74,7 @@ export default function ProductManager() {
       const target = event.target instanceof Element ? event.target : null
       if (!target) return
       if (target.closest('.nav-item:nth-child(2), .home-action-grid .home-action-card:nth-child(1)')) {
-        event.preventDefault()
-        event.stopPropagation()
-        setMode('discover')
-        setOpen(true)
+        event.preventDefault(); event.stopPropagation(); setMode('discover'); setOpen(true)
       }
     }
     document.addEventListener('click', openDiscovery, true)
@@ -112,26 +107,46 @@ export default function ProductManager() {
   const toggleSource = id => setSelectedSources(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
   const handleLinkImport = async () => {
     if (!url.trim()) return setStatus('Cole o link do produto.')
-    setLoading(true); setStatus('Lendo produto...')
+    setLoading(true); setStatus('Lendo produto e tentando preencher foto, descrição, preço e categoria...')
     try {
       const result = await importProductFromUrl(url.trim())
       if (!result.ok) return setStatus(result.error?.message || 'Não foi possível importar o produto.')
       if (result.requiresManual) {
         const product = normalizeProduct(result.product)
-        setForm(current => ({ ...current, name: product.name || '', category: product.category === 'Não identificada' ? 'Casa' : product.category || 'Casa', description: product.description || '', price: product.price ?? '', url: product.url || url.trim(), image: product.image || '' }))
-        setMode('manual'); return setStatus(result.warnings?.join(' ') || 'Complete os dados que faltaram e salve.')
+        setForm(current => ({ ...current, name: product.name || '', category: product.category === 'Não identificada' ? 'Casa' : product.category || 'Casa', description: product.description || '', price: product.price ?? '', url: product.url || url.trim(), image: product.image || '', features: (product.benefits || []).join(', ') }))
+        setMode('manual')
+        return setStatus(result.warnings?.join(' ') || 'Produto identificado. Revise os campos e salve.')
       }
       addProduct(result.product)
+      setUrl('')
     } catch (error) { setStatus(error.message || 'Erro ao importar produto.') } finally { setLoading(false) }
   }
   const handleManualSave = () => {
     if (!form.name.trim()) return setStatus('Informe o nome do produto.')
     const parsedPrice = String(form.price).trim().replace(',', '.')
-    const result = createManualProduct({ ...form, name: form.name.trim(), price: parsedPrice ? Number(parsedPrice) : null, image: form.image || null, features: form.features.split(',').map(item => item.trim()).filter(Boolean) })
+    const result = createManualProduct({ ...form, name: form.name.trim(), price: parsedPrice ? Number(parsedPrice) : null, image: form.image || null, features: String(form.features || '').split(',').map(item => item.trim()).filter(Boolean) })
     if (!result.ok) return setStatus(result.error?.message || 'Não foi possível salvar o produto.')
     addProduct(result.product)
   }
   const removeProduct = id => { const next = products.filter(product => product.id !== id); setProducts(next); saveProducts(next); setStatus('Produto removido do catálogo.') }
+
+  const useProduct = product => {
+    if (!product) return
+    const normalized = normalizeProduct(product)
+    const radarButton = document.querySelector('.nav-item:nth-child(2)')
+    setOpen(false)
+    if (radarButton) radarButton.click()
+    window.setTimeout(() => {
+      const cards = [...document.querySelectorAll('.opportunity-card')]
+      const card = cards.find(item => item.textContent?.includes(normalized.name))
+      const selectButton = card?.querySelector('.opportunity-actions .primary')
+      if (selectButton) {
+        selectButton.click()
+        return
+      }
+      setStatus('Produto salvo. Abra Encontrar produtos para selecioná-lo.')
+    }, 180)
+  }
 
   return <>
     <button className="product-manager-fab" onClick={() => { setMode('discover'); setOpen(true) }} type="button" aria-label="Abrir radar de produtos"><Search size={17} /> <span>Achar produtos</span></button>
@@ -150,10 +165,10 @@ export default function ProductManager() {
           <div className="discovery-priority"><ImagePlus size={17} /><span><strong>Prioridade: imagem real</strong> Produtos sem imagem confiável ficam fora do ranking principal.</span></div>
           {results.length > 0 && <div className="discovery-results"><div className="product-manager-list-header"><strong>Resultados encontrados</strong><span>{results.length}</span></div>{results.map(product => <ProductResult key={product.id} product={product} onSave={addProduct} />)}</div>}
         </section>}
-        {mode === 'link' && <section className="product-manager-form"><label>Link do produto<input value={url} onChange={event => setUrl(event.target.value)} placeholder="Cole aqui o link do produto" inputMode="url" /></label><button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Ler produto'}</button><small>Sem API de marketplace: tentamos dados públicos, metadados e imagem. Se houver bloqueio, o preenchimento manual continua disponível.</small></section>}
-        {mode === 'manual' && <section className="product-manager-form"><label>Nome do produto<input value={form.name} onChange={event => updateForm('name', event.target.value)} placeholder="Ex.: Mini aspirador portátil" /></label><div className="product-manager-two-col"><label>Categoria<select value={form.category} onChange={event => updateForm('category', event.target.value)}><option>Casa</option><option>Tecnologia</option><option>Lifestyle</option></select></label><label>Preço<input value={form.price} onChange={event => updateForm('price', event.target.value)} placeholder="0,00" inputMode="decimal" /></label></div><label>Descrição<textarea value={form.description} onChange={event => updateForm('description', event.target.value)} placeholder="Descreva o produto" rows="3" /></label><label>Link do produto<input value={form.url} onChange={event => updateForm('url', event.target.value)} placeholder="https://..." inputMode="url" /></label><label>Características<input value={form.features} onChange={event => updateForm('features', event.target.value)} placeholder="Ex.: portátil, sem fio, recarregável" /></label><div className="product-image-upload"><input ref={fileRef} type="file" accept="image/*" onChange={handleImage} hidden />{form.image ? <div className="product-image-preview"><img src={form.image} alt="Prévia do produto" /><button className="icon-button" onClick={() => updateForm('image', '')} type="button" aria-label="Remover imagem"><X size={16} /></button></div> : <button className="upload-zone" onClick={() => fileRef.current?.click()} type="button"><ImagePlus size={24} /><strong>Enviar imagem do produto</strong><span>PNG, JPG ou WEBP • até 5 MB</span></button>}{!form.image && <button className="secondary full" onClick={() => fileRef.current?.click()} type="button"><Upload size={16} /> Escolher imagem</button>}</div><button className="primary full" onClick={handleManualSave} type="button"><Plus size={16} /> Salvar produto</button></section>}
+        {mode === 'link' && <section className="product-manager-form"><label>Link do produto<input value={url} onChange={event => setUrl(event.target.value)} placeholder="Cole aqui o link do produto" inputMode="url" /></label><button className="primary full" onClick={handleLinkImport} disabled={loading} type="button"><Link size={16} /> {loading ? 'Importando...' : 'Ler produto'}</button><small>O servidor tenta extrair automaticamente foto, descrição, preço, categoria e metadados públicos. Se a página bloquear parte da leitura, os dados encontrados continuam editáveis.</small></section>}
+        {mode === 'manual' && <section className="product-manager-form"><label>Nome do produto<input value={form.name} onChange={event => updateForm('name', event.target.value)} placeholder="Ex.: Mini aspirador portátil" /></label><div className="product-manager-two-col"><label>Categoria<select value={form.category} onChange={event => updateForm('category', event.target.value)}><option>Casa</option><option>Tecnologia</option><option>Lifestyle</option><option>Beleza</option><option>Fitness</option><option>Acessórios</option></select></label><label>Preço<input value={form.price} onChange={event => updateForm('price', event.target.value)} placeholder="0,00" inputMode="decimal" /></label></div><label>Descrição<textarea value={form.description} onChange={event => updateForm('description', event.target.value)} placeholder="Descreva o produto" rows="3" /></label><label>Link do produto<input value={form.url} onChange={event => updateForm('url', event.target.value)} placeholder="https://..." inputMode="url" /></label><label>Características<input value={form.features} onChange={event => updateForm('features', event.target.value)} placeholder="Ex.: portátil, sem fio, recarregável" /></label><div className="product-image-upload"><input ref={fileRef} type="file" accept="image/*" onChange={handleImage} hidden />{form.image ? <div className="product-image-preview"><img src={form.image} alt="Prévia do produto" /><button className="icon-button" onClick={() => updateForm('image', '')} type="button" aria-label="Remover imagem"><X size={16} /></button></div> : <button className="upload-zone" onClick={() => fileRef.current?.click()} type="button"><ImagePlus size={24} /><strong>Enviar imagem do produto</strong><span>PNG, JPG ou WEBP • até 5 MB</span></button>}{!form.image && <button className="secondary full" onClick={() => fileRef.current?.click()} type="button"><Upload size={16} /> Escolher imagem</button>}</div><button className="primary full" onClick={handleManualSave} type="button"><Plus size={16} /> Salvar produto</button></section>}
         {status && <div className="product-manager-status" role="status">{status}</div>}
-        <section className="product-manager-list"><div className="product-manager-list-header"><strong>Catálogo de produtos</strong><span>{products.length}</span></div>{products.length ? products.map(product => <div className="product-manager-item" key={product.id}><div className="product-manager-item-image">{product.image ? <img src={product.image} alt="" /> : <Package size={18} />}</div><div className="product-manager-item-info"><strong>{product.name}</strong><small>{product.sourceLabel || product.category} {product.price != null ? `• R$ ${Number(product.price).toFixed(2).replace('.', ',')}` : ''}</small></div><button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`} title="Excluir produto"><Trash2 size={17} /></button></div>) : <div className="product-manager-empty"><Package size={24} /><span>Seu catálogo ainda está vazio.</span></div>}</section>
+        <section className="product-manager-list"><div className="product-manager-list-header"><strong>Catálogo de produtos</strong><span>{products.length}</span></div>{products.length ? products.map(product => <div className="product-manager-item" key={product.id}><div className="product-manager-item-image">{product.image ? <img src={product.image} alt="" /> : <Package size={18} />}</div><div className="product-manager-item-info"><strong>{product.name}</strong><small>{product.sourceLabel || product.category} {product.price != null ? `• R$ ${Number(product.price).toFixed(2).replace('.', ',')}` : ''}</small></div><button className="secondary product-manager-use" onClick={() => useProduct(product)} type="button"><Check size={15} /> Usar</button><button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`} title="Excluir produto"><Trash2 size={17} /></button></div>) : <div className="product-manager-empty"><Package size={24} /><span>Seu catálogo ainda está vazio.</span></div>}</section>
       </aside>
     </div>}
   </>
