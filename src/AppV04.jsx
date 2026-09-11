@@ -793,7 +793,6 @@ const addCatalogProduct = product => {
       }
 
       const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective,
-      audioMode,
       audioMode, analysis, strategyId: selectedStrategyId })
       setAiPlanStatus('loading')
       setAiPlanError('')
@@ -834,7 +833,6 @@ const addCatalogProduct = product => {
       }
 
       const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective,
-      audioMode,
       audioMode, analysis, strategyId: selectedStrategyId })
       if (creationMode !== 'automatic' || !aiPlan) return localPlan
       return { ...localPlan, ...aiPlan, formatId: aiPlan.formatId || localPlan.formatId, formatLabel: formats.find(item => item.id === (aiPlan.formatId || localPlan.formatId))?.name || localPlan.formatLabel, sceneCount: aiPlan.sceneCount || localPlan.sceneCount, audio: audioMode === 'voice' ? 'speech' : audioMode === 'silent' ? 'silent' : (aiPlan.audio || localPlan.audio), speech: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.speech ?? localPlan.speech), narration: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.narration ?? localPlan.narration), budget: aiPlan.budget || localPlan.budget, objective: aiPlan.objective || localPlan.objective, analysis: aiPlan.analysis || localPlan.analysis, visualApproach: { ...localPlan.visualApproach, ...(aiPlan.visualApproach || {}) }, source: 'openai' }
