@@ -101,7 +101,6 @@ text = replace_once(
     "resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />",
 )
 
-# Dashboard product cards should use the real imported/catalog image instead of a package placeholder.
 if 'function resolveProductImage(product)' not in text:
     anchor = "function Score({ value, label }) {"
     helper = """function resolveProductImage(product) {
@@ -118,13 +117,6 @@ if 'function resolveProductImage(product)' not in text:
     text = replace_once(text, anchor, helper + anchor)
 
 old_product_card = """function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
-  return <article className=\"product-card\">
-    <button className=\"product-favorite-button\" onClick={() => onToggleFavorite(product.id)} type=\"button\" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
-      <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
-    </button>
-    <button className=\"product-card-main\" onClick={() => onSelect(product)} type=\"button\">
-      <div className=\"product-thumb\"><Package size={30} /></div>"""
-new_product_card = """function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
   const image = resolveProductImage(product)
 
   return <article className=\"product-card\">
@@ -133,6 +125,26 @@ new_product_card = """function ProductCard({ product, isFavorite, onSelect, onTo
     </button>
     <button className=\"product-card-main\" onClick={() => onSelect(product)} type=\"button\">
       <div className=\"product-thumb\">{image ? <img src={image} alt={product.name} loading=\"lazy\" onError={event => { event.currentTarget.style.display = 'none' }} /> : <Package size={30} />}</div>"""
+new_product_card = """function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
+  const imageCandidates = [...new Set([
+    product?.image,
+    product?.images?.[0],
+    product?.images?.[1],
+    product?.images?.[2],
+    product?.sourceMetadata?.imageUrl,
+    product?.sourceMetadata?.image,
+    product?.sourceMetadata?.thumbnailUrl,
+    product?.sourceMetadata?.thumbnail,
+  ].filter(Boolean))]
+  const [imageIndex, setImageIndex] = useState(0)
+  const image = imageCandidates[imageIndex] || ''
+
+  return <article className=\"product-card\">
+    <button className=\"product-favorite-button\" onClick={() => onToggleFavorite(product.id)} type=\"button\" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
+      <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
+    </button>
+    <button className=\"product-card-main\" onClick={() => onSelect(product)} type=\"button\">
+      <div className=\"product-thumb\">{image ? <img src={image} alt={product.name} loading=\"lazy\" onError={() => setImageIndex(current => current + 1)} /> : <Package size={30} />}</div>"""
 text = replace_once(text, old_product_card, new_product_card)
 
 if 'function Radar({' in text and '// eslint-disable-next-line no-unused-vars\nfunction Radar({' not in text:
@@ -145,7 +157,6 @@ for name in ['productProviderContext', 'productsStatus', 'productsError', 'addCa
 
 app.write_text(text)
 
-# Improve the real OpenAI image request: longer timeout and retries for transient 5xx responses.
 media = Path('server/mediaHandlers.js')
 media_text = media.read_text()
 media_text = media_text.replace('const imageRequestTimeoutMs = 45000', 'const imageRequestTimeoutMs = 120000', 1)
@@ -251,3 +262,43 @@ main_text = main_text.replace("    <ProductManager />\n", '')
 if "import './product-manager-overrides.css'" not in main_text:
     main_text = main_text.replace("import './product-manager.css'\n", "import './product-manager.css'\nimport './product-manager-overrides.css'\n", 1)
 main.write_text(main_text)
+
+# Security hardening for the Node API: authenticate every /api route, rate-limit expensive endpoints,
+# cap JSON bodies, and reject obvious SSRF targets for product URL imports.
+server = Path('server/imageServer.js')
+server_text = server.read_text()
+if "from './security.js'" not in server_text:
+    server_text = server_text.replace(
+        "import { analyzeModelReferences } from './modelAnalysis.js'",
+        "import { analyzeModelReferences } from './modelAnalysis.js'\nimport { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'",
+        1,
+    )
+server_text = server_text.replace(
+    "async function readJsonBody(request) { const chunks=[]; for await (const chunk of request) chunks.push(chunk); const raw=Buffer.concat(chunks).toString('utf8'); return raw ? JSON.parse(raw) : {} }",
+    "async function readJsonBody(request) { const limit=maxRequestBytes(); const declared=Number(request.headers['content-length']||0); if(declared>limit){const error=new Error('Payload excede o limite permitido.');error.status=413;error.code='REQUEST_TOO_LARGE';throw error} const chunks=[]; let total=0; for await (const chunk of request){total+=chunk.length;if(total>limit){const error=new Error('Payload excede o limite permitido.');error.status=413;error.code='REQUEST_TOO_LARGE';throw error}chunks.push(chunk)} const raw=Buffer.concat(chunks).toString('utf8'); return raw ? JSON.parse(raw) : {} }",
+    1,
+)
+server_text = server_text.replace(
+    "const isProviderDelete=request.method==='DELETE'&&url.pathname.startsWith('/api/providers/');if(isHealth)return sendJson(response,200,{ok:true,service:'achados-em-1-min'});const isApiRoute=",
+    "const isProviderDelete=request.method==='DELETE'&&url.pathname.startsWith('/api/providers/');const isAuthCheck=request.method==='GET'&&url.pathname==='/api/auth/check';if(isHealth)return sendJson(response,200,{ok:true,service:'achados-em-1-min'});const isApiRoute=",
+    1,
+)
+server_text = server_text.replace(
+    "isProviderDelete;if(!isApiRoute)return serveFrontend(request,response);try{if(isProviderList)return",
+    "isProviderDelete||isAuthCheck;if(!isApiRoute)return serveFrontend(request,response);const auth=authenticateRequest(request);if(!auth.ok)return sendJson(response,auth.status,{ok:false,error:{code:auth.code,message:auth.message,retryable:false}});const rate=enforceRateLimit(getClientIp(request),url.pathname);if(!rate.ok)return sendJson(response,rate.status,{ok:false,error:{code:rate.code,message:rate.message,retryable:true,retryAfter:rate.retryAfter}});try{if(isAuthCheck)return sendJson(response,200,{ok:true,authenticated:true});if(isProviderList)return",
+    1,
+)
+server_text = server_text.replace(
+    "if(isProductImport){if(!body.url)return sendJson(response,400,{ok:false,error:{code:'PRODUCT_URL_REQUIRED',message:'Cole o link do produto para importar.',provider:'product-import',retryable:false}});const result=await extractTikTokProductEnhanced(body.url);",
+    "if(isProductImport){if(!body.url)return sendJson(response,400,{ok:false,error:{code:'PRODUCT_URL_REQUIRED',message:'Cole o link do produto para importar.',provider:'product-import',retryable:false}});if(!assertSafeExternalUrl(body.url))return sendJson(response,400,{ok:false,error:{code:'UNSAFE_PRODUCT_URL',message:'A URL informada não é permitida para importação.',provider:'product-import',retryable:false}});const result=await extractTikTokProductEnhanced(body.url);",
+    1,
+)
+server.write_text(server_text)
+
+# Visual resilience: keep text readable over real product photos and fall back to another image when a CDN URL fails.
+ui = Path('src/ui-polish.css')
+ui_text = ui.read_text()
+visual_rules = "\n.product-card{overflow:hidden}.product-card-main{display:flex!important;flex-direction:column!important;width:100%;min-width:0}.product-thumb{height:270px!important;min-height:270px!important;overflow:hidden!important;background:#101a15;display:grid;place-items:center}.product-thumb img{width:100%!important;height:100%!important;object-fit:contain!important;display:block!important}.product-card-body{position:relative;z-index:1;background:var(--panel,#0d1712);padding:16px!important}.product-card-body h3{color:var(--text,#f3fff7)!important}.product-card-body p{color:var(--muted,#9bb2a5)!important}.product-card-body .pill,.product-card-body .status,.product-card-body .trend{color:inherit}.product-card .score-row strong{color:var(--text,#f3fff7)!important}\n"
+if '.product-card-main{display:flex!important' not in ui_text:
+    ui_text += visual_rules
+ui.write_text(ui_text)
