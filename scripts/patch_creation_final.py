@@ -47,14 +47,23 @@ text = text.replace(
     1,
 )
 text = text.replace(
-    '<button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>',
+    "  getImageProviderMode,\n",
+    "",
+    1,
+)
+text = text.replace(
+    '<button className="secondary" onClick={reset} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button>',
+    '<button className="secondary" onClick={onResetStrategy} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button>',
+    1,
+)
+text = text.replace(
+    '<button className="secondary" onClick={onResetStrategy} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button><button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>',
     '<button className="secondary" onClick={onResetStrategy} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button><button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>',
     1,
 )
 p.write_text(text)
 
 # 4) Use the configured GPT-Image-2 model for reference-image generation.
-# The previous default used an unavailable image model identifier and surfaced as HTTP 502.
 p = Path('server/mediaHandlers.js')
 text = p.read_text().replace(
     "env.OPENAI_REFERENCE_IMAGE_MODEL || 'gpt-image-2.5-sunburst'",
@@ -78,8 +87,7 @@ text = text.replace(
 )
 p.write_text(text)
 
-# 6) Strengthen the responsive shell and compact dashboard cards. This is appended
-# to the last-loaded polish sheet so legacy rules cannot re-expand the cards.
+# 6) Strengthen the responsive shell and compact dashboard cards.
 p = Path('src/ui-polish.css')
 text = p.read_text()
 addition = r'''
