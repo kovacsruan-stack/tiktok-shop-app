@@ -173,4 +173,65 @@
     box-sizing:border-box;
     padding-left:12px;
   }
+
+  /* Home header: preserve visual breathing room and horizontal inset on phones. */
+  .home-brand-line{
+    display:flex;
+    align-items:baseline;
+    flex-wrap:wrap;
+    column-gap:8px;
+    row-gap:4px;
+    width:100%;
+    max-width:100%;
+    margin:0 2px 18px;
+    padding:0 2px;
+    box-sizing:border-box;
+  }
+  .home-brand-line strong,
+  .home-brand-line span{
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+
+  /* Contents filters: fit all four controls inside the viewport instead of clipping the first one. */
+  .filter-row{
+    display:flex;
+    align-items:stretch;
+    justify-content:space-between;
+    gap:4px;
+    width:100%;
+    max-width:100%;
+    margin:0 0 14px;
+    padding:0;
+    overflow:visible;
+    box-sizing:border-box;
+  }
+  .filter-row .filter{
+    flex:1 1 0;
+    min-width:0;
+    max-width:none;
+    padding:8px 5px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    font-size:11px;
+    line-height:1.2;
+  }
+}
+
+@media(max-width:380px){
+  .home-brand-line{
+    margin-left:0;
+    margin-right:0;
+    padding-left:0;
+    padding-right:0;
+  }
+  .filter-row{
+    gap:3px;
+  }
+  .filter-row .filter{
+    padding-left:3px;
+    padding-right:3px;
+    font-size:10.5px;
+  }
 }
