@@ -10,13 +10,8 @@ def replace_once(text, old, new):
 # 1) Remove the empty Create content item from the sidebar.
 app = Path('src/AppV04.jsx')
 text = app.read_text()
-text = replace_once(
-    text,
-    "  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },\n",
-    '',
-)
+text = replace_once(text, "  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },\n", '')
 text = text.replace("{ id: 'automatic', label: 'Criar por mim',", "{ id: 'automatic', label: 'Criar com IA',", 1)
-text = text.replace("<button className=\"primary\" onClick={onApplyRecommendation} type=\"button\"><Sparkles size={16} /> Criar por mim</button>\n            <button className=\"secondary\" onClick={onOpenManual} type=\"button\">Escolher outra</button>", "<button className=\"secondary\" onClick={onOpenManual} type=\"button\">Escolher outra</button>", 1)
 
 # Remove the redundant recommendation card and keep product analysis as the single source of strategy context.
 old_recommendation = """        <div className=\"panel nested-panel\">
@@ -31,6 +26,10 @@ old_recommendation = """        <div className=\"panel nested-panel\">
         </div>"""
 text = replace_once(text, old_recommendation, '')
 text = text.replace('<div className="campaign-layout">', '<div className="campaign-layout campaign-analysis-only">', 1)
+
+# Remove props/locals that became obsolete with the recommendation card.
+text = replace_once(text, '  onApplyRecommendation,\n', '')
+text = replace_once(text, '  const recommendedFormat = recommendFormat(product, contentObjective)\n', '')
 app.write_text(text)
 
 # 2) Make the resume/Continue CTA use the project green primary treatment.
