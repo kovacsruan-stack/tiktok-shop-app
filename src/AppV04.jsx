@@ -158,7 +158,6 @@ function Dashboard({
   savedContents,
   draftSnapshot,
   onOpenRadar,
-  onOpenCreation,
   onOpenContents,
   onContinueDraft,
   onSelectProduct,
@@ -176,21 +175,14 @@ function Dashboard({
         <h1>O que você quer fazer hoje?</h1>
         <p>{draftSnapshot ? 'Você tem uma criação em andamento.' : 'Comece escolhendo um produto.'}</p>
       </div>
-      {draftSnapshot
-        ? <button className="primary" onClick={onContinueDraft} type="button"><Play size={17} /> Continuar</button>
-        : <button className="primary" onClick={onOpenRadar} type="button"><Zap size={17} /> Encontrar produto</button>}
+
     </header>
 
     <section className="home-action-grid">
       <button className="home-action-card" onClick={onOpenRadar} type="button">
-        <Search />
-        <strong>Encontrar produto</strong>
-        <span>Explore oportunidades com dados de teste e justificativa da IA.</span>
-      </button>
-      <button className="home-action-card" onClick={onOpenCreation} type="button">
-        <Sparkles />
-          <strong>Escolher produto</strong>
-          <span>Entre no workspace depois de selecionar um produto.</span>
+        <Package />
+        <strong>Produtos</strong>
+        <span>Cadastre, importe, pesquise e escolha produtos para iniciar uma criação.</span>
       </button>
       <button className="home-action-card" onClick={draftSnapshot ? onContinueDraft : onOpenContents} type="button">
         <Play />
@@ -238,6 +230,7 @@ function Dashboard({
   </div>
 }
 
+// eslint-disable-next-line no-unused-vars
 function Radar({
   productsList,
   providerContext,
@@ -456,7 +449,7 @@ function Campaigns({
   const product = selectedProduct
 
   if (!product || !plan || !analysis) {
-    return <ProductManager embedded onSelectProduct={onSelectProduct} />
+    return <section className="panel creation-start"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h2>Comece escolhendo um produto</h2><p>O produto é escolhido na área Produtos. Depois disso, você volta para cá e continua o fluxo de estratégia, imagens, storyboard e vídeo.</p></div><button className="primary" onClick={onOpenRadar} type="button"><Search size={16} /> Abrir Produtos <ChevronRight size={16} /></button></section>
   }
 
   const storyboardUnlocked = strategyApproved && approvedCreatives.length > 0
@@ -602,7 +595,7 @@ function Creatives({
   </div>
 }
 
-function Results({ savedContents, onUpdateContent }) {
+function Results({ savedContents, onUpdateContent, onOpenContents }) {
   const [selectedContentId, setSelectedContentId] = useState(savedContents[0]?.id || '')
   const selectedContent = savedContents.find(item => item.id === selectedContentId)
   const [draftMetrics, setDraftMetrics] = useState(selectedContent?.results || createEmptyMetrics())
@@ -639,7 +632,8 @@ function getStepLabel({ currentStep, storyboardApproved, videoVersions, selected
 }
 
 export default function AppV04() {
-  const productProviderContext = getProductProviderContext()
+  // eslint-disable-next-line no-unused-vars
+const productProviderContext = getProductProviderContext()
   const [page, setPage] = useState('dashboard')
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [productsList, setProductsList] = useState([])
@@ -738,7 +732,8 @@ export default function AppV04() {
     }
   }, [importedProducts])
 
-  const addCatalogProduct = product => {
+  // eslint-disable-next-line no-unused-vars
+const addCatalogProduct = product => {
     const normalizedProduct = normalizeProduct(product)
     setImportedProducts(current => {
       const next = [normalizedProduct, ...current.filter(item => item.id !== normalizedProduct.id)]
@@ -1170,9 +1165,9 @@ export default function AppV04() {
     campanhas: <Campaigns selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
-    resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} />,
+    resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
     modelos: <ModelLibraryPage models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} onSaveModel={saveModel} onToggleModel={toggleModel} onDeleteModel={deleteModel} />,
-    configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
+    configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} creationModes={creationModes} objectiveOptions={objectiveOptions} formats={formats} creationMode={creationMode} contentObjective={contentObjective} selectedFormat={selectedFormat} onChangeCreationMode={setCreationMode} onChangeObjective={setContentObjective} onChangeFormat={setSelectedFormat} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
   }[page] || <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />
 
   return <div className="app-shell">

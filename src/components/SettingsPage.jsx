@@ -1,4 +1,4 @@
-import { Bot, Check, Image, Settings, Sparkles, Video } from 'lucide-react'
+import { Bot, Check, Image, Settings, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import IntegrationsPanel from './IntegrationsPanel'
 
