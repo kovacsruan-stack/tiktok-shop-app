@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, CheckCircle2, Coins, Image, Search, Settings2, Sparkles, Video, X } from 'lucide-react'
 import { COST_RULES, actionLabel, clearUsage, estimateAction, getBudgets, getUsageSummary, setBudgets } from '../services/usageTracker'
+import CreditCenter from './CreditCenter'
 
 const money = value => `$${Number(value || 0).toFixed(3)}`
 
@@ -36,6 +37,8 @@ export default function CostCenter() {
       <div><span className="eyebrow">IA E CUSTOS</span><h1>Controle de gastos</h1><p>Veja quanto cada ação pode custar e defina um limite mensal. O sistema prioriza opções econômicas antes de usar modelos mais caros.</p></div>
       <button className="secondary" type="button" onClick={() => setShowSettings(value => !value)}><Settings2 size={15} /> Limites</button>
     </header>
+
+    <CreditCenter />
 
     <section className="cost-summary-grid">
       <article className="cost-card cost-card-main"><span>Estimado este mês</span><strong>{money(summary.total)}</strong><small>O valor é uma estimativa baseada nas ações registradas.</small></article>
