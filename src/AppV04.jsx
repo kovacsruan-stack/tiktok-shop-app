@@ -487,7 +487,7 @@ function Campaigns({
       </div>
 
       <div className="mode-row">
-        {creationModes.map(mode => <button key={mode.id} className={creationMode === mode.id ? 'filter active' : 'filter'} onClick={() => setCreationMode(mode.id)} type="button">{mode.label}</button>)}
+        {creationModes.map(mode => <button key={mode.id} className={creationMode === mode.id ? 'filter active' : 'filter'} onClick={() => handleCreationModeChange(mode.id)} type="button">{mode.label}</button>)}
       </div>
 
       <label className="campaign-model-select">Modelo visual<select value={selectedModelId} onChange={event => onSelectModel(event.target.value)}>{models.filter(model => model.status === 'active').map(model => <option value={model.id} key={model.id}>{model.name}</option>)}</select><small>As referências selecionadas serão usadas nos prompts quando o provider suportar imagens de referência.</small></label>
@@ -498,7 +498,7 @@ function Campaigns({
       </div>
 
       <div className="objective-row">
-        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => setContentObjective(item)} type="button">{item}</button>)}
+        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => handleObjectiveChange(item)} type="button">{item}</button>)}
       </div>
 
       <div className="campaign-layout campaign-analysis-only">
@@ -810,174 +810,6 @@ const addCatalogProduct = product => {
     return () => { cancelled = true }
   }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadAiPlan() {
-      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
-        setAiPlan(null)
-        setAiPlanStatus('idle')
-        setAiPlanError('')
-        return
-      }
-
-      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-      setAiPlanStatus('loading')
-      setAiPlanError('')
-
-      try {
-        const response = await fetch('/api/creative/plan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
-        })
-        const payload = await response.json().catch(() => ({}))
-        if (!response.ok || !payload?.ok) {
-          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
-        }
-        if (!cancelled) {
-          setAiPlan(payload.plan)
-          setAiPlanStatus('ready')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setAiPlan(null)
-          setAiPlanStatus('error')
-          setAiPlanError(error.message || 'OpenAI indisponível.')
-        }
-      }
-    }
-
-    loadAiPlan()
-    return () => { cancelled = true }
-  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadAiPlan() {
-      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
-        setAiPlan(null)
-        setAiPlanStatus('idle')
-        setAiPlanError('')
-        return
-      }
-
-      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-      setAiPlanStatus('loading')
-      setAiPlanError('')
-
-      try {
-        const response = await fetch('/api/creative/plan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
-        })
-        const payload = await response.json().catch(() => ({}))
-        if (!response.ok || !payload?.ok) {
-          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
-        }
-        if (!cancelled) {
-          setAiPlan(payload.plan)
-          setAiPlanStatus('ready')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setAiPlan(null)
-          setAiPlanStatus('error')
-          setAiPlanError(error.message || 'OpenAI indisponível.')
-        }
-      }
-    }
-
-    loadAiPlan()
-    return () => { cancelled = true }
-  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadAiPlan() {
-      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
-        setAiPlan(null)
-        setAiPlanStatus('idle')
-        setAiPlanError('')
-        return
-      }
-
-      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-      setAiPlanStatus('loading')
-      setAiPlanError('')
-
-      try {
-        const response = await fetch('/api/creative/plan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
-        })
-        const payload = await response.json().catch(() => ({}))
-        if (!response.ok || !payload?.ok) {
-          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
-        }
-        if (!cancelled) {
-          setAiPlan(payload.plan)
-          setAiPlanStatus('ready')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setAiPlan(null)
-          setAiPlanStatus('error')
-          setAiPlanError(error.message || 'OpenAI indisponível.')
-        }
-      }
-    }
-
-    loadAiPlan()
-    return () => { cancelled = true }
-  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadAiPlan() {
-      if (creationMode !== 'automatic' || !selectedProduct || !analysis) {
-        setAiPlan(null)
-        setAiPlanStatus('idle')
-        setAiPlanError('')
-        return
-      }
-
-      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
-      setAiPlanStatus('loading')
-      setAiPlanError('')
-
-      try {
-        const response = await fetch('/api/creative/plan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }),
-        })
-        const payload = await response.json().catch(() => ({}))
-        if (!response.ok || !payload?.ok) {
-          throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.')
-        }
-        if (!cancelled) {
-          setAiPlan(payload.plan)
-          setAiPlanStatus('ready')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setAiPlan(null)
-          setAiPlanStatus('error')
-          setAiPlanError(error.message || 'OpenAI indisponível.')
-        }
-      }
-    }
-
-    loadAiPlan()
-    return () => { cancelled = true }
-  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
-
   const activePlan = useMemo(
     () => {
       if (!selectedProduct || !analysis) {
@@ -1052,6 +884,25 @@ const addCatalogProduct = product => {
       }),
     })
   }, [activePlan, approvedCreatives, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
+
+  const handleCreationModeChange = modeId => {
+    setCreationMode(modeId)
+    setAiPlan(null)
+    setAiPlanStatus(modeId === 'automatic' ? 'loading' : 'idle')
+    setAiPlanError('')
+    setStrategyApproved(false)
+    resetMediaProgress()
+    if (modeId === 'automatic') setSelectedFormat('')
+  }
+
+  const handleObjectiveChange = objective => {
+    setContentObjective(objective)
+    setAiPlan(null)
+    setAiPlanStatus(creationMode === 'automatic' ? 'loading' : 'idle')
+    setAiPlanError('')
+    setStrategyApproved(false)
+    resetMediaProgress()
+  }
 
   const resetMediaProgress = () => {
     setApprovedCreatives([])

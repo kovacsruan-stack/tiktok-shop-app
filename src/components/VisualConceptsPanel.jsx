@@ -11,7 +11,6 @@ import {
 import {
   generateImages,
   getImageProviderContext,
-  getImageProviderMode,
 } from '../services/imageProvider'
 
 export default function VisualConceptsPanel({
@@ -283,7 +282,7 @@ export default function VisualConceptsPanel({
           <span>Geração real ativa • produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>
         </div>
         <div className="visual-concepts-actions">
-          <button className="secondary" onClick={reset} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button>
+          <button className="secondary" onClick={onResetStrategy} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button>
           <button className="primary" onClick={handleGenerate} disabled={isGenerating || !strategyApproved} type="button">
             {isGenerating ? <><LoaderCircle className="spin" size={15} /> Gerando imagens...</> : <><Sparkles size={15} /> Gerar imagens</>}
           </button>

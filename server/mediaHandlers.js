@@ -307,7 +307,7 @@ async function generateOpenAiImageWithReferences(concept, env, references) {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
   try {
-    const imageModel = env.OPENAI_REFERENCE_IMAGE_MODEL || 'gpt-image-2.5-sunburst'
+    const imageModel = env.OPENAI_REFERENCE_IMAGE_MODEL || env.OPENAI_IMAGE_MODEL || 'gpt-image-2'
     const content = [{ type: 'input_text', text: `${concept.prompt}\n\nUse as referências visuais: preserve a identidade visual do produto e, quando houver referência de modelo, preserve traços gerais de identidade e naturalidade. Varie cenário, roupa, pose e enquadramento conforme o conceito.` }]
     for (const reference of references.slice(0, 3)) {
       content.push({ type: 'input_image', image_url: `data:${reference.mimeType};base64,${reference.data}` })
