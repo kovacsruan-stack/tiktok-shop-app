@@ -1,0 +1,145 @@
+/* UX cleanup: consistent product cards and creation flow */
+.saved-product-card{
+  grid-template-columns:160px minmax(0,1fr);
+  min-height:240px;
+  height:240px;
+}
+.saved-product-image{
+  min-height:240px;
+  height:240px;
+}
+.saved-product-image img{
+  width:100%;
+  height:100%;
+  padding:12px;
+  box-sizing:border-box;
+  object-fit:contain;
+}
+.saved-product-body{
+  min-width:0;
+  overflow:hidden;
+  padding:14px 14px 14px 0;
+}
+.saved-product-body h3{
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.saved-product-body p{
+  -webkit-line-clamp:2;
+}
+.contents-resume{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+}
+.contents-resume-info{
+  min-width:0;
+  display:grid;
+  gap:5px;
+}
+.contents-resume-info strong{
+  display:block;
+  color:#f4f8f5;
+  line-height:1.3;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.contents-resume-step{
+  color:#8fa098;
+  font-size:13px;
+  font-weight:600;
+}
+.contents-resume button{
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+}
+.creation-start{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:24px;
+}
+.creation-start > div{
+  min-width:0;
+}
+.creation-start h2{
+  margin:5px 0 7px;
+}
+.creation-start p{
+  margin:0;
+  max-width:720px;
+  color:#8fa098;
+  line-height:1.5;
+}
+.creation-start .primary{
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+}
+
+/* The home screen has one entry point for product management. */
+.home-action-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.home-action-grid .home-action-card strong,
+.home-action-grid .home-action-card span{
+  font-size:inherit;
+}
+.home-action-grid .home-action-card:nth-child(1) strong::after,
+.home-action-grid .home-action-card:nth-child(1) span::after,
+.home-action-grid .home-action-card:nth-child(2) strong::after,
+.home-action-grid .home-action-card:nth-child(2) span::after{
+  content:none;
+}
+
+@media(max-width:900px){
+  .saved-product-card{
+    grid-template-columns:145px minmax(0,1fr);
+    min-height:230px;
+    height:230px;
+  }
+  .saved-product-image{
+    min-height:230px;
+    height:230px;
+  }
+  .creation-start{
+    align-items:flex-start;
+    flex-direction:column;
+  }
+}
+
+@media(max-width:640px){
+  .home-action-grid{
+    grid-template-columns:1fr;
+  }
+  .saved-product-card{
+    grid-template-columns:1fr;
+    height:auto;
+    min-height:0;
+  }
+  .saved-product-image{
+    height:220px;
+    min-height:220px;
+  }
+  .saved-product-body{
+    padding:14px;
+  }
+  .contents-resume{
+    align-items:flex-start;
+    flex-direction:column;
+  }
+  .contents-resume-info strong{
+    white-space:normal;
+  }
+  .creation-start{
+    padding:18px;
+  }
+}
