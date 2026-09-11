@@ -6,8 +6,8 @@ services:
     region: ohio
     branch: main
     autoDeploy: true
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    startCommand: node server/imageServer.js
     healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
