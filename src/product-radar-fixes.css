@@ -1,0 +1,108 @@
+/* Final visual overrides for the public product radar. */
+.product-radar-manager {
+  background: #0d1713 !important;
+  color: #edf7f2 !important;
+  border: 1px solid #1d2d26;
+}
+
+.product-radar-manager .product-manager-header h2,
+.product-radar-manager .product-manager-header strong,
+.product-radar-manager .product-manager-list-header strong,
+.product-radar-manager .discovery-source strong,
+.product-radar-manager .discovery-controls label {
+  color: #edf7f2 !important;
+}
+
+.product-radar-manager .product-manager-header p,
+.product-radar-manager .product-manager-form small,
+.product-radar-manager .product-manager-item-info small,
+.product-radar-manager .product-manager-empty {
+  color: #84958e !important;
+}
+
+.product-radar-manager .product-manager-tabs {
+  background: #0d1713 !important;
+}
+
+.product-radar-manager .product-manager-tabs .filter {
+  border: 1px solid #294036;
+  background: #111d18;
+  color: #84958e;
+}
+
+.product-radar-manager .product-manager-tabs .filter.active {
+  background: #b7ff35;
+  border-color: #b7ff35;
+  color: #09100c;
+}
+
+.product-radar-manager .discovery-source {
+  background: #111d18 !important;
+  border-color: #294036 !important;
+}
+
+.product-radar-manager .discovery-source.active {
+  background: #17261e !important;
+  border-color: #6f9b7d !important;
+}
+
+.product-radar-manager .discovery-source small {
+  color: #84958e !important;
+}
+
+.product-radar-manager .discovery-controls input,
+.product-radar-manager .discovery-controls select {
+  background: #111d18 !important;
+  border-color: #294036 !important;
+  color: #edf7f2 !important;
+}
+
+.product-radar-manager .discovery-controls input::placeholder {
+  color: #61776b;
+}
+
+.product-radar-manager .discovery-priority {
+  background: #17261e !important;
+  color: #b7c9bf !important;
+}
+
+.product-radar-manager .product-manager-list {
+  border-color: #294036 !important;
+}
+
+.product-radar-manager .product-manager-list-header span {
+  background: #17261e !important;
+  color: #b7ff35 !important;
+}
+
+.product-radar-manager .product-manager-item {
+  border-color: #24372e !important;
+}
+
+.product-radar-manager .product-manager-item-info strong {
+  color: #edf7f2 !important;
+}
+
+.product-radar-manager .icon-button,
+.product-radar-manager .danger-icon {
+  background: #111d18 !important;
+  border-color: #294036 !important;
+  color: #edf7f2 !important;
+}
+
+/* The second sidebar route is already labelled Produtos in AppV04. */
+.nav-item:nth-child(2)::after {
+  content: none !important;
+  display: none !important;
+}
+
+.nav-item:nth-child(2) span {
+  display: inline !important;
+  font-size: inherit !important;
+}
+
+@media (max-width: 640px) {
+  .product-radar-manager .product-manager-tabs {
+    background: #0d1713 !important;
+  }
+}
