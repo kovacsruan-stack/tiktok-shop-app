@@ -182,6 +182,7 @@ function Dashboard({
   onOpenRadar,
   onOpenContents,
   onContinueDraft,
+  onSelectProduct,
   favoriteProductIds,
   onToggleFavorite,
 }) {
