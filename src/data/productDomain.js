@@ -16,7 +16,7 @@ export const productSourceLabels = {
 
 import { calculateOpportunityScore } from './opportunityScore.js'
 
-function toScoreValue(value, fallback = 50) {
+function toScoreValue(value, fallback = null) {
   return typeof value === 'number' ? value : fallback
 }
 
@@ -43,8 +43,8 @@ export function normalizeProduct(rawProduct = {}) {
     ...rawProduct,
     id: rawProduct.id || '',
     workspaceId: rawProduct.workspaceId || '',
-    source: rawProduct.source || productSources.mock,
-    sourceLabel: productSourceLabels[rawProduct.source || productSources.mock] || 'MOCK',
+    source: rawProduct.source || productSources.manual,
+    sourceLabel: productSourceLabels[rawProduct.source || productSources.manual] || 'MANUAL',
     sourceProductId: rawProduct.sourceProductId || rawProduct.id || '',
     name: rawProduct.name || 'Produto',
     category: rawProduct.category || 'Categoria',
@@ -79,19 +79,19 @@ export function normalizeProduct(rawProduct = {}) {
     demonstrations: rawProduct.demonstrations || aiAnalysis.demonstrations || [],
     relatedContents: rawProduct.relatedContents || [],
     scores: {
-      viral: toScoreValue(scores.viral, rawProduct.viral ?? 50),
-      aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo ?? 50),
-      contentDemo: toScoreValue(scores.contentDemo, rawProduct.demo ?? 50),
-      commercial: toScoreValue(scores.commercial, rawProduct.commercial ?? 50),
-      productionCost: toScoreValue(scores.productionCost, rawProduct.cost ?? 50),
-      opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity ?? 50),
-      saturation: toScoreValue(scores.saturation, rawProduct.saturation ?? 50),
+      viral: toScoreValue(scores.viral, rawProduct.viral),
+      aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo),
+      contentDemo: toScoreValue(scores.contentDemo, rawProduct.demo),
+      commercial: toScoreValue(scores.commercial, rawProduct.commercial),
+      productionCost: toScoreValue(scores.productionCost, rawProduct.cost),
+      opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity),
+      saturation: toScoreValue(scores.saturation, rawProduct.saturation),
     },
     viral: toScoreValue(scores.viral, rawProduct.viral ?? 50),
     aiVideo: toScoreValue(scores.aiVideo, rawProduct.aiVideo ?? 50),
-    demo: toScoreValue(scores.contentDemo, rawProduct.demo ?? 50),
+    demo: toScoreValue(scores.contentDemo, rawProduct.demo),
     commercial: toScoreValue(scores.commercial, rawProduct.commercial ?? 50),
-    cost: toScoreValue(scores.productionCost, rawProduct.cost ?? 50),
+    cost: toScoreValue(scores.productionCost, rawProduct.cost),
     opportunity: toScoreValue(scores.opportunity, rawProduct.opportunity ?? 50),
     saturation: toScoreValue(scores.saturation, rawProduct.saturation ?? 50),
   }

@@ -83,7 +83,7 @@ function readStoredProducts() {
   if (typeof window === 'undefined') return []
   try {
     const stored = JSON.parse(window.localStorage.getItem(importedProductsStorageKey) || '[]')
-    return Array.isArray(stored) ? stored.map(normalizeProduct) : []
+    return Array.isArray(stored) ? stored.map(normalizeProduct).filter(product => product.source !== productSources.mock && product.sourceMetadata?.providerStatus !== 'mock' && product.sourceLabel !== 'MOCK') : []
   } catch {
     return []
   }
@@ -112,7 +112,9 @@ function readStoredModels() {
 }
 
 function Score({ value, label }) {
-  return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
+  const numericValue = Number.isFinite(Number(value)) ? Number(value) : 0
+  const displayValue = Number.isFinite(Number(value)) ? Number(value) : '—'
+  return <div className="score-row"><span>{label}</span><div className="score-track"><i style={{ width: `${numericValue}%` }} /></div><strong>{displayValue}</strong></div>
 }
 
 function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
@@ -175,7 +177,7 @@ function Dashboard({
   favoriteProductIds,
   onToggleFavorite,
 }) {
-  const topProducts = [...productsList].sort((a, b) => b.opportunity - a.opportunity).slice(0, 3)
+  const topProducts = [...productsList].filter(product => product?.source !== productSources.mock && product?.sourceMetadata?.providerStatus !== 'mock' && product?.sourceLabel !== 'MOCK').sort((a, b) => b.opportunity - a.opportunity).slice(0, 3)
   const waitingApproval = savedContents.filter(content => content.status === 'Em produção').length
   const readyContents = savedContents.filter(content => content.status === 'Pronto').length
 
@@ -220,7 +222,7 @@ function Dashboard({
       <div className="stat"><Video /><span>Vídeos prontos</span><strong>{readyContents}</strong><small>conteúdos salvos</small></div>
       <div className="stat"><Check /><span>Aguardando aprovação</span><strong>{waitingApproval}</strong><small>itens em produção</small></div>
       <div className="stat"><Sparkles /><span>Criação em andamento</span><strong>{draftSnapshot ? 1 : 0}</strong><small>{draftSnapshot ? draftSnapshot.productName : 'sem rascunho atual'}</small></div>
-      <div className="stat"><BarChart3 /><span>Resultados mock</span><strong>{savedContents.reduce((sum, item) => sum + (item.results?.views || 0), 0)}</strong><small>dados de teste</small></div>
+      <div className="stat"><BarChart3 /><span>Resultados</span><strong>{savedContents.reduce((sum, item) => sum + (item.results?.views || 0), 0)}</strong><small>desempenho registrado</small></div>
     </section>
 
     {topProducts.length > 0 && (
@@ -723,7 +725,7 @@ const productProviderContext = getProductProviderContext()
         }
 
         const storedIds = new Set(importedProducts.map(product => product.id))
-        setProductsList([...importedProducts, ...(response.products || []).filter(product => !storedIds.has(product.id))])
+        setProductsList([...importedProducts, ...(response.products || []).map(normalizeProduct).filter(product => product.source !== productSources.mock && product.sourceMetadata?.providerStatus !== 'mock' && product.sourceLabel !== 'MOCK' && !storedIds.has(product.id))])
         setProductsStatus(response.status || productProviderStatuses.ready)
         setProductsError(response.error || '')
       } catch (error) {

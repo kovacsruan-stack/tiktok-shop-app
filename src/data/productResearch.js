@@ -23,9 +23,9 @@ function getVisualReadiness(product) {
 }
 
 export function buildProductResearch(product = {}) {
-  const trendSignal = parsePercent(product.trendSignal) ?? parsePercent(product.trend) ?? parsePercent(product.viral) ?? 50
+  const trendSignal = parsePercent(product.trendSignal) ?? parsePercent(product.trend) ?? parsePercent(product.viral) ?? 0
   const viral = clamp(product.viral ?? trendSignal)
-  const saturation = clamp(product.saturation ?? product.scores?.saturation ?? 50)
+  const saturation = clamp(product.saturation ?? product.scores?.saturation ?? 0)
   const demonstrations = unique(product.demonstrations || product.aiAnalysis?.demonstrations)
   const useMoments = unique(product.useMoments)
   const benefits = unique(product.benefits || product.aiAnalysis?.benefits)
@@ -41,11 +41,11 @@ export function buildProductResearch(product = {}) {
   const evidenceDemonstrability = clamp((demonstrations.length * 18) + (useMoments.length * 8) + (description ? 12 : 0))
   const demonstrability = Number.isFinite(explicitDemonstrability) && explicitDemonstrability > 0
     ? clamp(explicitDemonstrability)
-    : Math.max(50, evidenceDemonstrability)
+    : evidenceDemonstrability
   const differentiation = clamp((details.length * 8) + (materials.length * 6) + (benefits.length * 7) + (problem ? 15 : 0))
   const videoPotential = clamp((demonstrability * 0.65) + (viral * 0.35))
   const commercial = clamp(product.commercial ?? product.scores?.commercial ?? ((demand * 0.45) + (benefits.length * 8) + (product.price ? 20 : 0)))
-  const productionFeasibility = clamp(100 - Number(product.productionCost ?? product.scores?.productionCost ?? 50))
+  const productionFeasibility = clamp(100 - Number(product.productionCost ?? product.scores?.productionCost ?? 0))
 
   const research = {
     status: product.source === 'mock' ? 'Estimativa local' : 'Análise preliminar',

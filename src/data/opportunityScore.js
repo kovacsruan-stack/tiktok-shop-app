@@ -24,7 +24,7 @@ export function calculateOpportunityScore(product = {}, research = buildProductR
     competition: clamp(100 - research.competition),
     viral: clamp(research.viral),
     demonstrability: clamp(research.demonstrability),
-    aiVideoFeasibility: clamp(research.videoPotential ?? product.aiVideo ?? 50),
+    aiVideoFeasibility: clamp(research.videoPotential ?? product.aiVideo ?? 0),
     commercialPotential: clamp(research.commercialPotential),
     differentiation: clamp(research.differentiation),
     productionFeasibility: clamp(research.productionFeasibility),
