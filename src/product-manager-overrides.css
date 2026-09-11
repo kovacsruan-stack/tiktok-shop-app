@@ -143,3 +143,34 @@
     padding:18px;
   }
 }
+
+/* Consolidated mobile search: icon and field share one flex row. */
+@media(max-width:520px){
+  .products-catalog-toolbar .search{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    overflow:hidden;
+    box-sizing:border-box;
+  }
+  .products-catalog-toolbar .search > svg{
+    position:static;
+    flex:0 0 20px;
+    width:20px;
+    height:20px;
+    margin:0;
+  }
+  .products-catalog-toolbar .search > input{
+    flex:1 1 0;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+    margin:0;
+    box-sizing:border-box;
+    padding-left:12px;
+  }
+}
