@@ -1,3 +1,4 @@
+# UX patch: Products and Create content are intentionally separate workspaces.
 from pathlib import Path
 import re
 
