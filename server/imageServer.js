@@ -7,7 +7,7 @@ import { extractTikTokProduct } from './productImport.js'
 import { discoverProducts } from './discoveryEngine.js'
 import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
 
-const port = Number(process.env.PORT || 8787)
+const port = Number(process.env.PORT || 10000)
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const distDir = path.resolve(__dirname, '../dist')
