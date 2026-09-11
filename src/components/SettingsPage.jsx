@@ -2,7 +2,23 @@ import { Bot, Check, Image, Settings, Sparkles, Video } from 'lucide-react'
 import { useState } from 'react'
 import IntegrationsPanel from './IntegrationsPanel'
 
-export default function SettingsPage({ workspace, providers, products, modelBases, onSaveProvider, onRemoveProvider }) {
+export default function SettingsPage({
+  workspace,
+  providers,
+  products,
+  modelBases,
+  creationModes = [],
+  objectiveOptions = [],
+  formats = [],
+  creationMode,
+  contentObjective,
+  selectedFormat,
+  onChangeCreationMode,
+  onChangeObjective,
+  onChangeFormat,
+  onSaveProvider,
+  onRemoveProvider,
+}) {
   const [activeTab, setActiveTab] = useState('geral')
 
   return <div className="page">
@@ -48,10 +64,28 @@ export default function SettingsPage({ workspace, providers, products, modelBase
 
       {activeTab === 'preferencias' && <div className="settings-grid">
         <section className="panel settings-card">
-          <div className="panel-heading"><div><span className="eyebrow">FLUXO DE TRABALHO</span><h2>Padrões de criação</h2></div><Settings size={18} /></div>
+          <div className="panel-heading"><div><span className="eyebrow">FLUXO DE TRABALHO</span><h2>Padrões de criação</h2><p>Você pode alterar estas opções manualmente a qualquer momento.</p></div><Settings size={18} /></div>
           <div className="settings-list">
+            <label className="setting-control">
+              <span><strong>Modo de criação</strong><small>Defina quanto a IA decide por você.</small></span>
+              <select value={creationMode || ''} onChange={event => onChangeCreationMode?.(event.target.value)}>
+                {creationModes.map(mode => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              </select>
+            </label>
+            <label className="setting-control">
+              <span><strong>Objetivo padrão</strong><small>Escolha o objetivo principal das novas criações.</small></span>
+              <select value={contentObjective || ''} onChange={event => onChangeObjective?.(event.target.value)}>
+                {objectiveOptions.map(option => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+            <label className="setting-control">
+              <span><strong>Formato padrão</strong><small>Escolha o formato que a IA usará como referência.</small></span>
+              <select value={selectedFormat || ''} onChange={event => onChangeFormat?.(event.target.value)}>
+                <option value="">Automático recomendado</option>
+                {formats.map(format => <option key={format.id} value={format.id}>{format.name}</option>)}
+              </select>
+            </label>
             <div className="setting-row compact"><div><strong>Aprovação antes de avançar</strong><span>A estratégia, os conceitos visuais e o storyboard passam pela sua aprovação antes da próxima etapa.</span></div><Check size={18} /></div>
-            <div className="setting-row compact"><div><strong>Formato padrão</strong><span>9:16, pensado para TikTok, Reels e Shorts.</span></div><Video size={18} /></div>
             <div className="setting-row compact"><div><strong>Idioma</strong><span>Português Brasil.</span></div></div>
             <div className="setting-row compact"><div><strong>Tom</strong><span>Direto, natural e conversacional.</span></div></div>
           </div>
@@ -61,7 +95,7 @@ export default function SettingsPage({ workspace, providers, products, modelBase
           <div className="panel-heading"><div><span className="eyebrow">PRINCÍPIO DO PRODUTO</span><h2>IA trabalha. Você aprova.</h2></div><Sparkles size={18} /></div>
           <div className="selection-note"><strong>Menos decisões repetitivas</strong><span>A IA recomenda a melhor direção com base no produto e no contexto da criação.</span></div>
           <div className="selection-note"><strong>Mais controle</strong><span>Você continua decidindo o que entra na próxima etapa antes de gerar o material.</span></div>
-          <div className="selection-note"><strong>Mock quando necessário</strong><span>Os modos de teste continuam disponíveis para validar a experiência sem depender de um provider real.</span></div>
+          <div className="selection-note"><strong>Sem configurações ocultas</strong><span>As principais escolhas da criação ficam disponíveis para ajuste manual.</span></div>
         </section>
       </div>}
     </section>
