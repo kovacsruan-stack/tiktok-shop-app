@@ -9,6 +9,14 @@
 - Estado Gemini/Veo explicitamente separado: Gemini preparado; Veo não implementado neste checkout.
 - Nenhuma chamada externa realizada durante a consolidação.
 
+## 2026-09-11 — Correção de layout mobile
+
+- Reforçada a responsividade até `1100px` para cobrir navegadores/dispositivos que expõem uma viewport de layout maior que a largura física.
+- Corrigido explicitamente o `margin-left` global de `main` na tela de acesso, que podia deslocar o cartão protegido para fora da viewport.
+- Garantido `width: 100vw` e limite de largura no `access-gate`.
+- Mantidos os breakpoints específicos para dashboard, produtos, modelos, configurações, filtros e diálogos.
+- Removido o risco de overflow horizontal involuntário no shell mobile.
+
 ## 2026-09-11 — Responsividade mobile
 
 - Corrigido o conflito entre o seletor global `main` e a tela de acesso, que aplicava `margin-left: 238px` no mobile e deslocava o cartão para fora da viewport.
