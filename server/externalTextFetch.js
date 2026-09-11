@@ -57,6 +57,11 @@ export async function fetchExternalText(
         continue
       }
 
+      const reportedUrl = typeof response.url === 'string' && response.url ? response.url : currentUrl.href
+      if (reportedUrl !== currentUrl.href) {
+        currentUrl = await assertSafeExternalUrlResolved(reportedUrl)
+      }
+
       const contentLength = Number(response.headers?.get?.('content-length') || 0)
       if (maxBytes && contentLength > maxBytes) {
         throw new Error('A resposta externa excede o tamanho máximo permitido.')
