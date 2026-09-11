@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { authenticateRequest, assertSafeExternalUrl, enforceRateLimit } from './security.js'
+import { authenticateRequest, assertSafeExternalUrl, enforceRateLimit, getClientIp } from './security.js'
 
 afterEach(() => {
   delete process.env.APP_ACCESS_TOKEN
@@ -17,6 +17,22 @@ describe('API security', () => {
     const request = value => ({ headers: { authorization: `Bearer ${value}` }, socket: { remoteAddress: '127.0.0.1' } })
     expect(authenticateRequest(request('wrong-token')).ok).toBe(false)
     expect(authenticateRequest(request('test-token-1234567890')).ok).toBe(true)
+  })
+
+  it('uses the trusted Cloudflare client IP instead of a spoofable X-Forwarded-For value', () => {
+    const request = {
+      headers: {
+        'cf-connecting-ip': '203.0.113.25',
+        'x-forwarded-for': '198.51.100.99, 203.0.113.25',
+      },
+      socket: { remoteAddress: '10.0.0.2' },
+    }
+    expect(getClientIp(request)).toBe('203.0.113.25')
+  })
+
+  it('falls back to the socket address when the trusted proxy header is absent or invalid', () => {
+    expect(getClientIp({ headers: { 'x-forwarded-for': '198.51.100.99' }, socket: { remoteAddress: '10.0.0.2' } })).toBe('10.0.0.2')
+    expect(getClientIp({ headers: { 'cf-connecting-ip': 'not-an-ip' }, socket: { remoteAddress: '10.0.0.3' } })).toBe('10.0.0.3')
   })
 
   it('blocks obvious private or unsafe external URLs', () => {
