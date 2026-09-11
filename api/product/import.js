@@ -1,11 +1,15 @@
 import { extractTikTokProduct } from '../../server/productImport.js'
 import { isTikTokShopUrl } from '../../src/services/productSources/tiktokShopUrl.js'
+import { authenticateRequest } from '../../server/security.js'
 
 function jsonResponse(payload, status = 200) {
-  return Response.json(payload, { status })
+  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
 export async function POST(request) {
+  const auth = authenticateRequest({ headers: Object.fromEntries(request.headers.entries()), socket: { remoteAddress: 'serverless' } })
+  if (!auth.ok) return jsonResponse({ ok: false, error: { code: auth.code, message: auth.message, retryable: false } }, auth.status)
+
   try {
     const body = await request.json()
     if (!body?.url) {
