@@ -86,7 +86,8 @@ export async function listProviderSecrets() {
 }
 
 export async function getProviderSecret(providerId) {
-  return envKeyForProvider(providerId) || (await readStore())[providerId]?.key || null
+  const envKey = envKeyForProvider(providerId)
+  return envKey || (await readStore())[providerId]?.key || null
 }
 
 export async function setProviderSecret(providerId, key) {
