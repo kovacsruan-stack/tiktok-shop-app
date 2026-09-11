@@ -53,6 +53,7 @@ import ContentsLibraryPage from './components/ContentsLibraryPage'
 import ModelLibraryPage from './components/ModelLibraryPage'
 import ProductManager from './components/ProductManager'
 import AiCopilot from './components/AiCopilot'
+import CostCenter from './components/CostCenter'
 import {
   getProduct,
   getProductProviderContext,
@@ -61,15 +62,13 @@ import {
 } from './services/productProvider'
 
 const navItems = [
-  { id: 'dashboard', label: 'Início', icon: Home },
-  { id: 'radar', label: 'Produtos', icon: Search },
-  { id: 'modelos', label: 'Modelos', icon: UserRound },
+  { id: 'inicio', label: 'Início', icon: Home },
+  { id: 'radar', label: 'Produtos', icon: Package },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
+  { id: 'ia', label: 'IA e custos', icon: Sparkles },
   { id: 'configuracoes', label: 'Configurações', icon: Settings },
-  { id: 'ia', label: 'Copiloto IA', icon: Bot },
 ]
-
 const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]
 const workflowSteps = [['01', 'Produto', Package], ['02', 'Estratégia', WandSparkles], ['03', 'Imagens', Image], ['04', 'Storyboard', Target], ['05', 'Vídeo', Play]]
 const objectiveOptions = ['Vender', 'Explicar', 'Viralizar', 'Testar']
@@ -1272,7 +1271,8 @@ const addCatalogProduct = product => {
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
     modelos: <ModelLibraryPage models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} onSaveModel={saveModel} onToggleModel={toggleModel} onDeleteModel={deleteModel} />,
     configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} creationModes={creationModes} objectiveOptions={objectiveOptions} formats={formats} creationMode={creationMode} contentObjective={contentObjective} selectedFormat={selectedFormat} onChangeCreationMode={setCreationMode} onChangeObjective={setContentObjective} onChangeFormat={setSelectedFormat} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
-    ia: <div className="page"><header className="page-header"><div><span className="eyebrow">INTELIGÊNCIA CENTRAL</span><h1>Copiloto do Achados em 1 Min</h1><p>Use a IA para decidir produto, estratégia, criação, copy e próximos testes.</p></div></header><AiCopilot context={{ product: selectedProduct, model: selectedModel, objective: contentObjective, plan: activePlan, products: productsList.slice(0, 20), contents: savedContents.slice(0, 20) }} /></div>,
+    ia: <div className="page"><header className="page-header"><div><span className="eyebrow">IA E CUSTOS</span><h1>Deixe a IA decidir com você</h1><p>Pesquise, planeje, crie e acompanhe os gastos em um só lugar.</p></div></header><AiCopilot context={{ product: selectedProduct, model: selectedModel, objective: contentObjective, plan: activePlan, products: productsList.slice(0, 20), contents: savedContents.slice(0, 20) }} /><CostCenter /></div>,
+    custos: <CostCenter />,
   }[page] || <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />
 
   return <div className="app-shell">
