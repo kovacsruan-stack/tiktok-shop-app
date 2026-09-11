@@ -3,7 +3,7 @@ import { Check, CirclePlay, Clapperboard, Copy, Download, LoaderCircle, Sparkles
 import { buildVideoGenerationInput, selectApprovedVideoReference, videoUiStatuses } from '../data/videoGeneration'
 import { getVideoProviderContext } from '../services/videoProvider'
 
-export default function VideoGenerationPanel({ product, model, plan, concepts, generatedImages, approvedCreatives, strategyApproved, storyboardApproved, videoState, videoError, generatedVideo, videoVersions = [], selectedVideoVersionId, onSelectVideoVersion, videoApproved, onGenerateVideo, onEditVideo, onRejectVideo, onUseVideo, copyDraft, onImproveCopy, onSaveContent }) {
+export default function VideoGenerationPanel({ product, model, plan, concepts, generatedImages, qualityChecks = {}, approvedCreatives, strategyApproved, storyboardApproved, videoState, videoError, generatedVideo, videoVersions = [], selectedVideoVersionId, onSelectVideoVersion, videoApproved, onGenerateVideo, onEditVideo, onRejectVideo, onUseVideo, copyDraft, onImproveCopy, onSaveContent }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [editPrompt, setEditPrompt] = useState('')
   const [rejectReason, setRejectReason] = useState('')
@@ -12,7 +12,10 @@ export default function VideoGenerationPanel({ product, model, plan, concepts, g
 
   const videoInput = useMemo(() => buildVideoGenerationInput({ product, model, plan, concepts, approvedIndexes: approvedCreatives, generatedImages }), [approvedCreatives, concepts, generatedImages, model, plan, product])
   const approvedReference = useMemo(() => selectApprovedVideoReference({ concepts, approvedIndexes: approvedCreatives, generatedImages }), [approvedCreatives, concepts, generatedImages])
-  const canGenerate = Boolean(strategyApproved && storyboardApproved && approvedReference?.imageSource && videoInput)
+  const currentQuality = approvedReference?.image?.id ? qualityChecks[approvedReference.image.id] : null
+  const qualityApproved = currentQuality?.status === 'approved'
+  const qualityAnalyzing = currentQuality?.status === 'analyzing'
+  const canGenerate = Boolean(strategyApproved && storyboardApproved && approvedReference?.imageSource && videoInput && qualityApproved)
   const currentVideo = generatedVideo || videoVersions[videoVersions.length - 1] || null
   const currentVideoSource = currentVideo?.videoUrl || (currentVideo?.videoData ? `data:${currentVideo.mimeType || 'video/mp4'};base64,${currentVideo.videoData}` : '')
   const videoPrompt = videoInput?.promptVersion?.renderedPrompt || videoInput?.prompt || currentVideo?.prompt || ''
@@ -67,6 +70,8 @@ export default function VideoGenerationPanel({ product, model, plan, concepts, g
     {strategyApproved && !approvedReference?.imageSource && <div className="generation-error">Antes de gerar o vídeo, aprove pelo menos uma imagem.</div>}
 
     {approvedReference?.imageSource && <div className="video-reference-card"><img src={approvedReference.imageSource} alt={`Imagem aprovada para ${product.name}`} /><div><strong>Imagem aprovada usada como referência</strong><span>{approvedReference.concept.scene}</span><small>{approvedReference.concept.variation} • Produto e personagem preservados a partir do conceito aprovado.</small></div></div>}
+
+    {approvedReference?.imageSource && <div className="generation-result"><Check size={17} /><div><strong>{qualityAnalyzing ? 'Quality Gate em análise' : qualityApproved ? 'Aprovado para vídeo' : currentQuality?.status === 'rejected' ? 'Imagem reprovada pelo Quality Gate' : 'Quality Gate pendente'}</strong><span>{qualityAnalyzing ? 'A IA está verificando fidelidade do produto, identidade e composição antes de liberar a geração.' : qualityApproved ? `Score visual ${currentQuality.score ?? '—'}/100. A imagem atual foi aprovada para a etapa de vídeo.` : currentQuality?.status === 'rejected' ? (currentQuality.rationale || currentQuality.issues?.join(' • ') || 'Escolha ou gere outra versão da imagem.') : 'Ao clicar em Gerar vídeo, a imagem aprovada será analisada antes de qualquer chamada ao provider de vídeo.'}</span></div></div>}
 
     {storyboardApproved && videoInput && <div className="video-storyboard-summary"><strong>O que será gerado</strong><div className="video-storyboard-list">{videoInput.storyboard.map(scene => <div className="video-storyboard-item" key={scene.order}><span>0{scene.order}</span><div><strong>{scene.title}</strong><small>{scene.detail}</small></div></div>)}</div></div>}
 

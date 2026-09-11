@@ -54,6 +54,7 @@ import ModelLibraryPage from './components/ModelLibraryPage'
 import ProductManager from './components/ProductManager'
 import AiCopilot from './components/AiCopilot'
 import CostCenter from './components/CostCenter'
+import { aiBrain } from './services/aiBrain'
 import {
   getProduct,
   getProductProviderContext,
@@ -554,6 +555,7 @@ function Campaigns({
         plan={plan}
         concepts={concepts}
         generatedImages={generatedImages}
+        qualityChecks={qualityChecks}
         approvedCreatives={approvedCreatives}
         strategyApproved={strategyApproved}
         storyboardApproved={storyboardApproved}
@@ -679,6 +681,7 @@ const productProviderContext = getProductProviderContext()
   const [storyboardApproved, setStoryboardApproved] = useState(false)
   const [approvedCreatives, setApprovedCreatives] = useState([])
   const [generatedImages, setGeneratedImages] = useState([])
+  const [qualityChecks, setQualityChecks] = useState({})
   const [generationRecords, setGenerationRecords] = useState([])
   const [videoState, setVideoState] = useState(videoUiStatuses.idle)
   const [videoError, setVideoError] = useState('')
@@ -889,6 +892,7 @@ const addCatalogProduct = product => {
       storyboardApproved,
       approvedCreatives,
       generatedImages,
+      qualityChecks,
       generationRecords,
       videoVersions,
       selectedVideoVersionId,
@@ -902,7 +906,7 @@ const addCatalogProduct = product => {
         selectedVideo,
       }),
     })
-  }, [activePlan, approvedCreatives, audioMode, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
+  }, [activePlan, approvedCreatives, audioMode, contentObjective, copyDraft, copyVersion, creationMode, currentStep, generatedImages, generationRecords, qualityChecks, saveDraftSnapshot, selectedFormat, selectedModelId, selectedProduct, selectedVideo, selectedVideoVersionId, storyboardApproved, strategyApproved, videoApproved, videoVersions])
 
   const handleCreationModeChange = modeId => {
     setCreationMode(modeId)
@@ -935,6 +939,7 @@ const addCatalogProduct = product => {
   const resetMediaProgress = () => {
     setApprovedCreatives([])
     setGeneratedImages([])
+    setQualityChecks({})
     setGenerationRecords([])
     setStoryboardApproved(false)
     setVideoVersions([])
@@ -1006,6 +1011,7 @@ const addCatalogProduct = product => {
       setStoryboardApproved(Boolean(draftSnapshot.storyboardApproved))
       setApprovedCreatives(draftSnapshot.approvedCreatives || [])
       setGeneratedImages(draftSnapshot.generatedImages || [])
+      setQualityChecks(draftSnapshot.qualityChecks || {})
       setGenerationRecords(draftSnapshot.generationRecords || [])
       setVideoVersions(draftSnapshot.videoVersions || [])
       setSelectedVideoVersionId(draftSnapshot.selectedVideoVersionId || '')
@@ -1099,7 +1105,13 @@ const addCatalogProduct = product => {
     }
 
     const approvedConcepts = activeConcepts.filter(concept => approvedCreatives.includes(concept.index))
-    const approvedImages = generatedImages.filter(image => approvedConcepts.some(concept => concept.id === image.conceptId))
+    const approvedImages = generatedImages
+      .filter(image => approvedConcepts.some(concept => concept.id === image.conceptId))
+      .reduce((latest, image) => {
+        const current = latest.get(image.conceptId)
+        if (!current || (image.version || 1) > (current.version || 1)) latest.set(image.conceptId, image)
+        return latest
+      }, new Map())
 
     if (!strategyApproved) {
       setVideoError('Aprove a estratégia antes de gerar o vídeo.')
@@ -1113,19 +1125,35 @@ const addCatalogProduct = product => {
       return
     }
 
-    if (!approvedConcepts.length || !approvedImages.length) {
+    if (!approvedConcepts.length || !approvedImages.size) {
       setVideoError('Antes de gerar o vídeo, aprove pelo menos uma imagem.')
       setVideoState(videoUiStatuses.error)
       return
     }
 
-    const nextVersion = videoVersions.length + 1
-
     setVideoState(videoUiStatuses.generating)
     setVideoError('')
     setVideoApproved(false)
 
+    const qualityResults = {}
     try {
+      for (const image of approvedImages.values()) {
+        setQualityChecks(current => ({ ...current, [image.id]: { status: 'analyzing', version: image.version || 1 } }))
+        const imageSource = image.persistableImageUrl || image.imageData || image.url || image.imageUrl
+        if (!imageSource) throw new Error('A imagem aprovada não possui uma fonte válida para o Quality Gate.')
+        const result = await aiBrain.quality(imageSource, selectedProduct, selectedModel, activePlan)
+        const passed = Boolean(result?.quality?.approved)
+        qualityResults[image.id] = { status: passed ? 'approved' : 'rejected', version: image.version || 1, ...result?.quality }
+        setQualityChecks(current => ({ ...current, [image.id]: qualityResults[image.id] }))
+      }
+
+      const approvedQuality = Object.values(qualityResults).find(item => item.status === 'approved')
+      if (!approvedQuality) {
+        const rejected = Object.values(qualityResults).map(item => item.rationale || item.issues?.join(', ')).filter(Boolean)[0]
+        throw new Error(`Quality Gate bloqueado: nenhuma imagem aprovada pela análise visual.${rejected ? ` ${rejected}` : ''}`)
+      }
+
+      const nextVersion = videoVersions.length + 1
       const videoInput = buildVideoGenerationInput({
         product: selectedProduct,
         plan: activePlan,
