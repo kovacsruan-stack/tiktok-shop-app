@@ -8,6 +8,8 @@ const sourceOptions = [
   { id: 'web', label: 'Web' },
 ]
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' && window.location.hostname.endsWith('.onrender.com') ? 'https://achadosem1min.netlify.app' : '')
+
 function scoreLabel(score) {
   if (score >= 85) return 'Excelente oportunidade'
   if (score >= 70) return 'Boa oportunidade'
@@ -39,7 +41,7 @@ export default function ProductRadarAI() {
     setError('')
     setWarnings([])
     try {
-      const response = await fetch('/api/discovery', {
+      const response = await fetch(`${API_BASE_URL}/api/discovery`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, category, sources, limit }),
