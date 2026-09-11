@@ -209,7 +209,7 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
       fetchImpl,
       maxBytes: maxHtmlLength,
       timeoutMs: requestTimeoutMs,
-      headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/131 Safari/131' },
+      headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
     })
     html = result.text
     if (!result.response.ok) { providerStatus = result.response.status === 401 || result.response.status === 403 || result.response.status === 429 ? 'blocked' : 'upstream_error'; warnings.push('A TikTok Shop limitou a leitura automática desta página.') }
@@ -218,12 +218,3 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
     warnings.push('A TikTok Shop limitou a leitura automática desta página.')
   }
   const jsonLd = readJsonLd(html)
-  const pageData = collectPageProductData(html, jsonLd)
-  const metadata = { title: readMeta(html, 'og:title') || readMeta(html, 'twitter:title') || '', image: readMeta(html, 'og:image') || readMeta(html, 'twitter:image') || '', description: readMeta(html, 'og:description') || readMeta(html, 'twitter:description') || '', price: readMeta(html, 'product:price:amount') || readMeta(html, 'price'), originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original'), currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency'), resolvedUrl: validation.url, jsonLd, pageData }
-  const product = buildPartialProduct(validation, metadata, providerStatus)
-  const missingFields = ['price', 'image', 'description'].filter(field => !product[field])
-  if (!product.images?.length) warnings.push('Nenhuma imagem do produto foi encontrada na resposta da TikTok Shop. O campo de imagem ficará disponível para preenchimento manual.')
-  if (missingFields.length) warnings.push(`Complete manualmente: ${missingFields.join(', ')}.`)
-  if (providerStatus !== 'html') warnings.push('A página bloqueou parte da leitura. Os dados disponíveis foram aproveitados e os campos ausentes ficam editáveis.')
-  return { ok: true, product, source: product.sourceMetadata, warnings: [...new Set(warnings)], requiresManual: missingFields.length > 0 || providerStatus !== 'html' }
-}
