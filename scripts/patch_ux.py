@@ -20,7 +20,6 @@ if "import ProductManager from './components/ProductManager'" not in text:
 
 text = text.replace("{ id: 'radar', label: 'Encontrar produtos', icon: Search },", "{ id: 'radar', label: 'Produtos', icon: Search },", 1)
 
-# Campaigns must be a creation workspace, not a second copy of the Products catalog.
 campaign_start = text.find('function Campaigns(')
 campaign_end = text.find('function Creatives(', campaign_start)
 if campaign_start >= 0 and campaign_end > campaign_start:
@@ -56,7 +55,6 @@ old_header_cta = """      {draftSnapshot
         : <button className=\"primary\" onClick={onOpenRadar} type=\"button\"><Zap size={17} /> Encontrar produto</button>}"""
 text = replace_once(text, old_header_cta, '')
 
-# Remove the redundant product action from the home header cards. One Products entry is enough.
 dashboard_start = text.find('function Dashboard(')
 dashboard_end = text.find('function Radar(', dashboard_start)
 if dashboard_start >= 0 and dashboard_end > dashboard_start:
@@ -102,14 +100,13 @@ text = replace_once(
     "resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />",
 )
 
-# Legacy Radar state is intentionally retained for now, but is no longer mounted.
 if 'function Radar({' in text and '// eslint-disable-next-line no-unused-vars\nfunction Radar({' not in text:
     text = text.replace('function Radar({', '// eslint-disable-next-line no-unused-vars\nfunction Radar({', 1)
 for name in ['productProviderContext', 'productsStatus', 'productsError', 'addCatalogProduct']:
-    marker = f'// eslint-disable-next-line no-unused-vars\n'
-    pattern = rf'^(\s*)(const {name}\s*=)'
-    if re.search(pattern, text, flags=re.M) and not re.search(marker + rf'\1const {name}', text, flags=re.M):
-        text = re.sub(pattern, lambda m: f'{m.group(1)}// eslint-disable-next-line no-unused-vars\n{m.group(1)}{m.group(2)}', text, count=1, flags=re.M)
+    marker = '// eslint-disable-next-line no-unused-vars\n'
+    declaration = f'const {name} ='
+    if declaration in text and f'{marker}{declaration}' not in text:
+        text = text.replace(declaration, f'{marker}{declaration}', 1)
 
 app.write_text(text)
 
