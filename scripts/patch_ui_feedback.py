@@ -35,7 +35,6 @@ if campaign_start >= 0 and campaign_end > campaign_start:
     campaign = campaign.replace('  const recommendedFormat = recommendFormat(product, contentObjective)\n', '', 1)
     text = text[:campaign_start] + campaign + text[campaign_end:]
 
-# Keep the Dashboard product-selection callback intact.
 dashboard_start = text.find('function Dashboard(')
 dashboard_end = text.find('function Radar(', dashboard_start)
 if dashboard_start >= 0 and dashboard_end > dashboard_start:
@@ -94,11 +93,7 @@ memory.write_text(memory_text)
 visual = Path('src/components/VisualConceptsPanel.jsx')
 visual_text = visual.read_text()
 visual_text = visual_text.replace("import { useMemo, useState } from 'react'", "import { useEffect, useMemo, useRef, useState } from 'react'", 1)
-visual_text = replace_once(
-    visual_text,
-    "  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)\n",
-    """  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)
-  const objectUrlsRef = useRef(new Set())
+visual_block = """  const objectUrlsRef = useRef(new Set())
 
   useEffect(() => () => {
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
@@ -127,8 +122,17 @@ visual_text = replace_once(
       return image
     }
   }
-""",
-)
+"""
+while visual_text.count(visual_block) > 1:
+    first = visual_text.find(visual_block)
+    second = visual_text.find(visual_block, first + len(visual_block))
+    visual_text = visual_text[:second] + visual_text[second + len(visual_block):]
+if visual_block not in visual_text:
+    visual_text = replace_once(
+        visual_text,
+        "  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)\n",
+        "  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)\n" + visual_block,
+    )
 visual_text = replace_once(
     visual_text,
     "  const getGeneratedSource = generated => {\n    if (generated?.url) return generated.url\n    if (generated?.b64Json) return `data:image/png;base64,${generated.b64Json}`\n    return ''\n  }",
