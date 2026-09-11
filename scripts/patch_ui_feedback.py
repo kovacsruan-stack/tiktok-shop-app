@@ -60,11 +60,10 @@ if dashboard_start >= 0 and dashboard_end > dashboard_start:
 for declaration in ['  const [productsStatus, setProductsStatus]', '  const [productsError, setProductsError]']:
     if declaration in text:
         line_start = text.find(declaration)
-        prefix = text[max(0, line_start - 45):line_start]
+        prefix = text[max(0, line_start - 55):line_start]
         if 'eslint-disable-next-line no-unused-vars' not in prefix:
             text = text[:line_start] + '// eslint-disable-next-line no-unused-vars\n' + text[line_start:]
 
-# The Results page keeps the manual-results empty state actionable.
 results_start = text.find('function Results(')
 results_end = text.find('function conceptsLength', results_start)
 if results_start >= 0 and results_end > results_start:
@@ -190,27 +189,31 @@ visual_text = replace_once(
 )
 visual.write_text(visual_text)
 
-# 5) Clean the auth helper and avoid synchronous setState warnings in the access gate.
+# Keep the auth helper lint-clean and preserve normal fetch behavior for malformed URLs.
 auth = Path('src/services/apiAuth.js')
 auth_text = auth.read_text()
-auth_text = auth_text.replace('} catch { return \'\' }', "} catch { return '' }")
-auth_text = auth_text.replace('} catch {}', "} catch { return }")
-auth_text = auth_text.replace('} catch {}\n\n    if (!isApi)', "} catch { isApi = false }\n\n    if (!isApi)")
+auth_text = auth_text.replace("} catch {}", "} catch { return }")
+# The URL parsing catch is intentionally different: it should fall through to the original fetch.
+auth_text = auth_text.replace("    } catch { return }\n\n    if (!isApi)", "    } catch { isApi = false }\n\n    if (!isApi)")
 auth.write_text(auth_text)
 
 gate = Path('src/components/AppAccessGate.jsx')
 gate_text = gate.read_text()
-gate_text = gate_text.replace("import { useCallback, useEffect, useState } from 'react'", "import { useCallback, useEffect, useRef, useState } from 'react'", 1)
-gate_text = gate_text.replace("  const [token, setToken] = useState(getAppAccessToken)\n", "  const initialTokenRef = useRef(getAppAccessToken())\n  const [token, setToken] = useState(initialTokenRef.current)\n", 1)
-gate_text = replace_once(
-    gate_text,
-    "  useEffect(() => {\n    if (token) verify(token)\n    else setChecking(false)\n  }, [token, verify])",
-    """  useEffect(() => {
-    if (!initialTokenRef.current) return undefined
-    const timer = window.setTimeout(() => verify(initialTokenRef.current), 0)
-    return () => window.clearTimeout(timer)
-  }, [verify])""",
-)
+gate_text = gate_text.replace("  const [checking, setChecking] = useState(true)", "  const [checking, setChecking] = useState(Boolean(initialTokenRef.current))", 1)
 gate.write_text(gate_text)
+
+css_candidates = [Path('src/app.css'), Path('src/index.css'), Path('src/settings-cleanup.css')]
+css_target = next((path for path in css_candidates if path.exists()), None)
+if css_target:
+    css = css_target.read_text()
+    rule = """
+
+.campaign-analysis-only {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+"""
+    if '.campaign-analysis-only' not in css:
+        css_target.write_text(css + rule)
 
 print('UI feedback patch applied.')
