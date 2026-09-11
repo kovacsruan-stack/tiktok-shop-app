@@ -101,10 +101,3 @@ export const MAX_IMAGE_PROMPT_LENGTH = 9000
 export function isAllowedReferenceMime(value = '') {
   return ['image/png', 'image/jpeg', 'image/webp'].includes(String(value).toLowerCase())
 }
-
-export const MAX_IMAGE_CONCEPTS = 3
-export const MAX_IMAGE_PROMPT_LENGTH = 9000
-
-export function isAllowedReferenceMime(value = '') {
-  return ['image/png', 'image/jpeg', 'image/webp'].includes(String(value).toLowerCase())
-}
