@@ -24,10 +24,16 @@ old_recommendation = """        <div className=\"panel nested-panel\">
         </div>"""
 text = replace_once(text, old_recommendation, '')
 text = text.replace('<div className="campaign-layout">', '<div className="campaign-layout campaign-analysis-only">', 1)
-text = replace_once(text, '  onApplyRecommendation,\n', '')
-text = replace_once(text, '  onOpenManual,\n', '')
-text = replace_once(text, '  onSelectProduct,\n', '')
-text = replace_once(text, '  const recommendedFormat = recommendFormat(product, contentObjective)\n', '')
+
+campaign_start = text.find('function Campaigns(')
+campaign_end = text.find('function Creatives(', campaign_start)
+if campaign_start >= 0 and campaign_end > campaign_start:
+    campaign = text[campaign_start:campaign_end]
+    campaign = campaign.replace('  onApplyRecommendation,\n', '', 1)
+    campaign = campaign.replace('  onOpenManual,\n', '', 1)
+    campaign = campaign.replace('  onSelectProduct,\n', '', 1)
+    campaign = campaign.replace('  const recommendedFormat = recommendFormat(product, contentObjective)\n', '', 1)
+    text = text[:campaign_start] + campaign + text[campaign_end:]
 app.write_text(text)
 
 contents = Path('src/components/ContentsLibraryPage.jsx')
