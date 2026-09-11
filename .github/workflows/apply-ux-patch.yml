@@ -30,6 +30,7 @@ jobs:
           python scripts/patch_final_ux.py
           python scripts/patch_audit_final.py
           python scripts/patch_audit_media.py
+          python scripts/patch_ai_dependency.py
 
       - name: Commit patched source
         run: |
