@@ -8,3 +8,12 @@
 - Documentação de estado, arquitetura, fluxo, segurança, decisões e handoff.
 - Estado Gemini/Veo explicitamente separado: Gemini preparado; Veo não implementado neste checkout.
 - Nenhuma chamada externa realizada durante a consolidação.
+
+## 2026-09-11 — Navegação
+
+- Restaurada a aba **Modelos** na navegação principal.
+- A biblioteca de modelos continua sendo a tela responsável por criar, editar, ativar/desativar, excluir e selecionar modelos visuais.
+- A aba **IA e custos** permanece separada e não substitui a biblioteca de modelos.
+- A remoção da aba Modelos durante a simplificação foi considerada indevida. A simplificação deve retirar somente redundâncias, não funcionalidades do fluxo de criação.
+
+**Commit da correção:** `65f833ac43a57eaac3084562cbc5f871da979d89`.
