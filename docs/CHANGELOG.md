@@ -9,6 +9,14 @@
 - Estado Gemini/Veo explicitamente separado: Gemini preparado; Veo não implementado neste checkout.
 - Nenhuma chamada externa realizada durante a consolidação.
 
+## 2026-09-11 — Responsividade mobile
+
+- Corrigido o conflito entre o seletor global `main` e a tela de acesso, que aplicava `margin-left: 238px` no mobile e deslocava o cartão para fora da viewport.
+- Criado `src/mobile-responsive.css` para centralizar a correção responsiva do shell, acesso, dashboard, produtos, modelos, configurações, integrações e demais grids principais.
+- Removido o overflow horizontal involuntário em telas pequenas.
+- Sidebar passa a ficar recolhida no mobile, com estrutura preparada para menu móvel.
+- Cards, grids, filtros, diálogos e tipografia passam a respeitar a largura disponível.
+
 ## 2026-09-11 — Correção do Quality Gate
 
 - Corrigida a aplicação repetida do patch que estava duplicando `aiBrain` e `qualityChecks` em `AppV04.jsx`.
