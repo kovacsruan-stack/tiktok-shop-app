@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from './mediaHandlers.js'
 import { extractTikTokProduct } from './productImport.js'
 import { discoverProducts } from './discoveryEngine.js'
-import { getProviderSecret, isSupportedProvider, listProviderSecrets, removeProviderSecret, saveProviderSecret } from './providerSecrets.js'
+import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
 
 const port = Number(process.env.PORT || 8787)
 const __filename = fileURLToPath(import.meta.url)
@@ -156,13 +156,13 @@ const server = http.createServer(async (request, response) => {
     if (isProviderSave) {
       const body = await readJsonBody(request)
       const providerId = String(body.providerId || '')
-      await saveProviderSecret(providerId, body.apiKey)
+      await setProviderSecret(providerId, body.apiKey)
       return sendJson(response, 200, { ok: true, providerId })
     }
     if (isProviderTest) {
       const body = await readJsonBody(request)
       const providerId = String(body.providerId || '')
-      if (!isSupportedProvider(providerId)) return sendJson(response, 400, { ok: false, error: { code: 'UNSUPPORTED_PROVIDER', message: 'Provider não suportado.' } })
+      if (!['openai', 'google'].includes(providerId)) return sendJson(response, 400, { ok: false, error: { code: 'UNSUPPORTED_PROVIDER', message: 'Provider não suportado.' } })
       const apiKey = String(body.apiKey || await getProviderSecret(providerId) || '').trim()
       if (!apiKey) return sendJson(response, 400, { ok: false, error: { code: 'PROVIDER_KEY_MISSING', message: 'Nenhuma API Key configurada.' } })
       const result = await testProvider(providerId, apiKey)
@@ -170,7 +170,7 @@ const server = http.createServer(async (request, response) => {
     }
     if (isProviderDelete) {
       const providerId = decodeURIComponent(url.pathname.split('/').pop() || '')
-      await removeProviderSecret(providerId)
+      await deleteProviderSecret(providerId)
       return sendJson(response, 200, { ok: true, providerId })
     }
 
