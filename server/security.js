@@ -85,14 +85,15 @@ export function assertSafeExternalUrl(value) {
   if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) return false
   if (hostname === '0.0.0.0' || hostname === '::' || hostname === '[::1]') return false
 
-  if (net.isIP(hostname)) {
-    if (net.isIPv4(hostname)) {
-      const [a, b] = hostname.split('.').map(Number)
+  const ipHostname = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname
+  if (net.isIP(ipHostname)) {
+    if (net.isIPv4(ipHostname)) {
+      const [a, b] = ipHostname.split('.').map(Number)
       if (a === 10 || a === 127 || a === 0) return false
       if (a === 169 && b === 254) return false
       if (a === 172 && b >= 16 && b <= 31) return false
       if (a === 192 && b === 168) return false
-    } else if (hostname === '::1' || hostname.startsWith('fc') || hostname.startsWith('fd') || hostname.startsWith('fe80')) {
+    } else if (ipHostname === '::1' || ipHostname.startsWith('fc') || ipHostname.startsWith('fd') || ipHostname.startsWith('fe8') || ipHostname.startsWith('fe9') || ipHostname.startsWith('fea') || ipHostname.startsWith('feb')) {
       return false
     }
   }
