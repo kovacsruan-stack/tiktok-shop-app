@@ -52,6 +52,7 @@ import { useStudioMemory } from './hooks/useStudioMemory'
 import ContentsLibraryPage from './components/ContentsLibraryPage'
 import ModelLibraryPage from './components/ModelLibraryPage'
 import ProductManager from './components/ProductManager'
+import AiCopilot from './components/AiCopilot'
 import {
   getProduct,
   getProductProviderContext,
@@ -66,6 +67,7 @@ const navItems = [
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
   { id: 'configuracoes', label: 'Configurações', icon: Settings },
+  { id: 'ia', label: 'Copiloto IA', icon: Bot },
 ]
 
 const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]
@@ -1270,6 +1272,7 @@ const addCatalogProduct = product => {
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
     modelos: <ModelLibraryPage models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} onSaveModel={saveModel} onToggleModel={toggleModel} onDeleteModel={deleteModel} />,
     configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} creationModes={creationModes} objectiveOptions={objectiveOptions} formats={formats} creationMode={creationMode} contentObjective={contentObjective} selectedFormat={selectedFormat} onChangeCreationMode={setCreationMode} onChangeObjective={setContentObjective} onChangeFormat={setSelectedFormat} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />,
+    ia: <div className="page"><header className="page-header"><div><span className="eyebrow">INTELIGÊNCIA CENTRAL</span><h1>Copiloto do Achados em 1 Min</h1><p>Use a IA para decidir produto, estratégia, criação, copy e próximos testes.</p></div></header><AiCopilot context={{ product: selectedProduct, model: selectedModel, objective: contentObjective, plan: activePlan, products: productsList.slice(0, 20), contents: savedContents.slice(0, 20) }} /></div>,
   }[page] || <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('campanhas')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />
 
   return <div className="app-shell">
