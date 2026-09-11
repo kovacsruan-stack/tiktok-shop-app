@@ -35,8 +35,8 @@ jobs:
       - name: Apply final AI and product bugfixes
         run: python scripts/patch_bugfix_20260911.py
 
-      - name: Apply functional creation and scoring polish
-        run: python scripts/patch_functional_polish_20260911.py
+      - name: Apply discovery and access fixes
+        run: python scripts/patch_discovery_auth_20260911.py
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -69,6 +69,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/cleanup_current_source.py scripts/patch_mobile_generation_final.py scripts/patch_creation_final.py scripts/patch_bugfix_20260911.py scripts/patch_functional_polish_20260911.py .github/workflows/apply-ux-patch.yml
-          git commit -m "fix: repair creation controls and product scoring"
+          git add scripts/cleanup_current_source.py scripts/patch_mobile_generation_final.py scripts/patch_creation_final.py scripts/patch_bugfix_20260911.py scripts/patch_discovery_auth_20260911.py .github/workflows/apply-ux-patch.yml
+          git commit -m "fix: stabilize access and product discovery"
           git push
