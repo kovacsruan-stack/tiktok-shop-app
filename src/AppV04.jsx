@@ -780,6 +780,7 @@ const addCatalogProduct = product => {
       }
 
       const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective,
+      audioMode,
       audioMode, analysis, strategyId: selectedStrategyId })
       setAiPlanStatus('loading')
       setAiPlanError('')
@@ -789,6 +790,7 @@ const addCatalogProduct = product => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective,
+      audioMode,
       audioMode, localPlan }),
         })
         const payload = await response.json().catch(() => ({}))
@@ -819,6 +821,7 @@ const addCatalogProduct = product => {
       }
 
       const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective,
+      audioMode,
       audioMode, analysis, strategyId: selectedStrategyId })
       if (creationMode !== 'automatic' || !aiPlan) return localPlan
       return { ...localPlan, ...aiPlan, formatId: aiPlan.formatId || localPlan.formatId, formatLabel: formats.find(item => item.id === (aiPlan.formatId || localPlan.formatId))?.name || localPlan.formatLabel, sceneCount: aiPlan.sceneCount || localPlan.sceneCount, audio: aiPlan.audio || localPlan.audio, budget: aiPlan.budget || localPlan.budget, objective: aiPlan.objective || localPlan.objective, analysis: aiPlan.analysis || localPlan.analysis, visualApproach: { ...localPlan.visualApproach, ...(aiPlan.visualApproach || {}) }, source: 'openai' }
@@ -1058,6 +1061,7 @@ const addCatalogProduct = product => {
   const buildCopy = (video, variant = 1) => buildPublishingCopy({
     product: selectedProduct,
     objective: contentObjective,
+      audioMode,
       audioMode,
     plan: activePlan,
     analysis,
