@@ -55,8 +55,6 @@ import ProductManager from './components/ProductManager'
 import AiCopilot from './components/AiCopilot'
 import CostCenter from './components/CostCenter'
 import { aiBrain } from './services/aiBrain'
-import { aiBrain } from './services/aiBrain'
-import { aiBrain } from './services/aiBrain'
 import {
   getProduct,
   getProductProviderContext,
@@ -683,7 +681,6 @@ const productProviderContext = getProductProviderContext()
   const [storyboardApproved, setStoryboardApproved] = useState(false)
   const [approvedCreatives, setApprovedCreatives] = useState([])
   const [generatedImages, setGeneratedImages] = useState([])
-  const [qualityChecks, setQualityChecks] = useState({})
   const [qualityChecks, setQualityChecks] = useState({})
   const [generationRecords, setGenerationRecords] = useState([])
   const [videoState, setVideoState] = useState(videoUiStatuses.idle)
