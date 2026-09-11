@@ -72,6 +72,73 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 
 **Observação de deploy:** o mecanismo de descoberta com OpenAI Web Search foi decidido e registrado, mas ainda não foi implementado/validado em produção neste registro.
 
+## Registro de mudanças recentes — 11/09/2026 — Arquitetura central de IA
+
+### Cérebro central de IA
+
+Foi criada `server/aiBrain.js` como camada única de inteligência para evitar que cada funcionalidade implemente uma integração OpenAI diferente. A camada usa Responses API + Structured Outputs e permite escolher modelo por tarefa.
+
+Capacidades implementadas no backend:
+1. Pesquisa e inteligência de produto com Web Search.
+2. Creative Director com estratégia, formato, cenas, áudio, orçamento, hook e CTA.
+3. Seleção automática do melhor modelo visual entre os modelos cadastrados.
+4. Quality Gate visual com análise de imagem, fidelidade do produto, composição e clareza comercial.
+5. Geração de copy, hook, CTA, hashtags e palavras-chave.
+6. Roteiro de vídeo a partir do plano e da copy.
+7. Análise de performance e próximos testes.
+8. Copiloto operacional contextual.
+9. Busca opcional em conhecimento interno via File Search quando `OPENAI_VECTOR_STORE_ID` estiver configurado.
+
+### Endpoints protegidos adicionados
+
+`server/imageServer.js` agora expõe, sob a mesma autenticação do painel:
+- `/api/ai/product`
+- `/api/ai/creative`
+- `/api/ai/model`
+- `/api/ai/quality`
+- `/api/ai/copy`
+- `/api/ai/video-script`
+- `/api/ai/performance`
+- `/api/ai/copilot`
+- `/api/ai/knowledge`
+
+`server/security.js` recebeu limites específicos por endpoint para evitar chamadas ilimitadas ao provider.
+
+### Interface do copiloto
+
+Foram adicionados:
+- `src/services/aiBrain.js` — cliente frontend dos endpoints de inteligência.
+- `src/components/AiCopilot.jsx` — interface de perguntas e ações sugeridas.
+- `src/ai-copilot.css` — estilo isolado do copiloto.
+- `src/main.jsx` — carregamento do estilo do copiloto.
+- workflow/script de patch para integrar o item de navegação `Copiloto IA` ao `AppV04.jsx`.
+
+**Importante:** o backend e os componentes estão versionados; a integração automática do `AppV04.jsx` depende da execução do patcher do GitHub Actions. Como a leitura do estado do workflow não está disponível neste conector, a presença final do item no menu deve ser confirmada no build/deploy antes de considerar a UI 100% concluída.
+
+### Estratégia de modelos
+
+A configuração inicial permanece em `gpt-5.6-luna` para tarefas de alto volume/custo sensível. A camada permite substituir tarefas de maior complexidade por `OPENAI_REASONING_MODEL`, sem trocar o modelo de imagem `gpt-image-2` por um modelo textual.
+
+A documentação oficial atual da OpenAI posiciona GPT-5.6 Luna para workloads de menor custo e confirma Responses API, Web Search, File Search e entrada de imagem nos modelos atuais. citeturn0search0
+
+### Conhecimento interno
+
+O File Search foi preparado de forma opcional para não quebrar o projeto atual. A variável `OPENAI_VECTOR_STORE_ID` habilita o acesso a um vector store já configurado na conta OpenAI. Sem essa variável, o endpoint retorna claramente que a capacidade está desabilitada em vez de fingir que há uma base de conhecimento.
+
+### Commits desta etapa
+
+- `51f4b334bec30125902538030fe4067d56d94302` — núcleo `server/aiBrain.js`.
+- `f1dd27b0ba024bac8aad18ba333ae3ff126067a8` — patcher da integração server-side.
+- `971d8a87edb4e36da7a4c60ee6b3c48715b13ff0` — workflow de aplicação do patch server-side.
+- `f6487e2d16036a3b58fff793a4f725263caab485` — disparo do patcher server-side.
+- `f883fdb4d054868db1246f40a35da3f0041696b1` — cliente frontend da IA.
+- `e2345048e505a848e72df88b8695df6240b1d9be` — componente Copilot.
+- `6e389412b83fbd13b0efd274753d7df8b0cf41f5` — CSS do Copilot.
+- `784ca028c338ebbee2cba4a9205f08c04a411081` — inclusão do CSS no entrypoint.
+- `1858c3fb33cde2b9bf076b5cbbba7585b441145e` — patcher da UI do Copilot.
+- `fbe56a165a69db1a1ae3f6b4b09b12780cbdecfa` — workflow da UI do Copilot.
+- `dfcce80ed292dfc85b10a0b25ab4dbf627bd38ea` — disparo do patcher da UI.
+
 ## Estado atual
 
 | Módulo | Estado | Natureza |
@@ -80,25 +147,28 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 | Catálogo salvo | 🟢 funcional | localStorage |
 | Product Domain | 🟢 funcional | determinístico |
 | Creative Intelligence | 🟢 funcional | determinístico |
-| Creative Director | 🟢 funcional | recomendação local |
+| Creative Director | 🟢 funcional | recomendação local + IA central disponível |
 | Creative Score | 🟢 funcional | determinístico |
 | Campaign Score | 🟢 funcional | determinístico |
-| Quality Gate | 🟢 funcional | determinístico |
-| Prompt Engine | 🟢 funcional | local |
+| Quality Gate | 🟢 funcional | determinístico + IA visual disponível via endpoint |
+| Prompt Engine | 🟢 funcional | local + IA |
 | Storyboard | 🟢 funcional | local |
 | Video Director | 🟡 preparado | provider real ainda precisa validação end-to-end |
 | OpenAI Images | 🟡 preparado | REAL no backend; mock apenas para desenvolvimento |
 | Gemini/Interactions | 🟡 preparado | não validado end-to-end |
 | Veo | 🔴 não implementado | não substituir Gemini por nome de modelo |
 | Campaign Builder | 🟡 parcial | builder local |
-| Learning Engine | 🟡 parcial | localStorage |
+| Learning Engine | 🟡 parcial | localStorage + análise IA disponível |
 | Content Library | 🟢 funcional | localStorage |
-| Model Library | 🟢 funcional | localStorage |
-| Analytics | 🟡 parcial | métricas manuais/simuladas |
+| Model Library | 🟢 funcional | localStorage + seleção IA disponível |
+| Analytics | 🟡 parcial | métricas manuais + análise IA disponível |
 | A/B Testing | 🟡 estrutural | comparação completa pendente |
 | Campaign Workspace | 🟡 parcial | conteúdo salvo existe |
-| Descoberta pública por fonte | 🟡 em refatoração | migração planejada para OpenAI Web Search |
+| Descoberta pública por fonte | 🟡 em refatoração | OpenAI Web Search disponível na arquitetura de IA |
 | Autenticação do painel | 🟡 em correção/validação | token de acesso + backend |
+| Cérebro central de IA | 🟢 implementado | `server/aiBrain.js` + endpoints protegidos |
+| Copiloto IA | 🟡 implementado no código | componente criado; menu precisa validação no build |
+| Conhecimento interno | 🟡 preparado | depende de `OPENAI_VECTOR_STORE_ID` |
 
 ## Branch ativa
 
@@ -149,8 +219,11 @@ O Render, por outro lado, conseguiu compilar e colocar a aplicação no ar nos c
 - `src/services/productProvider.js`: leitura do catálogo salvo.
 - `src/services/imageProvider.js`: provider de imagem.
 - `src/services/videoProvider.js`: provider de vídeo.
+- `src/services/aiBrain.js`: cliente frontend da inteligência central.
+- `src/components/AiCopilot.jsx`: interface do copiloto.
 - `server/mediaHandlers.js`: fronteira server-side de mídia.
 - `server/productAi.js`: análise de produtos com OpenAI e pesquisa web.
+- `server/aiBrain.js`: orquestração central de inteligência OpenAI.
 - `server/publicDiscoveryFast.js`: descoberta pública por fontes e imagens; mecanismo atual em processo de substituição.
 - `server/creativePlan.js`: plano criativo estruturado por IA.
 - `server/providerSecrets.js`: armazenamento criptografado de credenciais.
@@ -171,18 +244,19 @@ A entrada antiga `src/App.jsx` foi removida porque não era montada por `src/mai
 7. O repositório ainda contém documentação histórica de Lovable/Netlify que não representa o runtime atual do Render e deve ser tratada como legado, não como arquitetura ativa.
 8. A descoberta pública depende de páginas acessíveis sem autenticação; TikTok Shop, Shopee e outros sites podem bloquear scraping, alterar HTML ou retornar páginas de desafio. A migração para OpenAI Web Search deve reduzir parte da complexidade, mas não garante que toda página comercial seja acessível.
 9. A validação de URLs de imagem/referência ainda precisa de endurecimento contra DNS rebinding antes de considerar o fluxo público seguro.
+10. A integração visual do Copilot deve ser confirmada no build, porque o conector atual não expõe o estado final de execução dos workflows de patch.
+11. O File Search está preparado, mas depende da configuração externa de um vector store OpenAI.
 
 ## Próximas prioridades
 
-1. Implementar a camada de descoberta via OpenAI Responses API + Web Search.
-2. Criar mapa explícito de fontes/domínios permitidos para TikTok Shop, Shopee, Mercado Livre e Web.
-3. Fazer Structured Outputs com schema de produto e validação de URL, preço e imagem antes de salvar resultados.
-4. Testar `saia rosa` e `vestido preto` com cada combinação de fontes e confirmar que a origem real corresponde ao filtro.
-5. Confirmar que imagens válidas aparecem nos cards e que imagens quebradas usam candidatos alternativos ou ficam sem imagem sem quebrar o layout.
-6. Remover a dependência do Bing RSS da experiência principal após a validação da nova busca.
-7. Confirmar que scores ausentes aparecem como `—` em vez de valores sintéticos.
-8. Confirmar que o erro JSON não volta no fluxo de descoberta nem no `Criar com IA`.
-9. Testar o preenchimento de produto por imagem e a importação de links incompletos.
+1. Validar no Render o build que contém `server/aiBrain.js` e os endpoints `/api/ai/*`.
+2. Confirmar no navegador a presença do menu `Copiloto IA` e, se o patcher não tiver sido aplicado, integrar o componente ao `AppV04.jsx` diretamente.
+3. Ligar a inteligência de produto da nova camada ao fluxo de descoberta para separar definitivamente descoberta, verificação e score.
+4. Ligar seleção automática de modelo ao modo `Criar com IA`.
+5. Ligar Quality Gate visual ao resultado real de cada imagem antes de liberar aprovação.
+6. Ligar copy e roteiro gerados pela IA ao fechamento do vídeo.
+7. Enviar resultados salvos para a análise de performance e alimentar o Learning Engine.
+8. Configurar `OPENAI_VECTOR_STORE_ID` quando houver uma base interna que deva ser consultada pelo Copilot.
+9. Validar CI/lint/test/build depois das últimas alterações.
 10. Testar geração real de imagem com produto/modelo de referência usando `gpt-image-2`, sem fallback mock silencioso.
-11. Validar CI/lint/test/build depois das últimas alterações.
-12. Manter este arquivo atualizado a cada alteração relevante para permitir continuidade em outro chat.
+11. Manter este arquivo atualizado a cada alteração relevante para permitir continuidade em outro chat.
