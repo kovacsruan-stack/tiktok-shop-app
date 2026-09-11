@@ -10,6 +10,7 @@ import './visual.css'
 import './product-manager.css'
 import './product-radar-ai.css'
 import './settings-cleanup.css'
+import './ui-polish.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
