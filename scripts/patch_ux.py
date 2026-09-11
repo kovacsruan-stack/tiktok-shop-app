@@ -145,6 +145,96 @@ for name in ['productProviderContext', 'productsStatus', 'productsError', 'addCa
 
 app.write_text(text)
 
+# Improve the real OpenAI image request: longer timeout and retries for transient 5xx responses.
+media = Path('server/mediaHandlers.js')
+media_text = media.read_text()
+media_text = media_text.replace('const imageRequestTimeoutMs = 45000', 'const imageRequestTimeoutMs = 120000', 1)
+
+image_match = re.search(r"async function generateOpenAiImage\(concept, env\) \{[\s\S]*?\n\}\n\nfunction buildGeminiInput", media_text)
+if image_match:
+    old_image_fn = image_match.group(0)
+    if 'const maxAttempts = 3' not in old_image_fn:
+        new_image_fn = """async function generateOpenAiImage(concept, env) {
+  const apiKey = env.OPENAI_API_KEY
+  const model = getOpenAiImageModel(env)
+  const size = getImageSize(env)
+  const maxAttempts = 3
+  let lastError = null
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
+
+    try {
+      const response = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          prompt: concept.prompt,
+          size,
+          quality: 'medium',
+          output_format: 'png',
+        }),
+        signal: controller.signal,
+      })
+
+      const text = await response.text()
+      const data = parseJsonSafely(text)
+
+      if (!response.ok) {
+        const providerMessage = data?.error?.message || data?.error?.details || data?.message || ''
+        const requestId = response.headers.get('x-request-id') || ''
+        const error = new Error(createFriendlyProviderError({
+          provider: 'OpenAI Images',
+          status: response.status,
+          body: data,
+          fallbackMessage: 'Não foi possível gerar a imagem no momento.',
+        }))
+        error.status = response.status
+        error.code = 'OPENAI_IMAGE_REQUEST_FAILED'
+        error.requestId = requestId
+        error.providerMessage = providerMessage
+        throw error
+      }
+
+      const item = data?.data?.[0]
+      const image = buildImageResponse(concept, item, model)
+
+      if (!image.imageUrl && !image.imageData) {
+        throw new Error('A OpenAI não retornou uma imagem válida para este conceito.')
+      }
+
+      return image
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        lastError = new Error('OpenAI Images: tempo limite excedido ao gerar a imagem.', { cause: error })
+      } else {
+        lastError = error
+      }
+
+      const retryable = [502, 503, 504].includes(lastError?.status)
+      if (!retryable || attempt === maxAttempts) break
+      await new Promise(resolve => setTimeout(resolve, 1500 * attempt))
+    } finally {
+      clearTimeout(timeoutId)
+    }
+  }
+
+  if (lastError?.requestId) {
+    throw new Error(`${lastError.message} (request ${lastError.requestId})`, { cause: lastError })
+  }
+
+  throw lastError || new Error('Não foi possível gerar a imagem no momento.')
+}
+
+function buildGeminiInput"""
+        media_text = media_text[:image_match.start()] + new_image_fn + media_text[image_match.end():]
+media.write_text(media_text)
+
 settings = Path('src/components/SettingsPage.jsx')
 settings_text = settings.read_text()
 settings_text = settings_text.replace(
