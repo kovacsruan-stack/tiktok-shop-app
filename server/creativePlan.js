@@ -13,10 +13,42 @@ function extractText(data) {
 }
 
 function parseJson(text) {
-  try { return JSON.parse(text) } catch {}
-  const match = String(text || '').match(/\{[\s\S]*\}/)
-  if (!match) throw new Error('A OpenAI não retornou um plano JSON válido.')
-  return JSON.parse(match[0])
+  const value = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+  if (!value) throw new Error('A OpenAI não retornou um plano JSON válido.')
+  try { return JSON.parse(value) } catch {}
+  let depth = 0
+  let inString = false
+  let escaped = false
+  let start = -1
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]
+    if (escaped) { escaped = false; continue }
+    if (char === '\\' && inString) { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+    if (char === '{') { if (depth === 0) start = index; depth += 1 }
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0 && start >= 0) {
+        try { return JSON.parse(value.slice(start, index + 1)) } catch {}
+        start = -1
+      }
+    }
+  }
+  throw new Error('A OpenAI retornou um plano em formato inválido.')
+}
+
+const creativePlanSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    objective: { type: 'string' }, formatId: { type: 'string' }, sceneCount: { type: 'number' },
+    audio: { type: 'string' }, budget: { type: 'string' }, hook: { type: 'string' }, cta: { type: 'string' },
+    rationale: { type: 'string' }, confidence: { type: 'number' }, environment: { type: 'string' }, action: { type: 'string' },
+    visualApproach: { type: 'object', additionalProperties: false, properties: { style: { type: 'string' }, lighting: { type: 'string' }, camera: { type: 'string' }, imageIdeal: { type: 'string' } }, required: ['style','lighting','camera','imageIdeal'] },
+    analysis: { type: 'object', additionalProperties: false, properties: { problem: { type: 'string' }, benefits: { type: 'array', items: { type: 'string' } }, audience: { type: 'string' }, naturalEnvironment: { type: 'string' }, idealApproach: { type: 'string' }, demonstrations: { type: 'array', items: { type: 'string' } } }, required: ['problem','benefits','audience','naturalEnvironment','idealApproach','demonstrations'] },
+  },
+  required: ['objective','formatId','sceneCount','audio','budget','hook','cta','rationale','confidence','environment','action','visualApproach','analysis'],
 }
 
 function cleanPlan(plan, fallback) {
@@ -112,6 +144,7 @@ export async function generateCreativePlan({ product, model, objective, localPla
     body: JSON.stringify({
       model: textModel || process.env.OPENAI_TEXT_MODEL || DEFAULT_TEXT_MODEL,
       input: prompt,
+      text: { format: { type: 'json_schema', name: 'creative_plan', strict: true, schema: creativePlanSchema } },
       max_output_tokens: 1400,
     }),
   })

@@ -93,15 +93,24 @@ async function callOpenAI({ input, tools = [] } = {}) {
 }
 
 function buildInput(product, query = '') {
+  const image = String(product?.image || '')
+  const safeProduct = { ...product }
+  if (safeProduct.image?.startsWith('data:')) safeProduct.image = '[imagem enviada como entrada visual]'
+  const content = [{
+    type: 'input_text',
+    text: `Consulta: ${query || 'produto'}\nProduto disponível:\n${JSON.stringify(safeProduct).slice(0, 12000)}\n\nPesquise a web quando isso ajudar a confirmar nome, categoria, página, preço e sinais de mercado. Se houver imagem, use-a para identificar visualmente o produto. Para score, use evidências encontradas e explicite no rationale quando algum sinal estiver apenas estimado.`,
+  }]
+  if (/^data:image\/(png|jpeg|webp);base64,/i.test(image)) {
+    content.push({ type: 'input_image', image_url: image })
+  } else if (/^https:\/\//i.test(image)) {
+    try {
+      const hostname = new URL(image).hostname.toLowerCase()
+      if (hostname !== 'localhost' && !hostname.endsWith('.local')) content.push({ type: 'input_image', image_url: image })
+    } catch {}
+  }
   return [
-    {
-      role: 'system',
-      content: `Você é o analista de produtos do Achados em 1 Min. Faça uma análise comercial para criação de conteúdo de curto formato. Nunca invente preço, vendas, avaliações, disponibilidade ou fatos específicos. Se não houver evidência, deixe o campo vazio/0 e reduza a confiança. O score deve refletir evidência real e potencial de conteúdo, não um número padrão. Priorize produtos demonstráveis em vídeo, com benefício claro, problema claro, intenção de compra e possibilidade de diferenciação. Retorne apenas o JSON solicitado.`,
-    },
-    {
-      role: 'user',
-      content: `Consulta: ${query || 'produto'}\nProduto disponível:\n${JSON.stringify(product || {}).slice(0, 12000)}\n\nPesquise a web quando isso ajudar a confirmar nome, categoria, página, preço e sinais de mercado. Para score, use evidências encontradas e explicite no rationale quando algum sinal estiver apenas estimado.`,
-    },
+    { role: 'system', content: `Você é o analista de produtos do Achados em 1 Min. Faça uma análise comercial para criação de conteúdo de curto formato. Nunca invente preço, vendas, avaliações, disponibilidade ou fatos específicos. Se não houver evidência, deixe o campo vazio/0 e reduza a confiança. O score deve refletir evidência real e potencial de conteúdo, não um número padrão. Priorize produtos demonstráveis em vídeo, com benefício claro, problema claro, intenção de compra e possibilidade de diferenciação. Retorne apenas o JSON solicitado.` },
+    { role: 'user', content },
   ]
 }
 

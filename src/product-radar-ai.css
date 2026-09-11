@@ -64,3 +64,5 @@
 .copy-notice{display:inline-flex;align-items:center;align-self:center;padding:7px 9px;border-radius:8px;background:#17311f;color:#b7ff35;font-size:12px;font-weight:800}
 @media(max-width:900px){.product-radar-manager .discovery-source-grid{grid-template-columns:1fr 1fr!important}.product-radar-manager .discovery-controls{grid-template-columns:1fr 1fr!important}.product-radar-manager .discovery-controls label:first-child{grid-column:1/-1}}
 @media(max-width:640px){.product-radar-manager .discovery-source-grid,.product-radar-manager .discovery-controls{grid-template-columns:1fr!important}.product-radar-manager .discovery-controls label:first-child{grid-column:auto}.product-radar-manager .discovery-result-card{grid-template-columns:1fr!important}}
+
+.discovery-result-image img{object-fit:contain;background:#0b1410;display:block}

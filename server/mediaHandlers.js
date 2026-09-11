@@ -304,45 +304,70 @@ async function loadGenerationReferences(concept) {
 
 async function generateOpenAiImageWithReferences(concept, env, references) {
   const apiKey = env.OPENAI_API_KEY
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
+  const imageModel = env.OPENAI_REFERENCE_IMAGE_MODEL || env.OPENAI_IMAGE_MODEL || 'gpt-image-2'
+  const prompt = `${concept.prompt}
+
+Use as referências visuais. Preserve com máxima fidelidade a identidade visual do produto e, quando houver referência de modelo, preserve os traços gerais da pessoa. Varie apenas cenário, roupa, pose, iluminação e enquadramento conforme o conceito. Não adicione molduras, bordas ou fundos brancos artificiais.`
+  let directError = null
+
   try {
-    const imageModel = env.OPENAI_REFERENCE_IMAGE_MODEL || env.OPENAI_IMAGE_MODEL || 'gpt-image-2'
-    const content = [{ type: 'input_text', text: `${concept.prompt}\n\nUse as referências visuais: preserve a identidade visual do produto e, quando houver referência de modelo, preserve traços gerais de identidade e naturalidade. Varie cenário, roupa, pose e enquadramento conforme o conceito.` }]
-    for (const reference of references.slice(0, 3)) {
-      content.push({ type: 'input_image', image_url: `data:${reference.mimeType};base64,${reference.data}` })
-    }
-    const response = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: env.OPENAI_IMAGE_REASONING_MODEL || 'gpt-5.6-luna',
-        input: [{ role: 'user', content }],
-        tools: [{ type: 'image_generation', model: imageModel, action: 'generate', size: getImageSize(env), quality: 'medium', output_format: 'png' }],
-      }),
-      signal: controller.signal,
+    const form = new FormData()
+    form.append('model', imageModel)
+    form.append('prompt', prompt.slice(0, 32000))
+    form.append('size', getImageSize(env))
+    form.append('quality', 'medium')
+    form.append('output_format', 'png')
+    references.slice(0, 3).forEach((reference, index) => {
+      form.append('image[]', new Blob([reference.bytes], { type: reference.mimeType }), `reference-${index + 1}.${reference.mimeType === 'image/jpeg' ? 'jpg' : reference.mimeType === 'image/webp' ? 'webp' : 'png'}`)
     })
-    const text = await response.text()
-    const data = parseJsonSafely(text)
-    if (!response.ok) {
-      const error = new Error(createFriendlyProviderError({ provider: 'OpenAI Images', status: response.status, body: data, fallbackMessage: 'Não foi possível gerar a imagem com as referências.' }))
-      error.status = response.status
-      error.code = 'OPENAI_REFERENCE_IMAGE_FAILED'
-      error.requestId = response.headers.get('x-request-id') || ''
-      throw error
-    }
-    const imageCall = (Array.isArray(data?.output) ? data.output : []).find(item => item?.type === 'image_generation_call' && item?.result)
-    const image = buildImageResponse(concept, { b64_json: imageCall?.result }, imageModel)
-    if (!image.imageData) throw new Error('A OpenAI não retornou uma imagem válida para as referências.')
-    return image
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
+    try {
+      const response = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form, signal: controller.signal })
+      const text = await response.text()
+      const data = parseJsonSafely(text)
+      if (!response.ok) {
+        directError = new Error(createFriendlyProviderError({ provider: 'OpenAI Images', status: response.status, body: data, fallbackMessage: 'Não foi possível editar a imagem com as referências.' }))
+        directError.status = response.status
+        directError.code = 'OPENAI_REFERENCE_IMAGE_EDIT_FAILED'
+        directError.requestId = response.headers.get('x-request-id') || ''
+      } else {
+        const item = data?.data?.[0]
+        const image = buildImageResponse(concept, item, imageModel)
+        if (image.imageData || image.imageUrl) return image
+        directError = new Error('A OpenAI não retornou uma imagem válida para as referências.')
+      }
+    } finally { clearTimeout(timeoutId) }
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('OpenAI Images: tempo limite excedido ao gerar a imagem com referências.', { cause: error })
+    directError = error.name === 'AbortError' ? new Error('OpenAI Images: tempo limite excedido ao editar a imagem.', { cause: error }) : error
+  }
+
+  try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
+    try {
+      const content = [{ type: 'input_text', text: prompt }]
+      for (const reference of references.slice(0, 3)) content.push({ type: 'input_image', image_url: `data:${reference.mimeType};base64,${reference.data}` })
+      const response = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: env.OPENAI_IMAGE_REASONING_MODEL || 'gpt-5.6-luna', input: [{ role: 'user', content }], tools: [{ type: 'image_generation', model: imageModel, action: 'edit', size: getImageSize(env), quality: 'medium', output_format: 'png' }] }), signal: controller.signal })
+      const text = await response.text()
+      const data = parseJsonSafely(text)
+      if (!response.ok) {
+        const error = new Error(createFriendlyProviderError({ provider: 'OpenAI Images', status: response.status, body: data, fallbackMessage: directError?.message || 'Não foi possível gerar a imagem com as referências.' }))
+        error.status = response.status
+        error.code = 'OPENAI_REFERENCE_IMAGE_FAILED'
+        error.requestId = response.headers.get('x-request-id') || ''
+        throw error
+      }
+      const imageCall = (Array.isArray(data?.output) ? data.output : []).find(item => item?.type === 'image_generation_call' && item?.result)
+      const image = buildImageResponse(concept, { b64_json: imageCall?.result }, imageModel)
+      if (!image.imageData) throw new Error('A OpenAI não retornou uma imagem válida para as referências.')
+      return image
+    } finally { clearTimeout(timeoutId) }
+  } catch (error) {
+    if (directError?.requestId) throw new Error(`${error.message || directError.message} (request ${directError.requestId})`, { cause: error })
     throw error
-  } finally {
-    clearTimeout(timeoutId)
   }
 }
-
 
 function normalizeMimeType(value = '') {
   const normalized = String(value || '').toLowerCase()
