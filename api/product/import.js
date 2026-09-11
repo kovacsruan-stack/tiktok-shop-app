@@ -1,21 +1,20 @@
 import { extractTikTokProduct } from '../../server/productImport.js'
 import { isTikTokShopUrl } from '../../src/services/productSources/tiktokShopUrl.js'
-import { authenticateRequest } from '../../server/security.js'
+import { authorizeServerless, readJsonRequest } from '../../server/serverlessSecurity.js'
 
 function jsonResponse(payload, status = 200) {
   return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
 export async function POST(request) {
-  const auth = authenticateRequest({ headers: Object.fromEntries(request.headers.entries()), socket: { remoteAddress: 'serverless' } })
+  const auth = authorizeServerless(request, '/api/product/import')
   if (!auth.ok) return jsonResponse({ ok: false, error: { code: auth.code, message: auth.message, retryable: false } }, auth.status)
 
   try {
-    const body = await request.json()
+    const body = await readJsonRequest(request)
     if (!body?.url) {
       return jsonResponse({ ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } }, 400)
     }
-
     if (!isTikTokShopUrl(body.url)) {
       return jsonResponse({ ok: false, error: { code: 'UNSUPPORTED_PRODUCT_SOURCE', message: 'Este link não é de um produto TikTok Shop compatível.', provider: 'product-import', retryable: false } }, 400)
     }

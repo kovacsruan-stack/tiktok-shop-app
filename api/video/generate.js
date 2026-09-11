@@ -1,20 +1,16 @@
 import { handleVideoGeneration, handleVideoStatus } from '../../server/mediaHandlers.js'
-import { authenticateRequest } from '../../server/security.js'
+import { authorizeServerless, readJsonRequest } from '../../server/serverlessSecurity.js'
 
 function jsonResponse(payload, status = 200) {
   return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
-function authorize(request) {
-  return authenticateRequest({ headers: Object.fromEntries(request.headers.entries()), socket: { remoteAddress: 'serverless' } })
-}
-
 export async function POST(request) {
-  const auth = authorize(request)
+  const auth = authorizeServerless(request, '/api/video/generate')
   if (!auth.ok) return jsonResponse({ ok: false, error: { code: auth.code, message: auth.message, retryable: false } }, auth.status)
 
   try {
-    const body = await request.json()
+    const body = await readJsonRequest(request)
     const result = await handleVideoGeneration(body, process.env)
     return jsonResponse(result.payload, result.status)
   } catch (error) {
@@ -23,7 +19,7 @@ export async function POST(request) {
 }
 
 export async function GET(request) {
-  const auth = authorize(request)
+  const auth = authorizeServerless(request, '/api/video/generate')
   if (!auth.ok) return jsonResponse({ ok: false, error: { code: auth.code, message: auth.message, retryable: false } }, auth.status)
 
   try {
