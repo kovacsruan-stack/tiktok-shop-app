@@ -40,3 +40,18 @@
 - `828ec2a3d7fff40770aa270912e64e27dbb99347`
 - `3f9adec7741c3032734b82ef99cb7cf3bbfcec59`
 - `64ebed8b3a1dc8ef333f0058505e3636c09a317a`
+
+## 2026-09-11 — ContentProject
+
+- Criada `src/data/contentProject.js` como entidade central da criação.
+- O agregado conecta produto, análise, estratégia, modelo, conceito, imagem, storyboard, vídeo, copy, campanha e resultados.
+- Adicionados `status`, `currentStage`, `timeline`, `createdAt` e `updatedAt`.
+- `src/data/contentLibrary.js` passou a anexar `projectId` e `project` aos conteúdos salvos, mantendo compatibilidade com a biblioteca existente.
+- Criados testes em `src/data/contentProject.test.js` para validar o agregado e a etapa atual.
+
+**Commits:**
+- `98a414fccd70ed13d9381dbbeda46568497dff80`
+- `bc0b6f67f2e81a08ba53d8978a9bfe68ed78ccad`
+- `afe923072753bbac8a1f1171ba2307e7d3ce7613`
+
+**Próximo passo:** Quality Gate obrigatório antes da geração de vídeo.
