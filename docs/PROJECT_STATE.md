@@ -101,4 +101,31 @@ A carteira foi corrigida para que **saldo e créditos acompanhem o custo das API
 - `377552e2027face4235140da3ae7247e72227143` — layout dos gastos em USD.
 - `ada621bd0069f8ba1ff3327135b98f05f8a61a32` — central de custos passou a diferenciar gasto dos providers e limite interno.
 
-**Próximo passo:** conectar o débito de créditos a uma autorização prévia de cada ação, para impedir que uma chamada de API seja iniciada quando o saldo interno não cobrir o custo estimado. Depois, implementar persistência server-side e pagamento real.
+## Registro de mudanças recentes — 11/09/2026 — Medição real e arquitetura alvo
+
+### Uso real da OpenAI
+
+`server/aiBrain.js` passou a preservar `input_tokens`, `output_tokens`, `total_tokens`, tokens em cache, `requestId` e modelo nas respostas da camada central. O cliente `src/services/aiBrain.js` usa esses valores para registrar o custo efetivamente observado da chamada, em vez de sempre usar a estimativa fixa de tokens.
+
+Isso melhora a precisão do centro de custos, mas não substitui a reconciliação com o Usage Dashboard da OpenAI. A própria OpenAI informa que o uso pode ser consultado tanto no dashboard quanto nos campos de uso das respostas. citeturn0search6
+
+### Google Video
+
+`src/services/videoProvider.js` passou a registrar o consumo do Google Video após uma geração concluída, com duração, modelo, resolução e interaction ID. Como a tarifa final pode variar conforme modelo, resolução e áudio, esse registro permanece marcado como **estimado** até que o provider retorne informação de custo suficiente.
+
+### Arquitetura consolidada
+
+`docs/ARCHITECTURE.md` foi ampliado com o fluxo Produto → Verificação → Oportunidade → Modelo → Direção criativa → Visual → Quality Gate → Copy/Roteiro → Vídeo → Resultado → Aprendizado.
+
+`docs/DATA_MODEL.md` define o modelo futuro para persistência server-side, incluindo produtos, modelos, projetos de conteúdo, assets, uso de API, ledger de créditos, resultados e aprendizados.
+
+O Render documenta que o filesystem padrão dos serviços é efêmero e recomenda datastores como Postgres ou Key Value para dados persistentes. citeturn0search2turn0search4
+
+**Commits desta etapa:**
+- `1dfc22aa96e9529d9f57e43ab1cb3bdf0ba1e6b3` — uso real das respostas OpenAI.
+- `83b87dee933495ffc6486194c35ed9c9e2ed60c8` — medição real no centro de custos.
+- `8127ae23c6402a88fb5d7fbe8cf6bed047842c25` — consumo estimado do Google Video.
+- `828ec2a3d7fff40770aa270912e64e27dbb99347` — arquitetura consolidada.
+- `3f9adec7741c3032734b82ef99cb7cf3bbfcec59` — modelo de dados alvo.
+
+**Próximos passos:** consolidar o fluxo de criação em um `ContentProject`, adicionar Quality Gate obrigatório antes do vídeo, migrar dados de negócio/ledger para persistência server-side e somente depois conectar pagamento real. A cobrança deve evoluir para reserva → execução → captura do custo real → ajuste/devolução.
