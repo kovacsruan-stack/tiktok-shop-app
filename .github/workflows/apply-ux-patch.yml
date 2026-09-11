@@ -23,14 +23,10 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Apply UX and audit patches
+      - name: Normalize current source and apply stable visual fixes
         run: |
-          python scripts/patch_ux.py
-          python scripts/patch_ui_feedback.py
-          python scripts/patch_final_ux.py
-          python scripts/patch_audit_final.py
+          python scripts/cleanup_current_source.py
           python scripts/patch_visual_stability.py
-          python scripts/patch_ai_dependency.py
 
       - name: Commit patched source
         run: |
@@ -41,6 +37,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/patch_visual_stability.py
-          git commit -m "fix: complete visual stability and storyboard recovery"
+          git add scripts/cleanup_current_source.py scripts/patch_visual_stability.py
+          git commit -m "fix: normalize source and stabilize visual workflow"
           git push
