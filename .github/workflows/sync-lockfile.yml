@@ -43,7 +43,9 @@ jobs:
               text = text.replace(marker, "  onOpenRadar,\n  onSelectProduct,\n}) {\n  const product = selectedProduct", 1)
 
           old_required = "    return <ProductRequiredState title=\"Nenhum produto selecionado\" description=\"O fluxo de criação precisa começar no Radar para preservar o mesmo produto até o storyboard.\" onOpenRadar={onOpenRadar} />"
-          text = text.replace(old_required, "    return <ProductManager embedded onSelectProduct={onSelectProduct} />", 1)
+          new_required = "    return <section className=\"panel creation-start\"><div><span className=\"eyebrow\">CRIAR CONTEÚDO</span><h2>Comece escolhendo um produto</h2><p>O produto é escolhido na área Produtos. Depois disso, você volta para cá e continua o fluxo de estratégia, imagens, storyboard e vídeo.</p></div><button className=\"primary\" onClick={onOpenRadar} type=\"button\"><Search size={16} /> Abrir Produtos <ChevronRight size={16} /></button></section>"
+          text = text.replace(old_required, new_required, 1)
+
           text = re.sub(r"radar: <Radar[\s\S]*?\n    campanhas:", "radar: <ProductManager embedded onSelectProduct={selectProduct} />,\n    campanhas:", text, count=1)
 
           campaigns_line = next((line for line in text.splitlines() if line.strip().startswith('campanhas: <Campaigns ')), '')
@@ -55,21 +57,35 @@ jobs:
         : <button className=\"primary\" onClick={onOpenRadar} type=\"button\"><Zap size={17} /> Encontrar produto</button>}"""
           text = text.replace(old_header_cta, '')
 
-          text = text.replace('<strong>Encontrar produto</strong>\n        <span>Explore oportunidades com dados de teste e justificativa da IA.</span>', '<strong>Cadastrar produto</strong>\n        <span>Adicione um produto por link, busca ou cadastro manual.</span>')
-          text = text.replace('<strong>Escolher produto</strong>\n          <span>Entre no workspace depois de selecionar um produto.</span>', '<strong>Catálogo de produtos</strong>\n          <span>Veja os produtos já salvos e escolha qual vai virar conteúdo.</span>')
+          dashboard_start = text.find('function Dashboard(')
+          dashboard_end = text.find('function Radar(', dashboard_start)
+          dashboard_block = text[dashboard_start:dashboard_end]
+          dashboard_block = dashboard_block.replace('  onOpenCreation,\n', '')
+          text = text[:dashboard_start] + dashboard_block + text[dashboard_end:]
+
+          old_first_card = """      <button className=\"home-action-card\" onClick={onOpenRadar} type=\"button\">
+        <Search />
+        <strong>Encontrar produto</strong>
+        <span>Explore oportunidades com dados de teste e justificativa da IA.</span>
+      </button>
+      <button className=\"home-action-card\" onClick={onOpenCreation} type=\"button\">
+        <Sparkles />
+          <strong>Escolher produto</strong>
+          <span>Entre no workspace depois de selecionar um produto.</span>
+      </button>"""
+          new_first_card = """      <button className=\"home-action-card\" onClick={onOpenRadar} type=\"button\">
+        <Package />
+        <strong>Produtos</strong>
+        <span>Cadastre, importe, pesquise e escolha produtos para iniciar uma criação.</span>
+      </button>"""
+          text = text.replace(old_first_card, new_first_card, 1)
 
           old_settings = "configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />"
           new_settings = "configuracoes: <SettingsPage workspace={workspace} providers={providers} products={productsList} modelBases={models} creationModes={creationModes} objectiveOptions={objectiveOptions} formats={formats} creationMode={creationMode} contentObjective={contentObjective} selectedFormat={selectedFormat} onChangeCreationMode={setCreationMode} onChangeObjective={setContentObjective} onChangeFormat={setSelectedFormat} onSaveProvider={saveProvider} onRemoveProvider={removeProvider} />"
           text = text.replace(old_settings, new_settings)
 
           text = text.replace("function Results({ savedContents, onUpdateContent }) {", "function Results({ savedContents, onUpdateContent, onOpenContents }) {")
-          old_results_empty = "<section className=\"panel learning\"><div className=\"panel-heading\"><div><span className=\"eyebrow\">CREATIVE RECOMMENDER</span><h2>Próxima recomendação</h2></div><Sparkles /></div>"
-          new_results_empty = "<section className=\"panel learning\"><div className=\"panel-heading\"><div><span className=\"eyebrow\">CREATIVE RECOMMENDER</span><h2>Próxima recomendação</h2></div><Sparkles /></div>"
-          text = text.replace(old_results_empty, new_results_empty)
 
-          marker = "</section></div>\n}\n\nfunction conceptsLength(plan)"
-          replacement = "</section></div>\n}\n\nfunction conceptsLength(plan)"
-          # Keep the existing Results implementation intact; the explicit empty-state panel is injected below if no content exists.
           results_match = re.search(r"function Results\([\s\S]*?\n}\n\nfunction conceptsLength", text)
           if results_match:
               results_fn = results_match.group(0)
@@ -108,5 +124,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx
-          git commit -m "fix: finish settings and results UX"
+          git commit -m "fix: separate products and creation flows"
           git push
