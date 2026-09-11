@@ -68,4 +68,4 @@ if "['/api/ai/product'" not in sec:
     sec = sec.replace("  ['/api/providers/test', 20],\n", "  ['/api/providers/test', 20],\n  ['/api/ai/product', 20],\n  ['/api/ai/creative', 20],\n  ['/api/ai/model', 20],\n  ['/api/ai/quality', 10],\n  ['/api/ai/copy', 20],\n  ['/api/ai/video-script', 20],\n  ['/api/ai/performance', 10],\n  ['/api/ai/copilot', 30],\n  ['/api/ai/knowledge', 20],\n")
     security.write_text(sec)
 
-print('AI brain server integration applied')
+print('AI brain server integration applied - trigger 2')
