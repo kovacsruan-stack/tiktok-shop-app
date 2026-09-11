@@ -42,7 +42,7 @@ function ProductResult({ product, onSave }) {
 
 export default function ProductManager({ embedded = false, onSelectProduct }) {
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState('discover')
+  const [mode, setMode] = useState('catalog')
   const [url, setUrl] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [products, setProducts] = useState(readProducts)
@@ -65,6 +65,20 @@ export default function ProductManager({ embedded = false, onSelectProduct }) {
     window.addEventListener('storage', refresh)
     return () => { window.removeEventListener('achados-products-updated', refresh); window.removeEventListener('storage', refresh) }
   }, [])
+
+  useEffect(() => {
+    if (embedded) return undefined
+    const openProductsFromNavigation = event => {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target?.closest('.nav-item:nth-child(2)')) return
+      event.preventDefault()
+      event.stopPropagation()
+      setMode('catalog')
+      setOpen(true)
+    }
+    document.addEventListener('click', openProductsFromNavigation, true)
+    return () => document.removeEventListener('click', openProductsFromNavigation, true)
+  }, [embedded])
 
   const updateForm = (key, value) => setForm(current => ({ ...current, [key]: value }))
   const handleImage = async event => {
@@ -104,6 +118,7 @@ export default function ProductManager({ embedded = false, onSelectProduct }) {
       }
       addProduct(result.product)
       setUrl('')
+      setMode('catalog')
     } catch (error) { setStatus(error.message || 'Erro ao importar produto.') } finally { setLoading(false) }
   }
   const handleManualSave = () => {
@@ -135,21 +150,27 @@ export default function ProductManager({ embedded = false, onSelectProduct }) {
       return
     }
     setOpen(false)
+    window.setTimeout(() => {
+      const radarButton = document.querySelector('.nav-item:nth-child(2)')
+      radarButton?.click()
+      window.setTimeout(() => {
+        const cards = [...document.querySelectorAll('.opportunity-card')]
+        const card = cards.find(item => item.textContent?.includes(normalized.name))
+        const selectButton = card?.querySelector('.opportunity-actions .primary')
+        if (selectButton) selectButton.click()
+      }, 250)
+    }, 50)
   }
 
   const content = <div className={embedded ? 'products-library' : 'product-manager product-radar-manager'}>
-    <div className="product-manager-header"><div><span className="eyebrow">PRODUTOS</span><h2>{embedded ? 'Seu catálogo de produtos' : 'Achar produtos'}</h2><p>Produtos encontrados e salvos ficam aqui. Escolha um produto para iniciar a criação.</p></div>{!embedded && <button className="icon-button" onClick={() => setOpen(false)} type="button" aria-label="Fechar"><X size={19} /></button>}</div>
-    <div className="product-manager-tabs">
-      <button className={mode === 'catalog' ? 'filter active' : 'filter'} onClick={() => setMode('catalog')} type="button"><Package size={15} /> Produtos salvos <span>{products.length}</span></button>
-      <button className={mode === 'discover' ? 'filter active' : 'filter'} onClick={() => setMode('discover')} type="button"><Sparkles size={15} /> Procurar com IA</button>
-      <button className={mode === 'link' ? 'filter active' : 'filter'} onClick={() => setMode('link')} type="button"><Link size={15} /> Por link</button>
-      <button className={mode === 'manual' ? 'filter active' : 'filter'} onClick={() => setMode('manual')} type="button"><Plus size={15} /> Manual</button>
-    </div>
+    <div className="product-manager-header"><div><span className="eyebrow">PRODUTOS</span><h2>{embedded ? 'Seu catálogo de produtos' : 'Achar produtos'}</h2><p>Todos os produtos salvos ficam aqui. Pesquise, importe ou cadastre manualmente e depois escolha qual produto vai para a criação.</p></div>{!embedded && <button className="icon-button" onClick={() => setOpen(false)} type="button" aria-label="Fechar"><X size={19} /></button>}</div>
+    <div className="products-top-actions"><button className="primary" onClick={() => setMode('discover')} type="button"><Sparkles size={16} /> Procurar produtos com IA</button><button className="secondary" onClick={() => setMode('link')} type="button"><Link size={16} /> Cadastrar por link</button><button className="secondary" onClick={() => setMode('manual')} type="button"><Plus size={16} /> Cadastrar manualmente</button></div>
 
     {mode === 'catalog' && <section className="products-catalog-panel">
+      <div className="section-head"><div><span className="eyebrow">CATÁLOGO DE PRODUTOS</span><h3>Produtos salvos</h3><p>Filtre e selecione qualquer produto que já foi procurado ou cadastrado.</p></div><button className="primary" onClick={() => setMode('discover')} type="button"><Sparkles size={15} /> Procurar e adicionar mais</button></div>
       <div className="products-catalog-toolbar"><label className="search"><Search size={16} /><input value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)} placeholder="Buscar nos produtos salvos..." /></label><label>Categoria<select value={catalogCategory} onChange={event => setCatalogCategory(event.target.value)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label><label>Fonte<select value={catalogSource} onChange={event => setCatalogSource(event.target.value)}><option>Todos</option>{[...new Set(products.map(item => item.sourceLabel).filter(Boolean))].map(item => <option key={item}>{item}</option>)}</select></label><label>Ordenar<select value={catalogSort} onChange={event => setCatalogSort(event.target.value)}><option value="recent">Mais recentes</option><option value="score">Melhor score</option><option value="name">Nome</option></select></label></div>
-      <div className="products-catalog-summary"><strong>{filteredCatalog.length} produto(s) exibido(s)</strong><button className="primary" onClick={() => setMode('discover')} type="button"><Sparkles size={15} /> Procurar e adicionar mais</button></div>
-      {filteredCatalog.length ? <div className="products-catalog-grid">{filteredCatalog.map(product => <article className="saved-product-card" key={product.id}><div className="saved-product-image">{product.image ? <img src={product.image} alt={product.name} /> : <Package size={34} />}<span>{product.sourceLabel || 'PRODUTO'}</span></div><div className="saved-product-body"><div className="saved-product-meta"><span>{product.category}</span>{product.price != null && <strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong>}</div><h3>{product.name}</h3><p>{product.description || 'Sem descrição cadastrada.'}</p><div className="saved-product-score"><strong>{product.opportunityScore?.score ?? product.opportunity ?? 0}</strong><span>Opportunity Score</span></div><div className="saved-product-actions"><button className="primary" onClick={() => useProduct(product)} type="button"><Check size={15} /> Usar na criação</button><button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`}><Trash2 size={16} /></button></div></div></article>)}</div> : <div className="product-manager-empty"><Package size={30} /><strong>Nenhum produto encontrado nos filtros.</strong><span>Procure novos produtos ou ajuste os filtros.</span></div>}
+      <div className="products-catalog-summary"><strong>{filteredCatalog.length} produto(s) salvo(s)</strong><span>Os produtos permanecem no catálogo mesmo depois de atualizar a página.</span></div>
+      {filteredCatalog.length ? <div className="products-catalog-grid">{filteredCatalog.map(product => <article className="saved-product-card" key={product.id}><div className="saved-product-image">{product.image ? <img src={product.image} alt={product.name} /> : <Package size={34} />}<span>{product.sourceLabel || 'PRODUTO'}</span></div><div className="saved-product-body"><div className="saved-product-meta"><span>{product.category}</span>{product.price != null && <strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong>}</div><h3>{product.name}</h3><p>{product.description || 'Sem descrição cadastrada.'}</p><div className="saved-product-score"><strong>{product.opportunityScore?.score ?? product.opportunity ?? 0}</strong><span>Opportunity Score</span></div><div className="saved-product-actions"><button className="primary" onClick={() => useProduct(product)} type="button"><Check size={15} /> Usar na criação</button><button className="danger-icon" onClick={() => removeProduct(product.id)} type="button" aria-label={`Excluir ${product.name}`}><Trash2 size={16} /></button></div></div></article>)}</div> : <div className="product-manager-empty"><Package size={30} /><strong>Nenhum produto salvo encontrado.</strong><span>Use uma das opções acima para cadastrar ou procurar produtos.</span></div>}
     </section>}
 
     {mode === 'discover' && <section className="discovery-panel"><div className="discovery-source-grid">{discoverySourceOptions.map(source => <label className={selectedSources.includes(source.id) ? 'discovery-source active' : 'discovery-source'} key={source.id}><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={() => toggleSource(source.id)} /><span><strong>{source.label}</strong><small>{source.description}</small></span></label>)}</div><div className="discovery-controls"><label>O que procurar<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Ex.: produto viral para casa" onKeyDown={event => { if (event.key === 'Enter') runDiscovery() }} /></label><label>Categoria<select value={category} onChange={event => setCategory(event.target.value)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label><label>Quantidade<select value={limit} onChange={event => setLimit(Number(event.target.value))}><option value="5">5</option><option value="8">8</option><option value="12">12</option></select></label></div><button className="primary full" onClick={runDiscovery} disabled={loading} type="button"><Search size={16} /> {loading ? 'Pesquisando...' : 'Procurar oportunidades'}</button><div className="discovery-priority"><ImagePlus size={17} /><span><strong>Prioridade: imagem real</strong> Produtos sem imagem confiável ficam fora do ranking principal.</span></div>{results.length > 0 && <div className="discovery-results"><div className="product-manager-list-header"><strong>Resultados encontrados</strong><span>{results.length}</span></div>{results.map(product => <ProductResult key={product.id} product={product} onSave={addProduct} />)}</div>}</section>}
@@ -159,5 +180,5 @@ export default function ProductManager({ embedded = false, onSelectProduct }) {
   </div>
 
   if (embedded) return content
-  return <><button className="product-manager-fab" onClick={() => { setMode('catalog'); setOpen(true) }} type="button" aria-label="Abrir produtos"><Package size={17} /> <span>Produtos</span></button>{open && <div className="product-manager-backdrop" onClick={() => setOpen(false)}><aside onClick={event => event.stopPropagation()}>{content}</aside></div>}</>
+  return <><button className="product-manager-fab" onClick={() => { setMode('catalog'); setOpen(true) }} type="button" aria-label="Abrir produtos"><Package size={17} /> <span>Produtos</span></button>{open && <div className="product-manager-backdrop product-manager-fullscreen" onClick={() => setOpen(false)}><aside onClick={event => event.stopPropagation()}>{content}</aside></div>}</>
 }
