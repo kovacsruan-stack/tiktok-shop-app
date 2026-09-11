@@ -4,12 +4,20 @@ import { discoverProducts } from '../../server/discoveryEngine.js'
 import { getProviderSecret, isSupportedProvider, listProviderSecrets, removeProviderSecret, saveProviderSecret } from '../../server/providerSecrets.js'
 
 function jsonResponse(status, payload) {
-  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept' } })
 }
 
 async function buildRuntimeEnv() {
   const [openaiKey, googleKey] = await Promise.all([getProviderSecret('openai'), getProviderSecret('google')])
   return { ...process.env, OPENAI_API_KEY: openaiKey || process.env.OPENAI_API_KEY || '', GEMINI_API_KEY: googleKey || process.env.GEMINI_API_KEY || '', IMAGE_PROVIDER: openaiKey ? 'api' : (process.env.IMAGE_PROVIDER || 'mock'), VIDEO_PROVIDER: googleKey ? 'api' : (process.env.VIDEO_PROVIDER || 'mock') }
+}
+
+function providerFailure(providerId, status, providerMessage = '') {
+  if (status === 401) return providerId === 'openai' ? 'A OpenAI API Key foi rejeitada (401). Verifique se a chave continua ativa.' : 'A chave do Google Gemini foi rejeitada (401). Verifique se a chave continua ativa.'
+  if (status === 403) return providerId === 'openai' ? 'A OpenAI recusou a solicitação (403). Verifique permissões e acesso à API.' : 'O Google Gemini recusou a solicitação (403). Verifique as restrições da chave e o projeto.'
+  if (status === 429) return providerId === 'openai' ? 'A OpenAI respondeu 429. A chave pode estar sem quota ou ter atingido um limite.' : 'O Google Gemini respondeu 429. A chave pode ter atingido o limite de uso.'
+  if (providerMessage) return `${providerId === 'openai' ? 'OpenAI' : 'Google Gemini'}: ${providerMessage}`
+  return `O provider respondeu HTTP ${status}.`
 }
 
 async function readProviderResponse(response) {
@@ -21,14 +29,6 @@ async function readProviderResponse(response) {
   } catch {
     return { message: text.slice(0, 300) }
   }
-}
-
-function providerFailure(providerId, status, providerMessage = '') {
-  if (status === 401) return providerId === 'openai' ? 'A OpenAI API Key foi rejeitada (401). Verifique se a chave continua ativa.' : 'A chave do Google Gemini foi rejeitada (401). Verifique se a chave continua ativa.'
-  if (status === 403) return providerId === 'openai' ? 'A OpenAI recusou a solicitação (403). Verifique permissões e acesso à API.' : 'O Google Gemini recusou a solicitação (403). Verifique as restrições da chave e o projeto.'
-  if (status === 429) return providerId === 'openai' ? 'A OpenAI respondeu 429. A chave pode estar sem quota ou ter atingido um limite.' : 'O Google Gemini respondeu 429. A chave pode ter atingido o limite de uso.'
-  if (providerMessage) return `${providerId === 'openai' ? 'OpenAI' : 'Google Gemini'}: ${providerMessage}`
-  return `O provider respondeu HTTP ${status}.`
 }
 
 async function testProvider(providerId, apiKey) {
@@ -49,6 +49,8 @@ export default async request => {
   const url = new URL(request.url)
   const { pathname } = url
   const method = request.method.toUpperCase()
+  if (method === 'OPTIONS') return jsonResponse(204, {})
+
   const isVideoStatus = method === 'GET' && (pathname === '/api/video/status' || pathname === '/api/video/generate')
   const isMediaPost = method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(pathname)
   const isProductImport = method === 'POST' && pathname === '/api/product/import'
