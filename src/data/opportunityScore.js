@@ -1,4 +1,4 @@
-import { buildProductResearch } from './productResearch'
+import { buildProductResearch } from './productResearch.js'
 
 const scoreDimensions = [
   ['demand', 'Demanda'],
