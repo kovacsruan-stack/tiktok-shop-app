@@ -16,6 +16,7 @@ const MAX_BUCKETS = 5000
 const MAX_BUCKETS = 5000
 const MAX_BUCKETS = 5000
 const MAX_BUCKETS = 5000
+const MAX_BUCKETS = 5000
 
 function configuredToken() {
   return String(process.env.APP_ACCESS_TOKEN || '').trim()
@@ -96,6 +97,13 @@ export function assertSafeExternalUrl(value) {
 
 export function maxRequestBytes() {
   return 20 * 1024 * 1024
+}
+
+export const MAX_IMAGE_CONCEPTS = 3
+export const MAX_IMAGE_PROMPT_LENGTH = 9000
+
+export function isAllowedReferenceMime(value = '') {
+  return ['image/png', 'image/jpeg', 'image/webp'].includes(String(value).toLowerCase())
 }
 
 export const MAX_IMAGE_CONCEPTS = 3
