@@ -70,6 +70,7 @@ const globalImageRules = [
   'ambiente cotidiano coerente com o uso, sem estúdio e sem estética de catálogo',
   'mãos e anatomia naturais quando visíveis, com contato físico plausível com o produto',
   'sem texto inventado, marcas falsas, objetos duplicados ou elementos que não pertençam à cena',
+  'variar deliberadamente roupa, acessórios, ambiente, fundo, iluminação, pose, expressão e enquadramento entre gerações, salvo solicitação explícita de manutenção',
 ]
 
 const globalSilentVideoRules = [
@@ -195,6 +196,34 @@ function clean(value, fallback) {
   return String(value ?? fallback).trim()
 }
 
+function sanitizeModelRules(rules = []) {
+  const blockedPatterns = [
+    /\broupa(s)?\b/i,
+    /\bvestido(s)?\b/i,
+    /\bcamisa(s)?\b/i,
+    /\bblusa(s)?\b/i,
+    /\bshort(s)?\b/i,
+    /\bcalça(s)?\b/i,
+    /\bconjunto(s)?\b/i,
+    /\bacessório(s)?\b/i,
+    /\bambiente(s)?\b/i,
+    /\bcenário(s)?\b/i,
+    /\bfundo(s)?\b/i,
+    /\biluminação\b/i,
+    /\biluminaç(?:ão|ões)\b/i,
+    /\bluz(es)?\b/i,
+    /\benquadramento(s)?\b/i,
+    /\bcâmera(s)?\b/i,
+    /\bpose(s)?\b/i,
+    /\bexpressão(ões)?\b/i,
+  ]
+
+  return (Array.isArray(rules) ? rules : [])
+    .map(rule => clean(rule, ''))
+    .filter(Boolean)
+    .filter(rule => !blockedPatterns.some(pattern => pattern.test(rule)))
+}
+
 export function getVideoStrategy(
   audio = 'silent',
   scenes = 1,
@@ -252,7 +281,10 @@ export function buildVisualPrompt({
     'modelo base',
   )
   const referenceCount = model?.references?.length || 0
-  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
+  const modelRules = sanitizeModelRules(model?.rules)
+  const consistencyRules = modelRules.length
+    ? modelRules.join('; ')
+    : 'preservar identidade visual aprovada sem fixar roupa, ambiente, iluminação, pose ou enquadramento'
 
   const category = clean(
     product?.category,
@@ -262,12 +294,14 @@ export function buildVisualPrompt({
   return [
     'Criar uma imagem vertical 9:16 para conteúdo UGC de descoberta de produto.',
     `Produto: ${productName}. Categoria: ${category}.`,
-    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Regras de consistência: ${consistencyRules}.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Regras de identidade: ${consistencyRules}.`,
+    'IMPORTANTE: preservar somente a identidade visual da modelo. Não copiar roupa, acessórios, cenário, ambiente, fundo, iluminação, pose, expressão, câmera ou enquadramento das referências.',
+    'VARIAÇÃO OBRIGATÓRIA: variar roupa, acessórios, ambiente, fundo, iluminação, pose, expressão e enquadramento conforme a campanha. Nunca tratar esses elementos como parte fixa da identidade.',
     `Cena: ${scene}.`,
     `Formato: ${format.label}. ${format.framing}.`,
     `Ação: ${format.action}.`,
     `Regras visuais: ${globalImageRules.join('; ')}.`,
-    'Ambiente coerente com o uso cotidiano do produto, sem elementos que roubem a atenção.',
+    'Ambiente coerente com o uso cotidiano do produto, escolhido especificamente para esta cena.',
     `Iluminação: ${variant.lighting}. Estilo: ${variant.style}.`,
     'Composição pensada para vídeo posterior: sujeito e produto bem separados do fundo e leitura imediata da ação.',
   ].join(' ')
@@ -303,7 +337,10 @@ export function buildVideoPrompt({
     'modelo base',
   )
   const referenceCount = model?.references?.length || 0
-  const consistencyRules = model?.rules?.length ? model.rules.join('; ') : 'preservar identidade visual aprovada'
+  const modelRules = sanitizeModelRules(model?.rules)
+  const consistencyRules = modelRules.length
+    ? modelRules.join('; ')
+    : 'preservar identidade visual aprovada'
 
   const format =
     formatDirections[formatId] ||
@@ -325,7 +362,7 @@ export function buildVideoPrompt({
 
   return [
     `Criar vídeo vertical ${aspectRatio} de UGC para ${productName}.`,
-    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Formato: ${format.label}. Regras de consistência: ${consistencyRules}.`,
+    `Modelo: ${modelName}. ${referenceCount ? `Usar ${referenceCount} referência(s) visual(is) selecionada(s) quando o provider suportar imagens de referência.` : ''} Formato: ${format.label}. Regras de identidade: ${consistencyRules}.`,
     'A imagem fornecida é a primeira frame e a fonte de verdade visual.',
     `Cena: ${sceneDescription || format.action}.`,
     `Ação: ${movement}.`,
@@ -335,7 +372,7 @@ export function buildVideoPrompt({
     style ? `Estilo visual: ${style}.` : '',
     duration ? `Duração desejada: ${duration}.` : '',
     cameraMotion ? `Movimento de câmera: ${cameraMotion}.` : '',
-    'Preservar produto, identidade, roupa, ambiente, iluminação, perspectiva e composição.',
+    'Preservar produto e identidade da modelo na primeira frame; não usar a roupa, ambiente, iluminação, perspectiva ou composição da referência como regra para futuras cenas.',
     strategy.rules.join('. '),
     speechLine,
     `Áudio: ${strategy.audioDescription}.`,
