@@ -1,0 +1,1 @@
+CSP is not introduced in this change because the frontend dependency graph was not audited for CSP compatibility.
