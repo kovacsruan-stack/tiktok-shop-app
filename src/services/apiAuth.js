@@ -1,0 +1,41 @@
+const STORAGE_KEY = 'achados-em-1-min:access-token'
+
+export function getAppAccessToken() {
+  if (typeof window === 'undefined') return ''
+  try { return window.sessionStorage.getItem(STORAGE_KEY) || '' } catch { return '' }
+}
+
+export function setAppAccessToken(token) {
+  if (typeof window === 'undefined') return
+  try { window.sessionStorage.setItem(STORAGE_KEY, String(token || '').trim()) } catch {}
+}
+
+export function clearAppAccessToken() {
+  if (typeof window === 'undefined') return
+  try { window.sessionStorage.removeItem(STORAGE_KEY) } catch {}
+}
+
+export function installApiAuthInterceptor() {
+  if (typeof window === 'undefined' || window.__achadosApiAuthInstalled) return
+  const originalFetch = window.fetch.bind(window)
+
+  window.fetch = (input, init = {}) => {
+    const rawUrl = typeof input === 'string' ? input : input?.url || ''
+    let isApi = false
+    try {
+      const parsed = new URL(rawUrl, window.location.href)
+      isApi = parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/')
+    } catch {}
+
+    if (!isApi) return originalFetch(input, init)
+
+    const token = getAppAccessToken()
+    if (!token) return originalFetch(input, init)
+
+    const headers = new Headers(init.headers || (typeof input !== 'string' ? input?.headers : undefined))
+    headers.set('Authorization', `Bearer ${token}`)
+    return originalFetch(input, { ...init, headers })
+  }
+
+  window.__achadosApiAuthInstalled = true
+}
