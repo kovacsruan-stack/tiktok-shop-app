@@ -1,6 +1,7 @@
 import { normalizeProduct, productSources } from '../src/data/productDomain.js'
 import { validateTikTokShopUrl, extractTikTokProductId, detectTikTokShopUrlType } from '../src/services/productSources/tiktokShopUrl.js'
 import { extractGenericProduct } from './genericProductImport.js'
+import { fetchExternalText } from './externalTextFetch.js'
 
 const requestTimeoutMs = 15000
 const maxHtmlLength = 4 * 1024 * 1024
@@ -182,8 +183,12 @@ function buildPartialProduct(validation, metadata, providerStatus) {
 async function resolveTikTokUrl(validation, fetchImpl) {
   if (validation.type !== 'short') return validation
   try {
-    const response = await fetchImpl(validation.url, { method: 'GET', redirect: 'follow', headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } })
-    const resolvedUrl = response.url || validation.url
+    const { url: resolvedUrl } = await fetchExternalText(validation.url, {
+      fetchImpl,
+      maxBytes: 256 * 1024,
+      timeoutMs: requestTimeoutMs,
+      headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
+    })
     const productId = extractTikTokProductId(resolvedUrl)
     const resolvedType = detectTikTokShopUrlType(resolvedUrl)
     if (resolvedType === 'product' && productId) return { ...validation, url: resolvedUrl, productId, country: new URL(resolvedUrl).pathname.split('/').filter(Boolean)[0] || '', type: resolvedType, originalUrl: validation.url }
@@ -199,14 +204,19 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
   const warnings = []
   let html = ''
   let providerStatus = 'html'
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), requestTimeoutMs)
   try {
-    const response = await fetchImpl(validation.url, { headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' }, signal: controller.signal, redirect: 'follow' })
-    html = (await response.text()).slice(0, maxHtmlLength)
-    if (!response.ok) { providerStatus = response.status === 401 || response.status === 403 || response.status === 429 ? 'blocked' : 'upstream_error'; warnings.push('A TikTok Shop limitou a leitura automática desta página.') }
-  } catch (error) { providerStatus = error.name === 'AbortError' ? 'timeout' : 'blocked'; warnings.push('A TikTok Shop limitou a leitura automática desta página.') }
-  finally { clearTimeout(timeoutId) }
+    const result = await fetchExternalText(validation.url, {
+      fetchImpl,
+      maxBytes: maxHtmlLength,
+      timeoutMs: requestTimeoutMs,
+      headers: { Accept: 'text/html,application/xhtml+xml,application/json', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/131 Safari/131' },
+    })
+    html = result.text
+    if (!result.response.ok) { providerStatus = result.response.status === 401 || result.response.status === 403 || result.response.status === 429 ? 'blocked' : 'upstream_error'; warnings.push('A TikTok Shop limitou a leitura automática desta página.') }
+  } catch (error) {
+    providerStatus = error.name === 'AbortError' ? 'timeout' : 'blocked'
+    warnings.push('A TikTok Shop limitou a leitura automática desta página.')
+  }
   const jsonLd = readJsonLd(html)
   const pageData = collectPageProductData(html, jsonLd)
   const metadata = { title: readMeta(html, 'og:title') || readMeta(html, 'twitter:title') || '', image: readMeta(html, 'og:image') || readMeta(html, 'twitter:image') || '', description: readMeta(html, 'og:description') || readMeta(html, 'twitter:description') || '', price: readMeta(html, 'product:price:amount') || readMeta(html, 'price'), originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original'), currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency'), resolvedUrl: validation.url, jsonLd, pageData }
