@@ -10,6 +10,7 @@ import { analyzeModelReferences } from './modelAnalysis.js'
 import { generateCreativePlan } from './creativePlan.js'
 import { generateCreativePlan } from './creativePlan.js'
 import { generateCreativePlan } from './creativePlan.js'
+import { generateCreativePlan } from './creativePlan.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
 
 const port = Number(process.env.PORT || 10000)
@@ -137,6 +138,7 @@ const server = http.createServer(async (request, response) => {
   const isCreativePlan = request.method === 'POST' && url.pathname === '/api/creative/plan'
   const isCreativePlan = request.method === 'POST' && url.pathname === '/api/creative/plan'
   const isCreativePlan = request.method === 'POST' && url.pathname === '/api/creative/plan'
+  const isCreativePlan = request.method === 'POST' && url.pathname === '/api/creative/plan'
   const isProviderList = request.method === 'GET' && url.pathname === '/api/providers'
   const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
@@ -183,6 +185,12 @@ const server = http.createServer(async (request, response) => {
     }
 
     const runtimeEnv = await buildRuntimeEnv()
+
+    if (isCreativePlan) {
+      const body = await readJsonBody(request)
+      const result = await generateCreativePlan({ product: body?.product, model: body?.model, objective: body?.objective || 'Vender', localPlan: body?.localPlan || {}, apiKey: runtimeEnv.OPENAI_API_KEY, textModel: runtimeEnv.OPENAI_TEXT_MODEL })
+      return sendJson(response, 200, { ok: true, plan: result })
+    }
 
     if (isCreativePlan) {
       const body = await readJsonBody(request)
