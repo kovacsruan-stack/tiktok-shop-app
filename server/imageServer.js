@@ -7,6 +7,7 @@ import { extractTikTokProduct } from './productImport.js'
 import { discoverProducts } from './discoveryEngine.js'
 import { discoverPublicProducts } from './publicDiscovery.js'
 import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
+import { analyzeModelReferences } from './modelAnalysis.js'
 
 const port = Number(process.env.PORT || 10000)
 const __filename = fileURLToPath(import.meta.url)
@@ -101,13 +102,14 @@ const server = http.createServer(async (request, response) => {
   const isMediaPost = request.method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(url.pathname)
   const isProductImport = request.method === 'POST' && url.pathname === '/api/product/import'
   const isDiscovery = request.method === 'POST' && url.pathname === '/api/discovery'
+  const isModelAnalysis = request.method === 'POST' && url.pathname === '/api/models/analyze'
   const isProviderList = request.method === 'GET' && url.pathname === '/api/providers'
   const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
   const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
 
   if (isHealth) return sendJson(response, 200, { ok: true, service: 'achados-em-1-min' })
-  const isApiRoute = isVideoStatus || isMediaPost || isProductImport || isDiscovery || isProviderList || isProviderSave || isProviderTest || isProviderDelete
+  const isApiRoute = isVideoStatus || isMediaPost || isProductImport || isDiscovery || isModelAnalysis || isProviderList || isProviderSave || isProviderTest || isProviderDelete
   if (!isApiRoute) return serveFrontend(request, response)
 
   try {
@@ -124,6 +126,11 @@ const server = http.createServer(async (request, response) => {
     if (isProviderDelete) { const providerId = decodeURIComponent(url.pathname.split('/').pop() || ''); await deleteProviderSecret(providerId); return sendJson(response, 200, { ok: true, providerId }) }
 
     const runtimeEnv = await buildRuntimeEnv()
+    if (isModelAnalysis) {
+      const body = await readJsonBody(request)
+      const result = await analyzeModelReferences({ images: body?.images, apiKey: runtimeEnv.OPENAI_API_KEY })
+      return sendJson(response, result.status, result)
+    }
     if (isVideoStatus) { const interactionId = url.searchParams.get('interactionId'); const result = await handleVideoStatus(interactionId, runtimeEnv); return sendJson(response, result.status, result.payload) }
     const body = await readJsonBody(request)
     if (isDiscovery) {
