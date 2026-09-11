@@ -27,6 +27,7 @@ import './auth.css'
 import './ai-copilot.css'
 import './cost-center.css'
 import './credit-center.css'
+import './mobile-responsive.css'
 
 installApiAuthInterceptor()
 
