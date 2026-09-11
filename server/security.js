@@ -44,9 +44,15 @@ export function authenticateRequest(request) {
   return { ok: true }
 }
 
+function validClientIp(value) {
+  const normalized = String(value || '').trim()
+  return normalized && net.isIP(normalized) ? normalized : ''
+}
+
 export function getClientIp(request) {
-  const forwarded = String(request.headers['x-forwarded-for'] || '').split(',')[0].trim()
-  return forwarded || request.socket.remoteAddress || 'unknown'
+  const cloudflareIp = validClientIp(request.headers['cf-connecting-ip'])
+  if (cloudflareIp) return cloudflareIp
+  return validClientIp(request.socket.remoteAddress) || 'unknown'
 }
 
 export function enforceRateLimit(ip, pathname) {
