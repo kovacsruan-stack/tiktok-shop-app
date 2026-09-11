@@ -7,13 +7,11 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
-# 1) Remove the empty Create content item from the sidebar.
 app = Path('src/AppV04.jsx')
 text = app.read_text()
 text = replace_once(text, "  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },\n", '')
 text = text.replace("{ id: 'automatic', label: 'Criar por mim',", "{ id: 'automatic', label: 'Criar com IA',", 1)
 
-# Remove the redundant recommendation card and keep product analysis as the single source of strategy context.
 old_recommendation = """        <div className=\"panel nested-panel\">
           <span className=\"eyebrow\">NOSSA RECOMENDAÇÃO</span>
           <h3>{formats.find(item => item.id === recommendedFormat)?.name || plan.formatLabel}</h3>
@@ -26,13 +24,12 @@ old_recommendation = """        <div className=\"panel nested-panel\">
         </div>"""
 text = replace_once(text, old_recommendation, '')
 text = text.replace('<div className="campaign-layout">', '<div className="campaign-layout campaign-analysis-only">', 1)
-
-# Remove props/locals that became obsolete with the recommendation card.
 text = replace_once(text, '  onApplyRecommendation,\n', '')
+text = replace_once(text, '  onOpenManual,\n', '')
+text = replace_once(text, '  onSelectProduct,\n', '')
 text = replace_once(text, '  const recommendedFormat = recommendFormat(product, contentObjective)\n', '')
 app.write_text(text)
 
-# 2) Make the resume/Continue CTA use the project green primary treatment.
 contents = Path('src/components/ContentsLibraryPage.jsx')
 contents_text = contents.read_text()
 contents_text = replace_once(
@@ -42,7 +39,6 @@ contents_text = replace_once(
 )
 contents.write_text(contents_text)
 
-# 3) Never persist large generated image payloads in localStorage.
 memory = Path('src/hooks/useStudioMemory.js')
 memory_text = memory.read_text()
 anchor = "function writeStorage(payload) {"
@@ -79,7 +75,6 @@ memory_text = replace_once(
 )
 memory.write_text(memory_text)
 
-# 4) Convert base64 images to browser object URLs for rendering, avoiding huge data URLs in the DOM.
 visual = Path('src/components/VisualConceptsPanel.jsx')
 visual_text = visual.read_text()
 visual_text = visual_text.replace("import { useMemo, useState } from 'react'", "import { useEffect, useMemo, useRef, useState } from 'react'", 1)
@@ -143,7 +138,6 @@ visual_text = replace_once(
 )
 visual.write_text(visual_text)
 
-# 5) Add a resilient single-column layout for the remaining analysis card.
 css_candidates = [Path('src/app.css'), Path('src/index.css'), Path('src/settings-cleanup.css')]
 css_target = next((path for path in css_candidates if path.exists()), None)
 if css_target:
