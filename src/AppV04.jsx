@@ -52,6 +52,7 @@ import { createDiscoveryCandidates } from './data/discoveryCandidate'
 import { useStudioMemory } from './hooks/useStudioMemory'
 import ContentsLibraryPage from './components/ContentsLibraryPage'
 import ModelLibraryPage from './components/ModelLibraryPage'
+import ProductManager from './components/ProductManager'
 import {
   getProduct,
   getProductProviderContext,
@@ -61,7 +62,7 @@ import {
 
 const navItems = [
   { id: 'dashboard', label: 'Início', icon: Home },
-  { id: 'radar', label: 'Encontrar produtos', icon: Search },
+  { id: 'radar', label: 'Produtos', icon: Search },
   { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },
   { id: 'modelos', label: 'Modelos', icon: UserRound },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
@@ -450,11 +451,12 @@ function Campaigns({
   onImproveCopy,
   onSaveContent,
   onOpenRadar,
+  onSelectProduct,
 }) {
   const product = selectedProduct
 
   if (!product || !plan || !analysis) {
-    return <ProductRequiredState title="Nenhum produto selecionado" description="O fluxo de criação precisa começar no Radar para preservar o mesmo produto até o storyboard." onOpenRadar={onOpenRadar} />
+    return <ProductManager embedded onSelectProduct={onSelectProduct} />
   }
 
   const storyboardUnlocked = strategyApproved && approvedCreatives.length > 0
@@ -1164,7 +1166,7 @@ export default function AppV04() {
 
   const content = {
     dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('radar')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
-    radar: <Radar productsList={productsList} providerContext={productProviderContext} providerStatus={productsStatus} productsError={productsError} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} onSelectProduct={selectProduct} onAddProduct={product => { addCatalogProduct(product); setPage('radar') }} onRefreshProducts={async () => { const response = await getProducts(); const storedIds = new Set(importedProducts.map(product => product.id)); setProductsList([...importedProducts, ...(response.products || []).filter(product => !storedIds.has(product.id))]); setProductsStatus(response.status || productProviderStatuses.ready); setProductsError(response.error || '') }} />,
+    radar: <ProductManager embedded onSelectProduct={selectProduct} />,
     campanhas: <Campaigns selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
