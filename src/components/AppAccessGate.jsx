@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { LockKeyhole, ShieldCheck } from 'lucide-react'
 import { clearAppAccessToken, getAppAccessToken, setAppAccessToken } from '../services/apiAuth'
 
 export default function AppAccessGate({ children }) {
-  const [token, setToken] = useState(getAppAccessToken)
+  const initialTokenRef = useRef(getAppAccessToken())
+  const [token, setToken] = useState(initialTokenRef.current)
   const [authorized, setAuthorized] = useState(false)
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
@@ -27,9 +28,10 @@ export default function AppAccessGate({ children }) {
   }, [])
 
   useEffect(() => {
-    if (token) verify(token)
-    else setChecking(false)
-  }, [token, verify])
+    if (!initialTokenRef.current) return undefined
+    const timer = window.setTimeout(() => verify(initialTokenRef.current), 0)
+    return () => window.clearTimeout(timer)
+  }, [verify])
 
   if (authorized) return children
 

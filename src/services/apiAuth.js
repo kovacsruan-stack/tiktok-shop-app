@@ -7,12 +7,12 @@ export function getAppAccessToken() {
 
 export function setAppAccessToken(token) {
   if (typeof window === 'undefined') return
-  try { window.sessionStorage.setItem(STORAGE_KEY, String(token || '').trim()) } catch {}
+  try { window.sessionStorage.setItem(STORAGE_KEY, String(token || '').trim()) } catch { return }
 }
 
 export function clearAppAccessToken() {
   if (typeof window === 'undefined') return
-  try { window.sessionStorage.removeItem(STORAGE_KEY) } catch {}
+  try { window.sessionStorage.removeItem(STORAGE_KEY) } catch { return }
 }
 
 export function installApiAuthInterceptor() {
@@ -25,7 +25,7 @@ export function installApiAuthInterceptor() {
     try {
       const parsed = new URL(rawUrl, window.location.href)
       isApi = parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/')
-    } catch {}
+    } catch { return }
 
     if (!isApi) return originalFetch(input, init)
 

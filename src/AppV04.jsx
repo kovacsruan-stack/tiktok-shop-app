@@ -21,7 +21,6 @@ import {
   UserRound,
   Video,
   WandSparkles,
-  Zap,
 } from 'lucide-react'
 import { formats, modelBases } from './data/mockData'
 import { buildCreativePlan, recommendFormat } from './data/creativeDirector'
@@ -110,16 +109,6 @@ function readStoredModels() {
   } catch {
     return modelBases.map(normalizeModel)
   }
-}
-
-function resolveProductImage(product) {
-  return product?.image
-    || product?.images?.[0]
-    || product?.sourceMetadata?.imageUrl
-    || product?.sourceMetadata?.image
-    || product?.sourceMetadata?.thumbnailUrl
-    || product?.sourceMetadata?.thumbnail
-    || ''
 }
 
 function Score({ value, label }) {
@@ -626,7 +615,7 @@ function Results({ savedContents, onUpdateContent, onOpenContents }) {
     onUpdateContent(selectedContent.id, current => ({ ...current, results: calculatePerformanceMetrics(draftMetrics) }))
   }
 
-  return <div className="page"><header className="page-header"><div><span className="eyebrow">RESULTADOS</span><h1>Resultado dos conteúdos</h1><p>Dados inseridos manualmente para comparar o que já foi salvo.</p></div></header><div className="stats-grid"><div className="stat"><TrendingUp /><span>Visualizações</span><strong>{totals.views}</strong><small>entrada manual</small></div><div className="stat"><Heart /><span>Curtidas</span><strong>{totals.likes}</strong><small>conteúdos salvos</small></div><div className="stat"><BarChart3 /><span>Comentários</span><strong>{totals.comments}</strong><small>entrada manual</small></div><div className="stat"><CircleDollarSign /><span>Conversões</span><strong>{totals.conversions}</strong><small>entrada manual</small></div></div>{selectedContent && <section className="panel results-editor"><div className="panel-heading"><div><span className="eyebrow">REGISTRAR RESULTADO</span><h2>{selectedContent.productName}</h2></div><BarChart3 /></div><select value={selectedContentId} onChange={event => selectContent(event.target.value)} aria-label="Conteúdo"><option value="">Selecione um conteúdo</option>{savedContents.map(item => <option key={item.id} value={item.id}>{item.productName}</option>)}</select><div className="metrics-editor">{['views', 'likes', 'comments', 'shares', 'saves', 'clicks', 'conversions'].map(key => <label key={key}>{key}<input type="number" min="0" value={draftMetrics[key] || 0} onChange={event => setDraftMetrics(current => ({ ...current, [key]: Number(event.target.value) }))} /></label>)}</div><button className="primary" onClick={saveMetrics} type="button">Salvar resultados</button></section>}<section className="panel learning"><div className="panel-heading"><div><span className="eyebrow">CREATIVE RECOMMENDER</span><h2>Próxima recomendação</h2></div><Sparkles /></div><div className="selection-note"><strong>{recommendation.format || 'Aguardando histórico'}</strong><span>{recommendation.reason}</span><small>{recommendation.disclaimer}</small></div>{hypotheses.length ? hypotheses.slice(0, 4).map((item, index) => <div className="learning-row" key={item.id}><span>0{index + 1}</span><strong>{item.statement}</strong><small>{item.disclaimer} • {item.performance}% engagement</small></div>) : <div className="learning-row"><span>01</span><strong>Ainda não há dados suficientes</strong><small>Registre resultados manuais para gerar hipóteses.</small></div>}</section></div>
+  return <div className="page"><header className="page-header"><div><span className="eyebrow">RESULTADOS</span><h1>Resultado dos conteúdos</h1><p>Dados inseridos manualmente para comparar o que já foi salvo.</p></div></header><div className="stats-grid"><div className="stat"><TrendingUp /><span>Visualizações</span><strong>{totals.views}</strong><small>entrada manual</small></div><div className="stat"><Heart /><span>Curtidas</span><strong>{totals.likes}</strong><small>conteúdos salvos</small></div><div className="stat"><BarChart3 /><span>Comentários</span><strong>{totals.comments}</strong><small>entrada manual</small></div><div className="stat"><CircleDollarSign /><span>Conversões</span><strong>{totals.conversions}</strong><small>entrada manual</small></div></div>{!savedContents.length && <section className="panel results-empty"><div><span className="eyebrow">RESULTADOS MANUAIS</span><h2>Registre os resultados do conteúdo</h2><p>Primeiro salve um conteúdo em Meus conteúdos. Depois você poderá lançar visualizações, curtidas, comentários e conversões aqui.</p></div><button className="primary" onClick={onOpenContents} type="button">Abrir Meus conteúdos <ChevronRight size={16} /></button></section>}{selectedContent && <section className="panel results-editor"><div className="panel-heading"><div><span className="eyebrow">REGISTRAR RESULTADO</span><h2>{selectedContent.productName}</h2></div><BarChart3 /></div><select value={selectedContentId} onChange={event => selectContent(event.target.value)} aria-label="Conteúdo"><option value="">Selecione um conteúdo</option>{savedContents.map(item => <option key={item.id} value={item.id}>{item.productName}</option>)}</select><div className="metrics-editor">{['views', 'likes', 'comments', 'shares', 'saves', 'clicks', 'conversions'].map(key => <label key={key}>{key}<input type="number" min="0" value={draftMetrics[key] || 0} onChange={event => setDraftMetrics(current => ({ ...current, [key]: Number(event.target.value) }))} /></label>)}</div><button className="primary" onClick={saveMetrics} type="button">Salvar resultados</button></section>}<section className="panel learning"><div className="panel-heading"><div><span className="eyebrow">CREATIVE RECOMMENDER</span><h2>Próxima recomendação</h2></div><Sparkles /></div><div className="selection-note"><strong>{recommendation.format || 'Aguardando histórico'}</strong><span>{recommendation.reason}</span><small>{recommendation.disclaimer}</small></div>{hypotheses.length ? hypotheses.slice(0, 4).map((item, index) => <div className="learning-row" key={item.id}><span>0{index + 1}</span><strong>{item.statement}</strong><small>{item.disclaimer} • {item.performance}% engagement</small></div>) : <div className="learning-row"><span>01</span><strong>Ainda não há dados suficientes</strong><small>Registre resultados manuais para gerar hipóteses.</small></div>}</section></div>
 }
 
 function conceptsLength(plan) {
@@ -649,7 +638,9 @@ const productProviderContext = getProductProviderContext()
   const [importedProducts, setImportedProducts] = useState(readStoredProducts)
   const [models, setModels] = useState(readStoredModels)
   const [selectedModelId, setSelectedModelId] = useState(() => readStoredModels()[0]?.id || '')
+// eslint-disable-next-line no-unused-vars
   const [productsStatus, setProductsStatus] = useState(productProviderStatuses.loading)
+// eslint-disable-next-line no-unused-vars
   const [productsError, setProductsError] = useState('')
   const [selectedFormat, setSelectedFormat] = useState('')
   const [selectedStrategyId, setSelectedStrategyId] = useState('')
