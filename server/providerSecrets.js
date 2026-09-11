@@ -64,18 +64,25 @@ async function writeStore(store) {
   await fs.writeFile(filePath, encoded, 'utf8')
 }
 
+function envKeyForProvider(providerId) {
+  if (providerId === 'openai') return String(process.env.OPENAI_API_KEY || '').trim()
+  if (providerId === 'google') return String(process.env.GEMINI_API_KEY || '').trim()
+  return ''
+}
+
 export async function listProviderSecrets() {
   const store = await readStore()
-  return Object.entries(store).map(([id, value]) => ({
+  return ['openai', 'google'].map(id => ({
     id,
-    configured: Boolean(value?.key),
-    updatedAt: value?.updatedAt || null,
+    configured: Boolean(store[id]?.key || envKeyForProvider(id)),
+    updatedAt: store[id]?.updatedAt || null,
+    source: store[id]?.key ? 'encrypted-store' : (envKeyForProvider(id) ? 'environment' : 'none'),
   }))
 }
 
 export async function getProviderSecret(providerId) {
   const store = await readStore()
-  return store[providerId]?.key || null
+  return store[providerId]?.key || envKeyForProvider(providerId) || null
 }
 
 export async function setProviderSecret(providerId, key) {
