@@ -69,18 +69,6 @@ export default function ProductManager() {
     return () => { window.removeEventListener('achados-products-updated', refresh); window.removeEventListener('storage', refresh) }
   }, [])
 
-  useEffect(() => {
-    const openDiscovery = event => {
-      const target = event.target instanceof Element ? event.target : null
-      if (!target) return
-      if (target.closest('.nav-item:nth-child(2), .home-action-grid .home-action-card:nth-child(1)')) {
-        event.preventDefault(); event.stopPropagation(); setMode('discover'); setOpen(true)
-      }
-    }
-    document.addEventListener('click', openDiscovery, true)
-    return () => document.removeEventListener('click', openDiscovery, true)
-  }, [])
-
   const updateForm = (key, value) => setForm(current => ({ ...current, [key]: value }))
   const handleImage = async event => {
     const file = event.target.files?.[0]
@@ -144,7 +132,7 @@ export default function ProductManager() {
         selectButton.click()
         return
       }
-      setStatus('Produto salvo. Abra Encontrar produtos para selecioná-lo.')
+      setStatus('Produto salvo. Abra Produtos para selecioná-lo.')
     }, 180)
   }
 
