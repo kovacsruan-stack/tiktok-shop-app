@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Copy, Download, Eye, LoaderCircle, Sparkles, X } from 'lucide-react'
+import { Check, ChevronLeft, Copy, Download, Eye, LoaderCircle, Sparkles, X } from 'lucide-react'
 import { createVisualConceptSet } from '../data/visualConcepts'
 import {
   buildGenerationSummary,
@@ -70,7 +70,6 @@ export default function VisualConceptsPanel({
   )
   const approved = approvedCreatives || []
   const generationSummary = useMemo(() => buildGenerationSummary(concepts), [concepts])
-  const providerMode = getImageProviderMode()
   const providerContext = getImageProviderContext()
   const workspaceId = product?.workspaceId || model?.workspaceId || 'workspace-achados-1min'
 
@@ -284,7 +283,7 @@ export default function VisualConceptsPanel({
           <span>Geração real ativa • produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>
         </div>
         <div className="visual-concepts-actions">
-          <button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>
+          <button className="secondary" onClick={reset} type="button"><ChevronLeft size={15} /> Voltar para estratégia</button>
           <button className="primary" onClick={handleGenerate} disabled={isGenerating || !strategyApproved} type="button">
             {isGenerating ? <><LoaderCircle className="spin" size={15} /> Gerando imagens...</> : <><Sparkles size={15} /> Gerar imagens</>}
           </button>

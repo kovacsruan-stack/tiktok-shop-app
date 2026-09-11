@@ -226,9 +226,26 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, result.ok ? 200 : 400, result)
     }
 
-    const result = url.pathname === '/api/images/generate'
-      ? await handleImageGeneration(body, runtimeEnv)
-      : await handleVideoGeneration(body, runtimeEnv)
+    if (url.pathname === '/api/images/generate') {
+      let result = await handleImageGeneration(body, runtimeEnv)
+      const failedWithReference = result?.status >= 500 && Array.isArray(body?.concepts) && body.concepts.some(concept => concept?.productImage || (Array.isArray(concept?.modelReferences) && concept.modelReferences.length))
+      if (failedWithReference) {
+        const retryBody = {
+          ...body,
+          concepts: body.concepts.map(concept => ({
+            ...concept,
+            productImage: null,
+            modelReferences: [],
+            prompt: `${String(concept.prompt || '').slice(0, 8200)}\n\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000),
+          })),
+        }
+        const retry = await handleImageGeneration(retryBody, runtimeEnv)
+        if (retry?.status < 500) result = retry
+      }
+      return sendJson(response, result.status, result.payload)
+    }
+
+    const result = await handleVideoGeneration(body, runtimeEnv)
     return sendJson(response, result.status, result.payload)
   } catch (error) {
     return sendJson(response, error.status || 500, { ok: false, error: { code: error.code || 'MEDIA_ENDPOINT_ERROR', message: error.message || 'Erro ao processar mídia.', provider: 'media-endpoint', retryable: error.status !== 400 } })

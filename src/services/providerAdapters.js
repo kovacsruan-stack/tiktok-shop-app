@@ -83,18 +83,6 @@ export const videoProviderAdapters = {
   },
 }
 
-export const audioProviderAdapters = {
-  default: {
-    id: 'audio-placeholder',
-    providerId: 'audio',
-    capability: providerCapabilities.audio,
-    name: 'Audio Provider Placeholder',
-    model: 'not-configured',
-    transport: 'not-implemented',
-    runtimeStatus: 'pending',
-  },
-}
-
 export function getImageProviderAdapter(mode = imageProviderModes.mock) {
   return imageProviderAdapters[mode] || imageProviderAdapters[imageProviderModes.mock]
 }

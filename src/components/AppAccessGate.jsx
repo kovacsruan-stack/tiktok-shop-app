@@ -42,7 +42,7 @@ export default function AppAccessGate({ children }) {
         <div className="access-icon"><LockKeyhole size={28} /></div>
         <span className="eyebrow">ACHADOS EM 1 MIN</span>
         <h1>Painel protegido</h1>
-        <p>Informe o token de acesso configurado no servidor para continuar. O token é salvo neste navegador e reutilizado nas próximas visitas. Se os dados do site forem limpos ou você usar outro navegador/dispositivo, será solicitado novamente.</p>
+        <p>Informe o token de acesso configurado no servidor para continuar. O token fica apenas nesta sessão do navegador.</p>
         <label>Token de acesso<input type="password" value={token} onChange={event => { setToken(event.target.value); setError('') }} onKeyDown={event => { if (event.key === 'Enter' && token.trim()) verify(token.trim(), true) }} placeholder="Cole o token do painel" autoComplete="off" /></label>
         {error && <div className="access-error">{error}</div>}
         <button className="primary access-submit" type="button" onClick={() => verify(token.trim(), true)} disabled={!token.trim() || checking}>

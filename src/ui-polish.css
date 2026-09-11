@@ -30,3 +30,36 @@ table{width:100%;max-width:100%}.table-wrap,.table-container,.results-table-wrap
 .home-action-grid .home-action-card > svg { color: var(--accent)!important; opacity: 1!important; visibility: visible!important; }
 .home-action-grid .home-action-card > strong { color: var(--text)!important; opacity: 1!important; visibility: visible!important; font-size: 17px!important; line-height: 1.2!important; -webkit-text-fill-color: var(--text)!important; }
 .home-action-grid .home-action-card > span { color: var(--muted)!important; opacity: 1!important; visibility: visible!important; font-size: 13px!important; line-height: 1.5!important; -webkit-text-fill-color: var(--muted)!important; }
+
+/* Final responsive pass from real-device review. */
+.home-action-grid .home-action-card{min-height:150px!important;padding:22px!important;display:grid!important;grid-template-rows:auto auto 1fr!important;align-content:start!important;justify-items:start!important;text-align:left!important}
+.home-action-grid .home-action-card>strong{font-size:18px!important;margin-top:2px!important}
+.home-action-grid .home-action-card>span{max-width:46ch!important}
+.visual-concept-preview{background:#0a120e!important}
+.visual-concept-preview img{background:#0a120e!important;object-fit:cover!important}
+.product-radar-ai-image,.discovery-result-image,.saved-product-image{background:#0b1410!important}
+.product-radar-ai-image img,.discovery-result-image img,.saved-product-image img{background:#0b1410!important}
+.strategy-actions{flex-wrap:wrap!important}
+@media(max-width:720px){
+  body{overflow-x:hidden!important}
+  #root,.app-shell,.main-content,.page{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}
+  .home-action-grid{grid-template-columns:1fr!important;gap:12px!important}
+  .home-action-grid .home-action-card{min-height:132px!important;padding:18px!important;border-radius:16px!important}
+  .home-action-grid .home-action-card>svg{width:26px!important;height:26px!important}
+  .home-action-grid .home-action-card>strong{font-size:17px!important}
+  .home-action-grid .home-action-card>span{font-size:12.5px!important;line-height:1.45!important}
+  .visual-concepts-grid{grid-template-columns:1fr!important}
+  .visual-concepts-toolbar{padding:12px!important}
+  .visual-concepts-actions{display:grid!important;grid-template-columns:1fr!important;width:100%!important}
+  .visual-concepts-actions>*{width:100%!important}
+  .visual-concept-preview img{aspect-ratio:9/14!important}
+  .strategy-actions{display:grid!important;grid-template-columns:1fr!important;width:100%!important}
+  .strategy-actions>*{width:100%!important}
+  .creative-strategy-card{padding:14px!important}
+  .creative-strategy-grid,.strategy-summary{grid-template-columns:1fr!important}
+  .product-radar-manager .product-manager-header{padding-inline:0!important}
+  .product-radar-manager .discovery-inline-tool{padding:12px!important}
+  .product-radar-manager .discovery-source-grid,.product-radar-manager .discovery-controls{grid-template-columns:1fr!important}
+  .product-radar-manager .discovery-result-card{grid-template-columns:1fr!important}
+  .product-radar-manager .discovery-result-image{height:190px!important;min-height:190px!important}
+}
