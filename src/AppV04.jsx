@@ -463,7 +463,6 @@ function Campaigns({
   onImproveCopy,
   onSaveContent,
   onOpenRadar,
-  onSelectProduct,
 }) {
   const product = selectedProduct
 
