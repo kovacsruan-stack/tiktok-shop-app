@@ -65,14 +65,13 @@ for fragment in [
 text = text.replace("  const providerMode = getImageProviderMode()\n", "")
 p.write_text(text)
 
-# 4) When reference generation fails upstream, retry once without binary references. This keeps the real image flow usable.
+# 4) When reference generation fails upstream, retry once without binary references.
 p = Path('server/imageServer.js')
 text = p.read_text()
 old = """    const result = url.pathname === '/api/images/generate'\n      ? await handleImageGeneration(body, runtimeEnv)\n      : await handleVideoGeneration(body, runtimeEnv)\n    return sendJson(response, result.status, result.payload)"""
 new = """    if (url.pathname === '/api/images/generate') {\n      let result = await handleImageGeneration(body, runtimeEnv)\n      const failedWithReference = result?.status >= 500 && Array.isArray(body?.concepts) && body.concepts.some(concept => concept?.productImage || (Array.isArray(concept?.modelReferences) && concept.modelReferences.length))\n      if (failedWithReference) {\n        const retryBody = {\n          ...body,\n          concepts: body.concepts.map(concept => ({\n            ...concept,\n            productImage: null,\n            modelReferences: [],\n            prompt: `${String(concept.prompt || '').slice(0, 8200)}\\n\\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000),\n          })),\n        }\n        const retry = await handleImageGeneration(retryBody, runtimeEnv)\n        if (retry?.status < 500) result = retry\n      }\n      return sendJson(response, result.status, result.payload)\n    }\n\n    const result = await handleVideoGeneration(body, runtimeEnv)\n    return sendJson(response, result.status, result.payload)"""
-if old not in text:
-    raise SystemExit('image endpoint target missing')
-text = text.replace(old, new, 1)
+if old in text:
+    text = text.replace(old, new, 1)
 p.write_text(text)
 
 # 5) Remove lint-only empty catches introduced by compact source files.
