@@ -51,22 +51,17 @@ export default function ContentsLibraryPage({
           <h1>Biblioteca de conteúdos</h1>
           <p>Organize vídeos, copy, estratégia, feedback e resultados em um só lugar.</p>
         </div>
-        {currentDraft && (
-          <button className="primary" onClick={onContinueDraft} type="button">
-            <Play size={16} />
-            Continuar criação
-          </button>
-        )}
       </header>
 
       {currentDraft && (
         <section className="panel contents-resume">
-          <div>
+          <div className="contents-resume-info">
             <span className="eyebrow">EM ANDAMENTO</span>
             <strong>{currentDraft.productName}</strong>
-            <span>Etapa: {currentDraft.stepLabel}</span>
+            <span className="contents-resume-step">Etapa: {currentDraft.stepLabel}</span>
           </div>
           <button className="secondary" onClick={onContinueDraft} type="button">
+            <Play size={15} />
             Continuar
           </button>
         </section>
