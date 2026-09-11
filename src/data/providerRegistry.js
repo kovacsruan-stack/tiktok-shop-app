@@ -23,33 +23,19 @@ export const providerRegistry = {
   google: {
     id: 'google',
     name: 'Google',
-    description: 'Estrutura preparada para vídeo e modelos multimodais do Google.',
-    category: 'Vídeo',
-    capabilities: ['video'],
+    description: 'Vídeo e recursos multimodais usados no fluxo de criação.',
+    category: 'Vídeo + Áudio',
+    capabilities: ['video', 'audio'],
     docsUrl: 'https://aistudio.google.com/apikey',
     docsCreateLabel: 'Gerar API Google',
     docsManageLabel: 'Gerenciar API',
-    defaultModelLabel: 'Gemini Omni 1.1 Flash',
-    technicalModelId: 'gemini-omni-1.1-flash',
-    runtimeModeLabel: 'Modo de teste',
-    audioModeLabel: 'Áudio nativo',
-    status: providerStatuses.notConfigured,
-    keyPreview: '',
-    errorMessage: '',
-  },
-  audio: {
-    id: 'audio',
-    name: 'Áudio',
-    description: 'Espaço reservado para voz, narração e áudio no futuro.',
-    category: 'Áudio',
-    capabilities: ['audio'],
     status: providerStatuses.notConfigured,
     keyPreview: '',
     errorMessage: '',
   },
 }
 
-export const providerOrder = ['openai', 'google', 'audio']
+export const providerOrder = ['openai', 'google']
 
 export function createProviderRegistryState() {
   return Object.fromEntries(
