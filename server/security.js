@@ -10,6 +10,15 @@ const limits = new Map([
   ['/api/product/import', 20],
   ['/api/providers', 20],
   ['/api/providers/test', 20],
+  ['/api/ai/product', 20],
+  ['/api/ai/creative', 20],
+  ['/api/ai/model', 20],
+  ['/api/ai/quality', 10],
+  ['/api/ai/copy', 20],
+  ['/api/ai/video-script', 20],
+  ['/api/ai/performance', 10],
+  ['/api/ai/copilot', 30],
+  ['/api/ai/knowledge', 20],
 ])
 const buckets = new Map()
 const MAX_BUCKETS = 5000

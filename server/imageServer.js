@@ -10,6 +10,7 @@ import { analyzeModelReferences } from './modelAnalysis.js'
 import { generateCreativePlan } from './creativePlan.js'
 import { analyzeProductWithOpenAI, mergeAiProduct } from './productAi.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
+import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'
 
 const port = Number(process.env.PORT || 10000)
 const __filename = fileURLToPath(import.meta.url)
@@ -139,7 +140,16 @@ const server = http.createServer(async (request, response) => {
   const isProviderSave = request.method === 'POST' && url.pathname === '/api/providers'
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
   const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
-  const isApiRoute = isAuthCheck || isVideoStatus || isMediaPost || isProductImport || isDiscovery || isModelAnalysis || isCreativePlan || isProductAnalysis || isProviderList || isProviderSave || isProviderTest || isProviderDelete
+  const isAiProduct = request.method === 'POST' && url.pathname === '/api/ai/product'
+  const isAiCreative = request.method === 'POST' && url.pathname === '/api/ai/creative'
+  const isAiModel = request.method === 'POST' && url.pathname === '/api/ai/model'
+  const isAiQuality = request.method === 'POST' && url.pathname === '/api/ai/quality'
+  const isAiCopy = request.method === 'POST' && url.pathname === '/api/ai/copy'
+  const isAiVideoScript = request.method === 'POST' && url.pathname === '/api/ai/video-script'
+  const isAiPerformance = request.method === 'POST' && url.pathname === '/api/ai/performance'
+  const isAiCopilot = request.method === 'POST' && url.pathname === '/api/ai/copilot'
+  const isAiKnowledge = request.method === 'POST' && url.pathname === '/api/ai/knowledge'
+  const isApiRoute = isAuthCheck || isVideoStatus || isMediaPost || isProductImport || isDiscovery || isModelAnalysis || isCreativePlan || isProductAnalysis || isProviderList || isProviderSave || isProviderTest || isProviderDelete || isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge
 
   if (isHealth) return sendJson(response, 200, { ok: true, service: 'achados-em-1-min' })
   if (!isApiRoute) return serveFrontend(request, response)
@@ -185,6 +195,45 @@ const server = http.createServer(async (request, response) => {
 
 
 
+
+
+    if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {
+      const body = await readJsonBody(request)
+      if (isAiProduct) {
+        const result = await analyzeProductIntelligence({ apiKey: runtimeEnv.OPENAI_API_KEY, product: body?.product || {}, query: body?.query || '' })
+        return sendJson(response, 200, { ok: true, intelligence: result })
+      }
+      if (isAiCreative) {
+        const result = await buildAiCreativePlan({ apiKey: runtimeEnv.OPENAI_API_KEY, product: body?.product || {}, model: body?.model || {}, objective: body?.objective || 'Vender', localPlan: body?.localPlan || {} })
+        return sendJson(response, 200, { ok: true, plan: result })
+      }
+      if (isAiModel) {
+        const result = await selectBestModel({ apiKey: runtimeEnv.OPENAI_API_KEY, product: body?.product || {}, models: Array.isArray(body?.models) ? body.models : [], objective: body?.objective || 'Vender' })
+        return sendJson(response, 200, { ok: true, selection: result })
+      }
+      if (isAiQuality) {
+        const result = await evaluateVisualQuality({ apiKey: runtimeEnv.OPENAI_API_KEY, image: body?.image || '', product: body?.product || {}, model: body?.model || {}, plan: body?.plan || {} })
+        return sendJson(response, 200, { ok: true, quality: result })
+      }
+      if (isAiCopy) {
+        const result = await generateContentCopy({ apiKey: runtimeEnv.OPENAI_API_KEY, product: body?.product || {}, plan: body?.plan || {}, performance: body?.performance || null })
+        return sendJson(response, 200, { ok: true, copy: result })
+      }
+      if (isAiVideoScript) {
+        const result = await buildVideoScript({ apiKey: runtimeEnv.OPENAI_API_KEY, product: body?.product || {}, plan: body?.plan || {}, copy: body?.copy || null })
+        return sendJson(response, 200, { ok: true, script: result })
+      }
+      if (isAiPerformance) {
+        const result = await analyzePerformance({ apiKey: runtimeEnv.OPENAI_API_KEY, results: body?.results || [], contents: body?.contents || [] })
+        return sendJson(response, 200, { ok: true, analysis: result })
+      }
+      if (isAiCopilot) {
+        const result = await runCopilot({ apiKey: runtimeEnv.OPENAI_API_KEY, message: body?.message || '', context: body?.context || {}, knowledge: body?.knowledge || null })
+        return sendJson(response, 200, { ok: true, copilot: result })
+      }
+      const result = await runKnowledgeSearch({ apiKey: runtimeEnv.OPENAI_API_KEY, query: body?.query || '' })
+      return sendJson(response, 200, { ok: true, knowledge: result })
+    }
 
     if (isCreativePlan) {
       const body = await readJsonBody(request)
