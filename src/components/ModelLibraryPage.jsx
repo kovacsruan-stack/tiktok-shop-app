@@ -10,9 +10,9 @@ function createDraft(model = {}) {
   }
 }
 
-function compressImage(file) {
+function compressBlob(blob, sourceId, alt) {
   return new Promise(resolve => {
-    const url = URL.createObjectURL(file)
+    const url = URL.createObjectURL(blob)
     const image = new Image()
     image.onload = () => {
       const maxDimension = 1200
@@ -23,21 +23,36 @@ function compressImage(file) {
       const context = canvas.getContext('2d')
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
       URL.revokeObjectURL(url)
-      canvas.toBlob(blob => {
-        if (!blob) return resolve(null)
+      const finish = quality => canvas.toBlob(output => {
+        if (!output) return resolve(null)
         const reader = new FileReader()
-        reader.onload = () => resolve({
-          id: `${file.name}-${file.size}-${file.lastModified}`,
-          src: reader.result,
-          alt: file.name,
-        })
+        reader.onload = () => resolve({ id: sourceId, src: reader.result, alt })
         reader.onerror = () => resolve(null)
-        reader.readAsDataURL(blob)
-      }, 'image/jpeg', 0.72)
+        reader.readAsDataURL(output)
+      }, 'image/jpeg', quality)
+      finish(0.72)
     }
     image.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
     image.src = url
   })
+}
+
+function compressImage(file) {
+  return compressBlob(file, `${file.name}-${file.size}-${file.lastModified}`, file.name)
+}
+
+function compressDataUrl(image) {
+  if (!image?.src?.startsWith('data:image/')) return Promise.resolve(image)
+  try {
+    const [meta, data] = image.src.split(',')
+    const mime = meta.match(/data:(.*?);/)?.[1] || 'image/jpeg'
+    const binary = atob(data)
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+    return compressBlob(new Blob([bytes], { type: mime }), image.id, image.alt)
+  } catch {
+    return Promise.resolve(image)
+  }
 }
 
 function readImages(files) {
@@ -50,6 +65,7 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
   const [pendingImages, setPendingImages] = useState([])
   const [error, setError] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
+  const [saveLoading, setSaveLoading] = useState(false)
 
   const openNew = () => {
     setEditingModel({ id: '', references: [], primaryImageId: '' })
@@ -69,6 +85,7 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
     setEditingModel(null)
     setPendingImages([])
     setAiLoading(false)
+    setSaveLoading(false)
   }
 
   const allImages = () => [...(editingModel?.references || editingModel?.images || []), ...pendingImages]
@@ -103,19 +120,20 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
     }
   }
 
-  const save = () => {
+  const save = async () => {
     const name = draft.name.trim()
     if (!name) {
-      setError('Informe um nome para o modelo ou use "Preencher com IA".')
+      setError('Informe um nome para o modelo ou use "Preencher campos com IA".')
       return
     }
-
-    const images = allImages()
-    const primaryImageId = editingModel.primaryImageId && images.some(image => image.id === editingModel.primaryImageId)
-      ? editingModel.primaryImageId
-      : images[0]?.id || ''
-
+    setSaveLoading(true)
+    setError('')
     try {
+      const sourceImages = allImages()
+      const compressedImages = (await Promise.all(sourceImages.map(compressDataUrl))).filter(Boolean)
+      const primaryImageId = editingModel.primaryImageId && compressedImages.some(image => image.id === editingModel.primaryImageId)
+        ? editingModel.primaryImageId
+        : compressedImages[0]?.id || ''
       onSaveModel({
         ...editingModel,
         id: editingModel.id || `model-${Date.now()}`,
@@ -123,14 +141,15 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
         description: draft.description.trim(),
         characteristics: draft.characteristics.split(',').map(item => item.trim()).filter(Boolean),
         rules: draft.rules.split(',').map(item => item.trim()).filter(Boolean),
-        references: images,
+        references: compressedImages,
         primaryImageId,
         status: editingModel.status || 'active',
         createdAt: editingModel.createdAt || new Date().toISOString(),
       })
       closeEditor()
     } catch (saveError) {
-      setError(saveError.message || 'Não foi possível salvar o modelo. Tente usar menos imagens.')
+      setSaveLoading(false)
+      setError(saveError.message || 'Não foi possível salvar o modelo. Tente reduzir a quantidade de fotos.')
     }
   }
 
@@ -190,7 +209,7 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
     {editingModel && <div className="integration-dialog-backdrop" role="presentation"><div className="integration-dialog model-dialog" role="dialog" aria-modal="true" aria-label="Editar modelo">
       <div className="integration-dialog-head"><div><span className="eyebrow">MODELO VISUAL</span><h3>{editingModel.id ? 'Editar modelo' : 'Novo modelo'}</h3><p>Adicione as fotos base. A IA pode preencher os campos do perfil visual automaticamente.</p></div><button className="icon-button" onClick={closeEditor} type="button" aria-label="Fechar"><X size={18} /></button></div>
       <label className="model-upload"><ImagePlus size={17} /><span>Adicionar fotos de referência (até 8)</span><input type="file" accept="image/*" multiple onChange={async event => { const files = event.target.files; setPendingImages(await readImages(files)); event.target.value = '' }} /></label>
-      <button className="secondary model-ai-button" onClick={generateWithAI} disabled={aiLoading || !allImages().length} type="button"><Sparkles size={16} /> {aiLoading ? 'Analisando imagens...' : 'Preencher campos com IA'}</button>
+      <button className="secondary model-ai-button" onClick={generateWithAI} disabled={aiLoading || saveLoading || !allImages().length} type="button"><Sparkles size={16} /> {aiLoading ? 'Analisando imagens...' : 'Preencher campos com IA'}</button>
       <small className="model-ai-hint">A IA analisa somente as referências visuais e sugere nome, descrição, características e regras de consistência. Você pode editar tudo antes de salvar.</small>
       {allImages().length > 0 && <div className="model-reference-grid">{allImages().map(image => <div className={`model-reference-item ${editingModel.primaryImageId === image.id ? 'primary' : ''}`} key={image.id}><img src={image.src} alt={image.alt || 'Referência do modelo'} /><button className="icon-button" onClick={() => removeImage(image.id)} type="button" aria-label="Remover referência"><X size={13} /></button><button className="filter" onClick={() => setPrimaryImage(image.id)} type="button">{editingModel.primaryImageId === image.id ? '✓ Principal' : 'Definir principal'}</button></div>)}</div>}
       <label className="integration-field"><span>Nome</span><input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} placeholder="Ex.: Modelo Lifestyle 01" /></label>
@@ -198,7 +217,7 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
       <label className="integration-field"><span>Características visuais</span><input value={draft.characteristics} onChange={event => setDraft(current => ({ ...current, characteristics: event.target.value }))} placeholder="Estilo, cabelo, maquiagem, iluminação, enquadramento..." /></label>
       <label className="integration-field"><span>Regras de consistência</span><textarea value={draft.rules} onChange={event => setDraft(current => ({ ...current, rules: event.target.value }))} placeholder="O que deve permanecer consistente nas próximas gerações" /></label>
       {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="integration-dialog-actions"><button className="secondary" onClick={closeEditor} type="button">Cancelar</button><button className="primary" onClick={save} disabled={aiLoading} type="button"><Check size={15} /> Salvar modelo</button></div>
+      <div className="integration-dialog-actions"><button className="secondary" onClick={closeEditor} disabled={saveLoading || aiLoading} type="button">Cancelar</button><button className="primary" onClick={save} disabled={saveLoading || aiLoading} type="button"><Check size={15} /> {saveLoading ? 'Salvando...' : 'Salvar modelo'}</button></div>
     </div></div>}
   </div>
 }
