@@ -60,7 +60,7 @@ export default function ContentsLibraryPage({
             <strong>{currentDraft.productName}</strong>
             <span className="contents-resume-step">Etapa: {currentDraft.stepLabel}</span>
           </div>
-          <button className="secondary" onClick={onContinueDraft} type="button">
+          <button className="primary" onClick={onContinueDraft} type="button">
             <Play size={15} />
             Continuar
           </button>

@@ -15,6 +15,22 @@ function readStorage() {
   }
 }
 
+function sanitizeDraftSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot
+
+  const generatedImages = Array.isArray(snapshot.generatedImages)
+    ? snapshot.generatedImages.map(image => ({
+        ...image,
+        imageData: '',
+        b64Json: null,
+        url: String(image?.url || '').startsWith('data:') || String(image?.url || '').startsWith('blob:') ? '' : (image?.url || ''),
+        imageUrl: String(image?.imageUrl || '').startsWith('data:') || String(image?.imageUrl || '').startsWith('blob:') ? '' : (image?.imageUrl || ''),
+      }))
+    : []
+
+  return { ...snapshot, generatedImages }
+}
+
 function writeStorage(payload) {
   if (typeof window === 'undefined') {
     return
@@ -38,10 +54,11 @@ export function useStudioMemory() {
   }, [draftSnapshot, favoriteProductIds, savedContents])
 
   const saveDraftSnapshot = useCallback(snapshot => {
+    const safeSnapshot = sanitizeDraftSnapshot(snapshot)
     setDraftSnapshot(current => (
-      JSON.stringify(current) === JSON.stringify(snapshot)
+      JSON.stringify(current) === JSON.stringify(safeSnapshot)
         ? current
-        : snapshot
+        : safeSnapshot
     ))
   }, [])
 

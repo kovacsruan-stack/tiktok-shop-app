@@ -63,7 +63,6 @@ import {
 const navItems = [
   { id: 'dashboard', label: 'Início', icon: Home },
   { id: 'radar', label: 'Produtos', icon: Search },
-  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },
   { id: 'modelos', label: 'Modelos', icon: UserRound },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
@@ -74,7 +73,7 @@ const scoreItems = [['Viral', 'viral'], ['Vídeo IA', 'aiVideo'], ['Demo', 'demo
 const workflowSteps = [['01', 'Produto', Package], ['02', 'Estratégia', WandSparkles], ['03', 'Imagens', Image], ['04', 'Storyboard', Target], ['05', 'Vídeo', Play]]
 const objectiveOptions = ['Vender', 'Explicar', 'Viralizar', 'Testar']
 const creationModes = [
-  { id: 'automatic', label: 'Criar por mim', description: 'A IA decide o restante e você só aprova.' },
+  { id: 'automatic', label: 'Criar com IA', description: 'A IA decide o restante e você só aprova.' },
   { id: 'assisted', label: 'Assistido', description: 'Você escolhe só o que importa e a IA recomenda.' },
   { id: 'manual', label: 'Personalizar', description: 'Mostra opções avançadas para ajustar a estratégia.' },
 ]
@@ -444,7 +443,6 @@ function Campaigns({
   approvedCreatives,
   generatedImages,
   strategyApproved,
-  onApplyRecommendation,
   onOpenManual,
   onSelectFormat,
   onApproveStrategy,
@@ -476,7 +474,6 @@ function Campaigns({
   }
 
   const storyboardUnlocked = strategyApproved && approvedCreatives.length > 0
-  const recommendedFormat = recommendFormat(product, contentObjective)
 
   return <div className="page">
     <header className="page-header"><div><span className="eyebrow">CRIAR CONTEÚDO</span><h1>{product.name}</h1><p>A IA pensa, recomenda e produz. Você aprova o que importa.</p></div><span className="mock-badge">PRODUTO • {product.sourceLabel}</span></header>
@@ -506,7 +503,7 @@ function Campaigns({
         {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => setContentObjective(item)} type="button">{item}</button>)}
       </div>
 
-      <div className="campaign-layout">
+      <div className="campaign-layout campaign-analysis-only">
         <div className="panel nested-panel">
           <span className="eyebrow">ANÁLISE DO PRODUTO</span>
           <h3>{product.name}</h3>
@@ -519,16 +516,7 @@ function Campaigns({
           </div>
         </div>
 
-        <div className="panel nested-panel">
-          <span className="eyebrow">NOSSA RECOMENDAÇÃO</span>
-          <h3>{formats.find(item => item.id === recommendedFormat)?.name || plan.formatLabel}</h3>
-          <p>{analysis.angleRecommendation}</p>
-          <div className="selection-note"><strong>Por que recomendamos isso?</strong><span>{plan.analysis.idealApproach}. {plan.rationale}</span></div>
-          <div className="stacked-actions">
-            <button className="primary" onClick={onApplyRecommendation} type="button"><Sparkles size={16} /> Criar por mim</button>
-            <button className="secondary" onClick={onOpenManual} type="button">Escolher outra</button>
-          </div>
-        </div>
+
       </div>
 
       {creationMode === 'manual' && (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, Download, Eye, LoaderCircle, Sparkles, X } from 'lucide-react'
 import { createVisualConceptSet } from '../data/visualConcepts'
 import {
@@ -32,6 +32,35 @@ export default function VisualConceptsPanel({
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState('')
   const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)
+  const objectUrlsRef = useRef(new Set())
+
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+    objectUrlsRef.current.clear()
+  }, [])
+
+  const materializeGeneratedImage = image => {
+    if (!image?.b64Json || image.url || image.imageUrl) return image
+
+    try {
+      const binary = atob(image.b64Json)
+      const bytes = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index)
+      }
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+      objectUrlsRef.current.add(objectUrl)
+      return {
+        ...image,
+        imageData: '',
+        b64Json: null,
+        imageUrl: objectUrl,
+        url: objectUrl,
+      }
+    } catch {
+      return image
+    }
+  }
 
   const concepts = useMemo(
     () => createVisualConceptSet(product, model, plan.formatId),
@@ -49,11 +78,7 @@ export default function VisualConceptsPanel({
 
   const getImageVersionCount = conceptId => generatedImages.filter(image => image.conceptId === conceptId).length
 
-  const getGeneratedSource = generated => {
-    if (generated?.url) return generated.url
-    if (generated?.b64Json) return `data:image/png;base64,${generated.b64Json}`
-    return ''
-  }
+  const getGeneratedSource = generated => generated?.url || generated?.imageUrl || ''
 
   const fallbackImages = generatedImages.filter(image => image.generationSource === 'mock-fallback')
 
@@ -130,6 +155,8 @@ export default function VisualConceptsPanel({
   const reset = () => {
     setApprovedCreatives([])
     setGeneratedImages([])
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+    objectUrlsRef.current.clear()
     setGenerationRecords([])
     setSelected(null)
     setError('')
@@ -168,7 +195,7 @@ export default function VisualConceptsPanel({
     ])
     try {
       const images = await generateImages(conceptsWithVersions)
-      setGeneratedImages(current => [...current, ...images])
+      setGeneratedImages(current => [...current, ...images.map(materializeGeneratedImage)])
       setGenerationRecords(current => updateGenerationRecordsStatus(
         current,
         conceptsWithVersions.map(concept => ({ creativeId: concept.id, version: concept.version })),
@@ -215,7 +242,7 @@ export default function VisualConceptsPanel({
     ])
     try {
       const [image] = await generateImages([{ ...concept, version: nextVersion }])
-      setGeneratedImages(current => [...current, image])
+      setGeneratedImages(current => [...current, materializeGeneratedImage(image)])
       setGenerationRecords(current => updateGenerationRecordsStatus(
         current,
         [{ creativeId: concept.id, version: nextVersion }],
