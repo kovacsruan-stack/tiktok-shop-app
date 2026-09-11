@@ -100,9 +100,9 @@ button:disabled { opacity: .6; cursor: not-allowed; transform: none !important; 
 .product-manager-item-info { min-width: 0; }
 .product-manager-item-info strong, .product-manager-item-info small { overflow-wrap: anywhere; }
 
-/* Sidebar terminology: the section is the product catalog, not a generic search screen. */
-.nav-item:nth-child(2) span { display: none !important; }
-.nav-item:nth-child(2)::after { content: 'Produtos'; display: inline; font-size: inherit; }
+/* O segundo item é o catálogo de produtos. Não escondemos o texto: a navegação deve ser sempre explícita. */
+.nav-item:nth-child(2) span { display: inline !important; }
+.nav-item:nth-child(2)::after { content: none !important; }
 
 /* Catalog cards in the main Products screen. */
 .products-catalog-grid, .catalog-product-grid { align-items: start; }
