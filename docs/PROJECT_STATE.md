@@ -260,3 +260,49 @@ A entrada antiga `src/App.jsx` foi removida porque não era montada por `src/mai
 9. Validar CI/lint/test/build depois das últimas alterações.
 10. Testar geração real de imagem com produto/modelo de referência usando `gpt-image-2`, sem fallback mock silencioso.
 11. Manter este arquivo atualizado a cada alteração relevante para permitir continuidade em outro chat.
+
+## Registro de mudanças recentes — 11/09/2026 — Custos, economia e simplificação da experiência
+
+### Controle de custos
+
+Foi criado `src/services/usageTracker.js` para registrar, no navegador, as ações que geram consumo e calcular uma estimativa de custo por ação. O painel `src/components/CostCenter.jsx` apresenta gasto estimado do mês, orçamento configurado por provider, saldo estimado, custo aproximado por ação e histórico.
+
+A estimativa usa como referência inicial GPT-5.6 Luna a US$0,20/1M tokens de entrada e US$1,20/1M de saída, pesquisa web a US$0,01 por chamada + tokens de pesquisa, e GPT Image 2 em qualidade média 1024x1536 em aproximadamente US$0,041 por imagem. Os valores publicados pelos providers podem mudar e o painel deixa explícito que não consulta o saldo financeiro real da conta.
+
+Vídeo usa uma tarifa configurável no rastreador. O valor padrão atual é US$0,10/segundo como referência econômica para vídeo, devendo ser revisado quando o modelo de vídeo efetivamente utilizado for alterado ou confirmado.
+
+### Economia automática
+
+O sistema deve priorizar planejamento e decisão com modelos de texto econômicos, evitar gerar mídia antes da aprovação, limitar conceitos de imagem e registrar o custo estimado de cada ação. O objetivo é reduzir desperdício sem reduzir a qualidade da inteligência.
+
+### Simplificação da interface
+
+A navegação visível foi reduzida para: **Início, Produtos, Meus conteúdos, Resultados, IA e custos, Configurações**. A biblioteca de modelos deixou de ser uma tela principal porque é uma configuração interna da IA.
+
+Configurações foram reescritas para linguagem de usuário final. Informações como transporte, capabilities, status técnicos e nomes internos de modelos deixaram de ser apresentados como parte da experiência principal. As conexões agora aparecem como serviços que precisam estar prontos, e não como infraestrutura técnica.
+
+O Copiloto e o controle de custos passam a viver no mesmo espaço de IA, evitando criar telas técnicas separadas.
+
+### Limite importante
+
+O painel de custos é um **controle estimado de consumo do aplicativo**, não um extrato financeiro oficial da OpenAI ou Google. Uma chave de API comum não fornece ao aplicativo um saldo financeiro universal e confiável para exibição. Por isso, o usuário configura um orçamento mensal e o sistema desconta o consumo estimado registrado no navegador.
+
+### Arquivos afetados
+
+- `src/services/usageTracker.js`
+- `src/components/CostCenter.jsx`
+- `src/cost-center.css`
+- `src/services/apiAuth.js` via patcher de registro automático
+- `src/components/SettingsPage.jsx`
+- `src/components/IntegrationsPanel.jsx`
+- `src/AppV04.jsx` via patcher de navegação simples
+- `src/main.jsx`
+- workflows e scripts de aplicação correspondentes
+
+### Próximos passos
+
+1. Confirmar build/deploy final da navegação simples.
+2. Validar que cada ação real registra uma estimativa no histórico.
+3. Substituir estimativas fixas por usage real retornado pelos providers sempre que disponível.
+4. Integrar o Quality Gate e a seleção de modelo ao fluxo automático de criação.
+5. Revisar telas restantes e retirar qualquer texto técnico que ainda apareça para o usuário final.
