@@ -29,6 +29,7 @@ import './cost-center.css'
 import './credit-center.css'
 import './mobile-responsive.css'
 import './mobile-layout-fixes.css'
+import './mobile-layout-fixes-v2.css'
 
 installApiAuthInterceptor()
 
