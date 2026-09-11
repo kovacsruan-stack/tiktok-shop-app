@@ -20,33 +20,39 @@ export default function CreditCenter() {
 
   return <section className="credit-center">
     <div className="credit-header">
-      <div><span className="eyebrow">CARTEIRA</span><h2>Créditos do Achados</h2><p>Use créditos internos para controlar quanto cada criação pode consumir.</p></div>
-      <WalletCards size={22} />
+      <div className="credit-title-wrap">
+        <div className="credit-title-icon"><WalletCards size={20} /></div>
+        <div><span className="eyebrow">CARTEIRA</span><h2>Créditos do Achados</h2><p>Controle o quanto suas criações podem consumir.</p></div>
+      </div>
+      <button className="credit-info-button" type="button" onClick={() => setShowInfo(true)}><Info size={15} /> Como funciona</button>
     </div>
 
-    <div className="credit-summary">
-      <div><span>Saldo atual</span><strong>{wallet.balanceCredits.toLocaleString('pt-BR')} créditos</strong><small>Valor de referência: {money(brlFromCredits(wallet.balanceCredits))}</small></div>
-      <div><span>Conversão definida</span><strong>R$ 1 = {creditValue.creditsPerBrl} créditos</strong><small>Ex.: R$ 50 = 500 créditos</small></div>
+    <div className="credit-balance-card">
+      <div><span>Saldo disponível</span><strong>{wallet.balanceCredits.toLocaleString('pt-BR')}</strong><small>créditos</small></div>
+      <div className="credit-balance-value"><span>Valor reservado</span><strong>{money(brlFromCredits(wallet.balanceCredits))}</strong><small>referência interna</small></div>
     </div>
 
     <div className="credit-topup">
-      <div><strong>Adicionar saldo</strong><span>Escolha quanto pretende reservar para o uso do aplicativo.</span></div>
+      <div className="credit-topup-copy"><span className="eyebrow">ADICIONAR SALDO</span><h3>Quanto você quer colocar?</h3><p>O valor será convertido em créditos internos.</p></div>
       <label>Valor em reais<input type="number" min="1" step="1" value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <div className="credit-preview"><Plus size={16} /><strong>{previewCredits.toLocaleString('pt-BR')} créditos</strong><span>equivalente a {money(amount)}</span></div>
-      <button className="primary" type="button" onClick={() => setShowInfo(true)}>Continuar para pagamento</button>
+      <div className="credit-preview"><span>Você receberá</span><strong>{previewCredits.toLocaleString('pt-BR')} créditos</strong><small>R$ 1 = {creditValue.creditsPerBrl} créditos</small></div>
+      <button className="primary credit-topup-button" type="button" onClick={() => setShowInfo(true)}><Plus size={16} /> Continuar</button>
     </div>
 
-    <div className="credit-notice"><Info size={16} /><span>Os créditos do Achados são uma carteira interna. Eles <strong>não são enviados automaticamente</strong> para a OpenAI ou Google e não substituem o saldo de faturamento dessas empresas.</span></div>
+    <div className="credit-notice"><Info size={16} /><span>Esta é uma carteira interna. O saldo do Achados <strong>não é o saldo financeiro</strong> da OpenAI ou Google.</span></div>
 
-    <div className="credit-provider-links">
-      <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noreferrer">Abrir faturamento OpenAI <ExternalLink size={14} /></a>
-      <a href="https://aistudio.google.com/billing" target="_blank" rel="noreferrer">Abrir faturamento Google <ExternalLink size={14} /></a>
+    <div className="credit-provider-area">
+      <span>Faturamento das APIs</span>
+      <div className="credit-provider-links">
+        <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noreferrer">OpenAI <ExternalLink size={13} /></a>
+        <a href="https://aistudio.google.com/billing" target="_blank" rel="noreferrer">Google <ExternalLink size={13} /></a>
+      </div>
     </div>
 
     {showInfo && <div className="credit-dialog-backdrop" role="presentation"><div className="credit-dialog" role="dialog" aria-modal="true" aria-label="Pagamento de créditos">
-      <h3>Pagamento ainda não conectado</h3>
-      <p>O aplicativo já tem a carteira e a conversão de créditos preparadas. Para transformar um pagamento real em créditos, ainda é necessário conectar um gateway de pagamento e receber a confirmação do pagamento por servidor.</p>
-      <p>Depois disso, um pagamento confirmado de R$ 50, por exemplo, poderá virar 500 créditos automaticamente. O uso dos créditos poderá bloquear uma ação quando não houver saldo suficiente.</p>
+      <div className="credit-dialog-head"><div><span className="eyebrow">CARTEIRA</span><h3>Como funciona o saldo</h3></div><button className="icon-button" type="button" onClick={() => setShowInfo(false)} aria-label="Fechar">×</button></div>
+      <p>O Achados já está preparado para trabalhar com créditos internos. Um pagamento real só deve virar créditos depois que um gateway confirmar o pagamento no servidor.</p>
+      <p>Exemplo: um pagamento confirmado de R$ 50 poderá gerar 500 créditos. Depois, cada ação poderá consumir créditos conforme o custo estimado.</p>
       <div className="credit-dialog-actions"><button className="secondary" type="button" onClick={() => setShowInfo(false)}>Fechar</button></div>
     </div></div>}
   </section>
