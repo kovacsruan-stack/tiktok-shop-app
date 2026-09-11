@@ -60,6 +60,19 @@ while text.count(brand_line) > 1:
     text = text.replace(brand_line, '', 1)
 write('src/AppV04.jsx', text)
 
+# VisualConceptsPanel accumulated a second copy of the object-URL helpers.
+p = ROOT / 'src/components/VisualConceptsPanel.jsx'
+text = p.read_text()
+marker = "  const objectUrlsRef = useRef(new Set())"
+first = text.find(marker)
+second = text.find(marker, first + len(marker)) if first >= 0 else -1
+if second >= 0:
+    concepts_marker = "\n  const concepts = useMemo("
+    concepts_index = text.find(concepts_marker, second)
+    if concepts_index >= 0:
+        text = text[:second] + text[concepts_index:]
+write('src/components/VisualConceptsPanel.jsx', text)
+
 # main.jsx accumulated repeated error-boundary declarations. Keep exactly one class.
 p = ROOT / 'src/main.jsx'
 text = p.read_text()
