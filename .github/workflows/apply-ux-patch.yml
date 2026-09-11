@@ -11,7 +11,7 @@ permissions:
 jobs:
   patch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,6 +38,29 @@ jobs:
           p.write_text(text)
           print('normalized repeated media reference entries')
           PY
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate server syntax
+        run: |
+          set -e
+          for file in server/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+      - name: Validate production build
+        run: pnpm run build
 
       - name: Commit normalized source
         run: |
