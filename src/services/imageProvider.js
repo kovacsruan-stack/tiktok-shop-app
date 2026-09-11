@@ -59,39 +59,23 @@ async function requestApiImages(concepts) {
     })
 
     let data = null
-
-    try {
-      data = await response.json()
-    } catch {
-      data = null
-    }
+    try { data = await response.json() } catch { data = null }
 
     if (!response.ok) {
       const message = data?.error?.message || data?.error || `Falha no endpoint de imagens (HTTP ${response.status}).`
       throw new Error(message)
     }
 
-    if (data?.ok === false) {
-      throw new Error(data.error?.message || 'O provider de imagens recusou a geração.')
-    }
+    if (data?.ok === false) throw new Error(data.error?.message || 'O provider de imagens recusou a geração.')
 
     const images = Array.isArray(data?.images) ? data.images : []
-    const normalizedImages = concepts.map(concept => normalizeImage(
-      images.find(item => item?.conceptId === concept.id),
-      concept,
-    ))
-
+    const normalizedImages = concepts.map(concept => normalizeImage(images.find(item => item?.conceptId === concept.id), concept))
     const missing = normalizedImages.findIndex(image => !image)
-    if (missing >= 0) {
-      throw new Error(`O provider não retornou uma imagem válida para o conceito ${concepts[missing]?.id || missing + 1}.`)
-    }
-
+    if (missing >= 0) throw new Error(`O provider não retornou uma imagem válida para o conceito ${concepts[missing]?.id || missing + 1}.`)
     return normalizedImages
   } catch (error) {
-    const message = error.name === 'AbortError'
-      ? 'A geração real excedeu o tempo limite de 60s.'
-      : error.message || 'Falha desconhecida no provider de imagens.'
-    throw new Error(message)
+    const message = error.name === 'AbortError' ? 'A geração real excedeu o tempo limite de 60s.' : error.message || 'Falha desconhecida no provider de imagens.'
+    throw new Error(message, { cause: error })
   } finally {
     window.clearTimeout(timeoutId)
   }
@@ -99,21 +83,9 @@ async function requestApiImages(concepts) {
 
 export async function generateImages(concepts) {
   if (!concepts.length) return []
-
-  if (providerMode === imageProviderModes.api) {
-    return requestApiImages(concepts)
-  }
-
+  if (providerMode === imageProviderModes.api) return requestApiImages(concepts)
   throw new Error('O provider de imagens está configurado em modo mock. Ative o provider OpenAI no servidor para gerar imagens reais.')
 }
 
-export function getImageProviderMode() {
-  return providerMode
-}
-
-export function getImageProviderContext() {
-  return {
-    mode: providerMode,
-    ...activeAdapter,
-  }
-}
+export function getImageProviderMode() { return providerMode }
+export function getImageProviderContext() { return { mode: providerMode, ...activeAdapter } }
