@@ -1,0 +1,162 @@
+from pathlib import Path
+
+
+def replace_once(text, old, new):
+    if old not in text:
+        return text
+    return text.replace(old, new, 1)
+
+
+# 1) Remove the empty Create content item from the sidebar.
+app = Path('src/AppV04.jsx')
+text = app.read_text()
+text = replace_once(
+    text,
+    "  { id: 'campanhas', label: 'Criar conteúdo', icon: Sparkles },\n",
+    '',
+)
+text = text.replace("{ id: 'automatic', label: 'Criar por mim',", "{ id: 'automatic', label: 'Criar com IA',", 1)
+text = text.replace("<button className=\"primary\" onClick={onApplyRecommendation} type=\"button\"><Sparkles size={16} /> Criar por mim</button>\n            <button className=\"secondary\" onClick={onOpenManual} type=\"button\">Escolher outra</button>", "<button className=\"secondary\" onClick={onOpenManual} type=\"button\">Escolher outra</button>", 1)
+
+# Remove the redundant recommendation card and keep product analysis as the single source of strategy context.
+old_recommendation = """        <div className=\"panel nested-panel\">
+          <span className=\"eyebrow\">NOSSA RECOMENDAÇÃO</span>
+          <h3>{formats.find(item => item.id === recommendedFormat)?.name || plan.formatLabel}</h3>
+          <p>{analysis.angleRecommendation}</p>
+          <div className=\"selection-note\"><strong>Por que recomendamos isso?</strong><span>{plan.analysis.idealApproach}. {plan.rationale}</span></div>
+          <div className=\"stacked-actions\">
+            <button className=\"primary\" onClick={onApplyRecommendation} type=\"button\"><Sparkles size={16} /> Criar por mim</button>
+            <button className=\"secondary\" onClick={onOpenManual} type=\"button\">Escolher outra</button>
+          </div>
+        </div>"""
+text = replace_once(text, old_recommendation, '')
+text = text.replace('<div className="campaign-layout">', '<div className="campaign-layout campaign-analysis-only">', 1)
+app.write_text(text)
+
+# 2) Make the resume/Continue CTA use the project green primary treatment.
+contents = Path('src/components/ContentsLibraryPage.jsx')
+contents_text = contents.read_text()
+contents_text = replace_once(
+    contents_text,
+    '<button className="secondary" onClick={onContinueDraft} type="button">\n            <Play size={15} />\n            Continuar\n          </button>',
+    '<button className="primary" onClick={onContinueDraft} type="button">\n            <Play size={15} />\n            Continuar\n          </button>',
+)
+contents.write_text(contents_text)
+
+# 3) Never persist large generated image payloads in localStorage.
+memory = Path('src/hooks/useStudioMemory.js')
+memory_text = memory.read_text()
+anchor = "function writeStorage(payload) {"
+helper = """function sanitizeDraftSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot
+
+  const generatedImages = Array.isArray(snapshot.generatedImages)
+    ? snapshot.generatedImages.map(image => ({
+        ...image,
+        imageData: '',
+        b64Json: null,
+        url: String(image?.url || '').startsWith('data:') || String(image?.url || '').startsWith('blob:') ? '' : (image?.url || ''),
+        imageUrl: String(image?.imageUrl || '').startsWith('data:') || String(image?.imageUrl || '').startsWith('blob:') ? '' : (image?.imageUrl || ''),
+      }))
+    : []
+
+  return { ...snapshot, generatedImages }
+}
+
+"""
+if 'function sanitizeDraftSnapshot' not in memory_text:
+    memory_text = memory_text.replace(anchor, helper + anchor, 1)
+memory_text = replace_once(
+    memory_text,
+    "  const saveDraftSnapshot = useCallback(snapshot => {\n    setDraftSnapshot(current => (\n      JSON.stringify(current) === JSON.stringify(snapshot)\n        ? current\n        : snapshot\n    ))\n  }, [])",
+    """  const saveDraftSnapshot = useCallback(snapshot => {
+    const safeSnapshot = sanitizeDraftSnapshot(snapshot)
+    setDraftSnapshot(current => (
+      JSON.stringify(current) === JSON.stringify(safeSnapshot)
+        ? current
+        : safeSnapshot
+    ))
+  }, [])""",
+)
+memory.write_text(memory_text)
+
+# 4) Convert base64 images to browser object URLs for rendering, avoiding huge data URLs in the DOM.
+visual = Path('src/components/VisualConceptsPanel.jsx')
+visual_text = visual.read_text()
+visual_text = visual_text.replace("import { useMemo, useState } from 'react'", "import { useEffect, useMemo, useRef, useState } from 'react'", 1)
+visual_text = replace_once(
+    visual_text,
+    "  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)\n",
+    """  const [generationStatus, setGenerationStatus] = useState(generationStatuses.idle)
+  const objectUrlsRef = useRef(new Set())
+
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+    objectUrlsRef.current.clear()
+  }, [])
+
+  const materializeGeneratedImage = image => {
+    if (!image?.b64Json || image.url || image.imageUrl) return image
+
+    try {
+      const binary = atob(image.b64Json)
+      const bytes = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index)
+      }
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+      objectUrlsRef.current.add(objectUrl)
+      return {
+        ...image,
+        imageData: '',
+        b64Json: null,
+        imageUrl: objectUrl,
+        url: objectUrl,
+      }
+    } catch {
+      return image
+    }
+  }
+""",
+)
+visual_text = replace_once(
+    visual_text,
+    "  const getGeneratedSource = generated => {\n    if (generated?.url) return generated.url\n    if (generated?.b64Json) return `data:image/png;base64,${generated.b64Json}`\n    return ''\n  }",
+    """  const getGeneratedSource = generated => generated?.url || generated?.imageUrl || ''""",
+)
+visual_text = replace_once(
+    visual_text,
+    "      const images = await generateImages(conceptsWithVersions)\n      setGeneratedImages(current => [...current, ...images])",
+    "      const images = await generateImages(conceptsWithVersions)\n      setGeneratedImages(current => [...current, ...images.map(materializeGeneratedImage)])",
+)
+visual_text = replace_once(
+    visual_text,
+    "      const [image] = await generateImages([{ ...concept, version: nextVersion }])\n      setGeneratedImages(current => [...current, image])",
+    "      const [image] = await generateImages([{ ...concept, version: nextVersion }])\n      setGeneratedImages(current => [...current, materializeGeneratedImage(image)])",
+)
+visual_text = replace_once(
+    visual_text,
+    "    setGeneratedImages([])\n    setGenerationRecords([])",
+    """    setGeneratedImages([])
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
+    objectUrlsRef.current.clear()
+    setGenerationRecords([])""",
+)
+visual.write_text(visual_text)
+
+# 5) Add a resilient single-column layout for the remaining analysis card.
+css_candidates = [Path('src/app.css'), Path('src/index.css'), Path('src/settings-cleanup.css')]
+css_target = next((path for path in css_candidates if path.exists()), None)
+if css_target:
+    css = css_target.read_text()
+    rule = """
+
+.campaign-analysis-only {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+"""
+    if '.campaign-analysis-only' not in css:
+        css_target.write_text(css + rule)
+
+print('UI feedback patch applied.')
