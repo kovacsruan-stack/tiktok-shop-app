@@ -1,10 +1,33 @@
+import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from './mediaHandlers.js'
 import { extractTikTokProduct } from './productImport.js'
 import { discoverProducts } from './discoveryEngine.js'
 import { getProviderSecret, isSupportedProvider, listProviderSecrets, removeProviderSecret, saveProviderSecret } from './providerSecrets.js'
 
 const port = Number(process.env.PORT || 8787)
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const distDir = path.resolve(__dirname, '../dist')
+
+const mimeTypes = {
+  '.css': 'text/css; charset=utf-8',
+  '.gif': 'image/gif',
+  '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+}
 
 function sendJson(response, status, payload) {
   response.writeHead(status, {
@@ -71,8 +94,49 @@ async function testProvider(providerId, apiKey) {
   return { ok: false, status: result.status, message: providerFailure(providerId, result.status, parsed.message) }
 }
 
+function safeDistPath(pathname) {
+  const decoded = decodeURIComponent(pathname)
+  const relativePath = decoded.replace(/^\/+/, '')
+  const candidate = path.resolve(distDir, relativePath)
+  if (candidate === distDir || candidate.startsWith(`${distDir}${path.sep}`)) return candidate
+  return null
+}
+
+function sendFile(response, filePath) {
+  const extension = path.extname(filePath).toLowerCase()
+  response.writeHead(200, {
+    'Content-Type': mimeTypes[extension] || 'application/octet-stream',
+    'Cache-Control': extension === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+  })
+  fs.createReadStream(filePath).on('error', () => {
+    if (!response.headersSent) response.writeHead(500)
+    response.end()
+  }).pipe(response)
+}
+
+function serveFrontend(request, response) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return sendJson(response, 405, { error: 'Método não permitido.' })
+
+  const pathname = new URL(request.url, `http://localhost:${port}`).pathname
+  const requestedPath = safeDistPath(pathname)
+  const indexPath = path.join(distDir, 'index.html')
+  const filePath = requestedPath && fs.existsSync(requestedPath) && fs.statSync(requestedPath).isFile() ? requestedPath : indexPath
+
+  if (!fs.existsSync(indexPath)) {
+    return sendJson(response, 503, { error: 'Frontend ainda não foi compilado. Execute npm run build antes de iniciar o servidor.' })
+  }
+
+  if (request.method === 'HEAD') {
+    response.writeHead(200, { 'Content-Type': mimeTypes[path.extname(filePath).toLowerCase()] || 'text/html; charset=utf-8' })
+    return response.end()
+  }
+
+  return sendFile(response, filePath)
+}
+
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://localhost:${port}`)
+  const isHealth = request.method === 'GET' && url.pathname === '/healthz'
   const isVideoStatus = request.method === 'GET' && (url.pathname === '/api/video/status' || url.pathname === '/api/video/generate')
   const isMediaPost = request.method === 'POST' && ['/api/images/generate', '/api/video/generate'].includes(url.pathname)
   const isProductImport = request.method === 'POST' && url.pathname === '/api/product/import'
@@ -82,7 +146,10 @@ const server = http.createServer(async (request, response) => {
   const isProviderTest = request.method === 'POST' && url.pathname === '/api/providers/test'
   const isProviderDelete = request.method === 'DELETE' && url.pathname.startsWith('/api/providers/')
 
-  if (!isVideoStatus && !isMediaPost && !isProductImport && !isDiscovery && !isProviderList && !isProviderSave && !isProviderTest && !isProviderDelete) return sendJson(response, 404, { error: 'Rota não encontrada.' })
+  if (isHealth) return sendJson(response, 200, { ok: true, service: 'achados-em-1-min' })
+
+  const isApiRoute = isVideoStatus || isMediaPost || isProductImport || isDiscovery || isProviderList || isProviderSave || isProviderTest || isProviderDelete
+  if (!isApiRoute) return serveFrontend(request, response)
 
   try {
     if (isProviderList) return sendJson(response, 200, { ok: true, providers: await listProviderSecrets() })
@@ -132,6 +199,6 @@ const server = http.createServer(async (request, response) => {
   }
 })
 
-server.listen(port, () => {
-  console.log(`Media API running on http://localhost:${port}`)
+server.listen(port, '0.0.0.0', () => {
+  console.log(`Achados em 1 Min running on port ${port}`)
 })
