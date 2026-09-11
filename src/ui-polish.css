@@ -100,11 +100,20 @@ button:disabled { opacity: .6; cursor: not-allowed; transform: none !important; 
 .product-manager-item-info { min-width: 0; }
 .product-manager-item-info strong, .product-manager-item-info small { overflow-wrap: anywhere; }
 
-/* O segundo item é o catálogo de produtos. Não escondemos o texto: a navegação deve ser sempre explícita. */
+/* O segundo item é o catálogo de produtos. O texto deve permanecer visível. */
 .nav-item:nth-child(2) span { display: inline !important; }
 .nav-item:nth-child(2)::after { content: none !important; }
 
-/* Catalog cards in the main Products screen. */
+/* No catálogo, a importação fica acima dos filtros e da grade. */
+.page:has(.radar-toolbar) { display: flex; flex-direction: column; }
+.page:has(.radar-toolbar) .page-header { order: 1; }
+.page:has(.radar-toolbar) .radar-input-panel { order: 2; }
+.page:has(.radar-toolbar) .radar-toolbar { order: 3; }
+.page:has(.radar-toolbar) .radar-note { order: 4; }
+.page:has(.radar-toolbar) .opportunity-grid,
+.page:has(.radar-toolbar) > .empty-state { order: 5; }
+.page:has(.radar-toolbar) .radar-input-panel + .radar-input-panel { order: 6; }
+
 .products-catalog-grid, .catalog-product-grid { align-items: start; }
 .products-catalog-card, .catalog-product-card { min-width: 0; overflow: hidden; }
 .products-catalog-card img, .catalog-product-card img { display: block; width: 100%; max-width: 100%; object-fit: cover; }
