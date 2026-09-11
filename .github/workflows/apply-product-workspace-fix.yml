@@ -1,3 +1,4 @@
+# One-time product workspace migration
 name: Apply product workspace fix
 
 on:
@@ -35,9 +36,7 @@ jobs:
           new_required = "    return <ProductManager embedded onSelectProduct={onSelectProduct} />"
           text = text.replace(old_required, new_required, 1)
 
-          text = re.sub(r"radar: <Radar[\\s\\S]*?\\n    campanhas:", "radar: <ProductManager embedded onSelectProduct={selectProduct} />,\n    campanhas:", text, count=1)
-
-          text = text.replace("onOpenRadar={() => navigate('radar')} /> ,", "onOpenRadar={() => navigate('radar')} />,")
+          text = re.sub(r"radar: <Radar[\s\S]*?\n    campanhas:", "radar: <ProductManager embedded onSelectProduct={selectProduct} />,\n    campanhas:", text, count=1)
 
           app.write_text(text)
 
