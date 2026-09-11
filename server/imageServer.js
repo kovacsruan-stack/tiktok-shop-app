@@ -4,8 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from './mediaHandlers.js'
 import { extractTikTokProduct } from './productImport.js'
-import { discoverProducts } from './discoveryEngine.js'
-import { discoverPublicProducts } from './publicDiscovery.js'
+import { discoverPublicProducts } from './publicDiscoveryFast.js'
 import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
 import { analyzeModelReferences } from './modelAnalysis.js'
 
@@ -134,10 +133,8 @@ const server = http.createServer(async (request, response) => {
     if (isVideoStatus) { const interactionId = url.searchParams.get('interactionId'); const result = await handleVideoStatus(interactionId, runtimeEnv); return sendJson(response, result.status, result.payload) }
     const body = await readJsonBody(request)
     if (isDiscovery) {
-      const primary = await discoverPublicProducts({ query: body?.query, sources: body?.sources, category: body?.category, limit: body?.limit })
-      if (primary.products.length) return sendJson(response, 200, primary)
-      const fallback = await discoverProducts({ query: body?.query, sources: body?.sources, category: body?.category, limit: body?.limit })
-      return sendJson(response, 200, { ...fallback, warnings: [...new Set([...(primary.warnings || []), ...(fallback.warnings || [])])] })
+      const result = await discoverPublicProducts({ query: body?.query, sources: body?.sources, category: body?.category, limit: body?.limit })
+      return sendJson(response, 200, result)
     }
     if (isProductImport) {
       if (!body.url) return sendJson(response, 400, { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } })
