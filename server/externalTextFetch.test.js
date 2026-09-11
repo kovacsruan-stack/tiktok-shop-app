@@ -10,11 +10,12 @@ vi.mock('./externalUrlSecurity.js', () => ({
 
 const { fetchExternalText } = await import('./externalTextFetch.js')
 
-function response({ status = 200, body = '', location = '' } = {}) {
+function response({ status = 200, body = '', location = '', url = '' } = {}) {
   const bytes = new TextEncoder().encode(body)
   return {
     status,
     ok: status >= 200 && status < 300,
+    url,
     headers: {
       get(name) {
         if (name === 'location') return location
@@ -46,6 +47,18 @@ describe('fetchExternalText', () => {
     expect(safeUrl).toHaveBeenCalledTimes(2)
     expect(result.url).toBe('https://example.com/final')
     expect(result.text).toContain('ok')
+  })
+
+  it('revalida a URL final reportada pela implementação de fetch', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(response({
+      body: '<html>ok</html>',
+      url: 'https://example.com/final',
+    }))
+
+    const result = await fetchExternalText('https://example.com/start', { fetchImpl })
+
+    expect(safeUrl).toHaveBeenCalledTimes(2)
+    expect(result.url).toBe('https://example.com/final')
   })
 
   it('interrompe respostas maiores que o limite durante o streaming', async () => {
