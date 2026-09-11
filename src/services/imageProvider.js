@@ -11,7 +11,7 @@ const providerMode = resolveImageProviderMode(
   import.meta.env.VITE_IMAGE_PROVIDER ||
   'api',
 )
-const requestTimeoutMs = 60000
+const requestTimeoutMs = 120000
 const activeAdapter = getImageProviderAdapter(providerMode)
 
 function normalizeImage(image, fallbackConcept) {
@@ -74,7 +74,7 @@ async function requestApiImages(concepts) {
     if (missing >= 0) throw new Error(`O provider não retornou uma imagem válida para o conceito ${concepts[missing]?.id || missing + 1}.`)
     return normalizedImages
   } catch (error) {
-    const message = error.name === 'AbortError' ? 'A geração real excedeu o tempo limite de 60s.' : error.message || 'Falha desconhecida no provider de imagens.'
+    const message = error.name === 'AbortError' ? 'A geração real excedeu o tempo limite de 120s.' : error.message || 'Falha desconhecida no provider de imagens.'
     throw new Error(message, { cause: error })
   } finally {
     window.clearTimeout(timeoutId)
