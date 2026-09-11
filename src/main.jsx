@@ -28,6 +28,7 @@ import './ai-copilot.css'
 import './cost-center.css'
 import './credit-center.css'
 import './mobile-responsive.css'
+import './mobile-layout-fixes.css'
 
 installApiAuthInterceptor()
 
