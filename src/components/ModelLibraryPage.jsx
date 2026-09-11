@@ -75,6 +75,175 @@ export default function ModelLibraryPage({ models, selectedModelId, onSelectMode
   }
 
   return <div className="page">
+    <style>{`
+      .model-dialog {
+        width: min(100%, 640px);
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 22px;
+        scrollbar-width: thin;
+      }
+      .model-dialog .integration-dialog-head {
+        align-items: center;
+      }
+      .model-dialog .integration-dialog-head h3 {
+        margin: 4px 0 6px;
+        font-size: 20px;
+      }
+      .model-dialog .integration-dialog-head p {
+        max-width: 460px;
+      }
+      .model-dialog .integration-field {
+        min-width: 0;
+      }
+      .model-dialog .integration-field input,
+      .model-dialog .integration-field textarea {
+        width: 100%;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #111d18;
+        color: var(--text);
+        padding: 12px 14px;
+        outline: 0;
+        font: inherit;
+        line-height: 1.45;
+        box-shadow: none;
+      }
+      .model-dialog .integration-field input {
+        height: 46px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .model-dialog .integration-field textarea {
+        min-height: 104px;
+        resize: vertical;
+      }
+      .model-dialog .integration-field input::placeholder,
+      .model-dialog .integration-field textarea::placeholder {
+        color: #64776f;
+      }
+      .model-dialog .integration-field input:focus,
+      .model-dialog .integration-field textarea:focus {
+        border-color: #3b6a53;
+        box-shadow: 0 0 0 3px #b7ff3520;
+      }
+      .model-upload {
+        min-height: 54px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 1px dashed #31503e;
+        border-radius: 12px;
+        background: #0d1914;
+        color: var(--accent-2);
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .model-upload:hover {
+        border-color: #4b735a;
+        background: #102019;
+      }
+      .model-upload > span {
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .model-upload input[type="file"] {
+        min-width: 0;
+        max-width: 100%;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .model-reference-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        min-width: 0;
+      }
+      .model-reference-item {
+        position: relative;
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #0a130f;
+      }
+      .model-reference-item img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 5;
+        object-fit: cover;
+      }
+      .model-reference-item > .icon-button {
+        position: absolute;
+        top: 7px;
+        right: 7px;
+        display: inline-grid;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border-radius: 8px;
+        background: #08100ddd;
+        color: var(--text);
+      }
+      .model-reference-item > .filter {
+        width: calc(100% - 12px);
+        margin: 6px;
+        padding: 7px 8px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text);
+        background: #111d18;
+      }
+      .model-dialog .form-error {
+        margin-top: -4px;
+      }
+      .model-dialog .integration-dialog-actions {
+        position: sticky;
+        bottom: -22px;
+        margin: 2px -22px -22px;
+        padding: 14px 22px 22px;
+        background: linear-gradient(180deg, #0b141100 0%, #0b1411 28%);
+      }
+      @media (max-width: 640px) {
+        .integration-dialog-backdrop {
+          padding: 10px;
+          align-items: end;
+        }
+        .model-dialog {
+          width: 100%;
+          max-height: calc(100vh - 20px);
+          padding: 18px;
+          border-radius: 16px;
+        }
+        .model-upload {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        .model-upload input[type="file"] {
+          width: 100%;
+        }
+        .model-reference-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .model-dialog .integration-dialog-actions {
+          bottom: -18px;
+          margin: 2px -18px -18px;
+          padding: 12px 18px 18px;
+        }
+        .model-dialog .integration-dialog-actions .secondary,
+        .model-dialog .integration-dialog-actions .primary {
+          flex: 1;
+        }
+      }
+    `}</style>
     <header className="page-header">
       <div>
         <span className="eyebrow">MODELOS</span>
