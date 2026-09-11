@@ -64,12 +64,12 @@ import {
 const navItems = [
   { id: 'inicio', label: 'Início', icon: Home },
   { id: 'radar', label: 'Produtos', icon: Package },
+  { id: 'modelos', label: 'Modelos', icon: Users },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
   { id: 'ia', label: 'IA e custos', icon: Sparkles },
   { id: 'configuracoes', label: 'Configurações', icon: Settings },
-]
-const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]
+]const scoreItems = [['Tendência', 'trend'], ['Vídeo IA', 'aiVideoFeasibility'], ['Comercial', 'commercialPotential'], ['Demonstração', 'demonstrability'], ['Oportunidade', 'opportunity']]
 const workflowSteps = [['01', 'Produto', Package], ['02', 'Estratégia', WandSparkles], ['03', 'Imagens', Image], ['04', 'Storyboard', Target], ['05', 'Vídeo', Play]]
 const objectiveOptions = ['Vender', 'Explicar', 'Viralizar', 'Testar']
 const creationModes = [
