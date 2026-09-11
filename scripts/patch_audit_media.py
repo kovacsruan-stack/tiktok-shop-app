@@ -10,11 +10,19 @@ def patch(path, old, new):
     p.write_text(text.replace(old, new, 1))
     print(f'patched {path}')
 
+def append_once(path, marker, content):
+    p = ROOT / path
+    text = p.read_text()
+    if marker in text:
+        print(f'skip {path}: append marker already present')
+        return
+    p.write_text(text + content)
+    print(f'appended {path}')
+
 patch('src/AppV04.jsx', "  selectedFormat,\n  creationMode,", "  selectedFormat,\n  aiPlanStatus,\n  aiPlanError,\n  creationMode,")
 patch('src/AppV04.jsx', "campanhas: <Campaigns selectedProduct={selectedProduct} models={models}", "campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models}")
 patch('src/AppV04.jsx', "        {creationModes.find(mode => mode.id === creationMode)?.description}\n      </div>", "        {creationModes.find(mode => mode.id === creationMode)?.description}\n        {creationMode === 'automatic' && <span className=\"ai-plan-status\">{aiPlanStatus === 'loading' ? 'Consultando OpenAI...' : aiPlanStatus === 'ready' ? '✓ Estratégia decidida pela OpenAI' : aiPlanStatus === 'error' ? `⚠ ${aiPlanError}` : 'Aguardando análise da OpenAI'}</span>}\n      </div>")
 
-# Remove accidental duplicate branding lines created by earlier patch passes.
 p = ROOT / 'src/AppV04.jsx'
 text = p.read_text()
 brand_line = '    <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>\n'
@@ -22,9 +30,6 @@ while text.count(brand_line) > 1:
     text = text.replace(brand_line, '', 1)
 p.write_text(text)
 print('normalized home branding')
-
-# Keep product cards visually aligned regardless of description length.
-patch('src/AppV04.jsx', '<div className="product-thumb">{image ? <img src={image} alt={product.name} loading="lazy" onError={() => setImageIndex(current => current + 1)} /> : <Package size={30} />}</div>', '<div className="product-thumb">{image ? <img src={image} alt={product.name} loading="lazy" onError={() => setImageIndex(current => current + 1)} /> : <Package size={30} />}</div>')
 
 patch('server/mediaHandlers.js', "const maxImageBytes = 12 * 1024 * 1024", "const maxImageBytes = 12 * 1024 * 1024\nconst maxImageConcepts = 3\nconst maxImagePromptLength = 9000")
 patch('server/mediaHandlers.js', "  return concepts\n}\n\nfunction getOpenAiImageModel", "  if (concepts.length > maxImageConcepts) {\n    const error = new Error(`A geração permite no máximo ${maxImageConcepts} conceitos por solicitação.`)\n    error.status = 400\n    error.code = 'TOO_MANY_IMAGE_CONCEPTS'\n    throw error\n  }\n  if (concepts.some(concept => String(concept.prompt || '').length > maxImagePromptLength)) {\n    const error = new Error(`Cada prompt de imagem deve ter no máximo ${maxImagePromptLength} caracteres.`)\n    error.status = 400\n    error.code = 'IMAGE_PROMPT_TOO_LARGE'\n    throw error\n  }\n  return concepts\n}\n\nfunction getOpenAiImageModel")
@@ -106,13 +111,9 @@ patch('server/mediaHandlers.js', anchor, insert)
 patch('server/mediaHandlers.js', "  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3", "  const references = await loadGenerationReferences(concept)\n  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)\n\n  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3")
 patch('server/mediaHandlers.js', "    images = await Promise.all(concepts.map(concept => generateOpenAiImage(concept, env)))", "    images = []\n    for (const concept of concepts) images.push(await generateOpenAiImage(concept, env))")
 
-# Keep a lightweight data URL only for the in-memory app state. This prevents the
-# object URL used by the visual gallery from becoming invalid when the gallery
-# unmounts while the user enters the storyboard.
 patch('src/components/VisualConceptsPanel.jsx', "      return {\n        ...image,\n        imageData: '',\n        b64Json: null,\n        imageUrl: objectUrl,\n        url: objectUrl,\n      }", "      return {\n        ...image,\n        imageData: `data:image/png;base64,${image.b64Json}`,\n        persistableImageUrl: `data:image/png;base64,${image.b64Json}`,\n        b64Json: null,\n        imageUrl: objectUrl,\n        url: objectUrl,\n      }")
 patch('src/components/VisualConceptsPanel.jsx', "  const getGeneratedSource = generated => generated?.url || generated?.imageUrl || ''", "  const getGeneratedSource = generated => generated?.url || generated?.imageUrl || generated?.persistableImageUrl || generated?.imageData || ''")
 
-# The previous patch was applied more than once in some runs; keep one fidelity line.
 p = ROOT / 'src/components/VisualConceptsPanel.jsx'
 text = p.read_text()
 fidelity_line = '          <span>Fidelidade: produto selecionado + {(model?.references || []).filter(reference => typeof reference !== \'string\' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>\n'
@@ -121,23 +122,14 @@ while text.count(fidelity_line) > 1:
 p.write_text(text)
 print('normalized fidelity metadata')
 
-# Product workspace: make source cards and their checkboxes stable when a source is toggled.
 patch('src/product-manager.css', '.discovery-source{display:flex;gap:9px;align-items:flex-start;border:1px solid #213b2f;border-radius:11px;padding:10px;background:#0c1b14;cursor:pointer}', '.discovery-source{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;align-items:start;min-width:0;border:1px solid #213b2f;border-radius:11px;padding:10px;background:#0c1b14;cursor:pointer}.discovery-source input{width:16px;height:16px;margin:2px 0 0;accent-color:#a8ff24;flex:0 0 auto}.discovery-source span{min-width:0}')
 patch('src/product-manager.css', '.discovery-source input{margin-top:3px;accent-color:#a8ff24}', '.discovery-source input{width:16px;height:16px;margin:2px 0 0;accent-color:#a8ff24}')
 
-# Product cards on the home page: same visual height, concise copy, and a clean
-# white stage behind transparent product PNG/WebP images.
-with open(ROOT / 'src/styles.css', 'a', encoding='utf-8') as css:
-    css.write_text(css.read() + '''\n\n/* Product cards: aligned, clean and image-first. */\n.product-grid{align-items:stretch}.product-card{height:100%}.product-card-main{display:flex;flex-direction:column;width:100%;height:100%;padding:0;background:transparent;color:inherit;text-align:left}.product-thumb{height:180px;min-height:180px;background:#fff;color:#65766d;overflow:hidden}.product-thumb img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.product-card-body{display:flex;flex-direction:column;flex:1;min-height:0}.product-card-body h3{min-height:44px;line-height:1.28}.product-card-body>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:0;max-height:58px}.product-card .score-list{margin-top:auto}.product-card .card-footer{margin-top:14px}\n@media(max-width:900px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-thumb{height:170px;min-height:170px}}\n@media(max-width:640px){.product-grid{grid-template-columns:1fr}.product-thumb{height:200px;min-height:200px}}\n''')
-print('appended product card visual polish')
+append_once('src/styles.css', '/* Product cards: aligned, clean and image-first. */', '''\n\n/* Product cards: aligned, clean and image-first. */\n.product-grid{align-items:stretch}.product-card{height:100%}.product-card-main{display:flex;flex-direction:column;width:100%;height:100%;padding:0;background:transparent;color:inherit;text-align:left}.product-thumb{height:180px;min-height:180px;background:#fff;color:#65766d;overflow:hidden}.product-thumb img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.product-card-body{display:flex;flex-direction:column;flex:1;min-height:0}.product-card-body h3{min-height:44px;line-height:1.28}.product-card-body>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:0;max-height:58px}.product-card .score-list{margin-top:auto}.product-card .card-footer{margin-top:14px}\n@media(max-width:900px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-thumb{height:170px;min-height:170px}}\n@media(max-width:640px){.product-grid{grid-template-columns:1fr}.product-thumb{height:200px;min-height:200px}}\n''')
 
-# Add a visible crash-recovery boundary so a malformed storyboard payload cannot
-# blank the whole app. The underlying state is also persisted by the fix above.
 patch('src/main.jsx', "import React from 'react'\n", "import React from 'react'\n\nclass AppErrorBoundary extends React.Component {\n  constructor(props) {\n    super(props)\n    this.state = { error: null }\n  }\n\n  static getDerivedStateFromError(error) {\n    return { error }\n  }\n\n  componentDidCatch(error) {\n    console.error('Achados em 1 Min render error:', error)\n  }\n\n  render() {\n    if (!this.state.error) return this.props.children\n    return <main className=\"app-error-boundary\"><div><span className=\"eyebrow\">RECUPERAÇÃO</span><h1>Essa etapa encontrou um erro</h1><p>Seu projeto continua salvo. Volte para Produtos ou recarregue esta etapa para continuar.</p><button className=\"primary\" type=\"button\" onClick={() => window.location.reload()}>Recarregar</button></div></main>\n  }\n}\n")
 patch('src/main.jsx', "    <AppAccessGate>\n      <App />\n    </AppAccessGate>", "    <AppAccessGate>\n      <AppErrorBoundary>\n        <App />\n      </AppErrorBoundary>\n    </AppAccessGate>")
 
-with open(ROOT / 'src/styles.css', 'a', encoding='utf-8') as css:
-    css.write_text(css.read() + '''\n\n.app-error-boundary{min-height:100vh;display:grid;place-items:center;padding:32px;background:var(--bg);color:var(--text)}.app-error-boundary>div{width:min(560px,100%);padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.app-error-boundary h1{font-size:30px;line-height:1.05}.app-error-boundary .primary{margin-top:20px}\n''')
-print('added app error boundary')
+append_once('src/styles.css', '.app-error-boundary{', '''\n\n.app-error-boundary{min-height:100vh;display:grid;place-items:center;padding:32px;background:var(--bg);color:var(--text)}.app-error-boundary>div{width:min(560px,100%);padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.app-error-boundary h1{font-size:30px;line-height:1.05}.app-error-boundary .primary{margin-top:20px}\n''')
 
 print('media fidelity + storyboard stability patch complete')
