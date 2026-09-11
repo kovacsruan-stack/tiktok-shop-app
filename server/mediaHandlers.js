@@ -446,20 +446,10 @@ async function resolveApprovedImageData(body = {}) {
 }
 
 async function generateOpenAiImage(concept, env) {
-  const references = await loadGenerationReferences(concept)
-  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
-  const references = await loadGenerationReferences(concept)
-  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
-  const references = await loadGenerationReferences(concept)
-  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
-  const references = await loadGenerationReferences(concept)
-  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
-  const references = await loadGenerationReferences(concept)
-  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
   const references = await loadGenerationReferences(concept)
   if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
