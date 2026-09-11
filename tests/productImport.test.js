@@ -1,12 +1,21 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extractTikTokProduct } from '../server/productImport.js'
 import { detectTikTokShopUrlType, extractTikTokProductId, isTikTokShopUrl } from '../src/services/productSources/tiktokShopUrl.js'
 import { POST as importProductPost } from '../api/product/import.js'
 import { importProductFromUrl } from '../src/services/productSources/productSourceRegistry.js'
 
 const productUrl = 'https://shop.tiktok.com/br/pdp/camisa-feminina-manga-longa-com-botao-social-e-mangas-bufantes-importada/1733465337413732298'
+const appAccessToken = 'test-app-access-token'
+const authHeaders = { authorization: `Bearer ${appAccessToken}` }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+})
+
+beforeEach(() => {
+  vi.stubEnv('APP_ACCESS_TOKEN', appAccessToken)
+})
 
 describe('TikTok Shop product importer', () => {
   it('valida URL, tipo e ID do produto', () => {
@@ -60,7 +69,7 @@ describe('TikTok Shop product importer', () => {
 
   it('responde POST válido com produto normalizado', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<meta property="og:title" content="Produto público">', { status: 200 })))
-    const response = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', body: JSON.stringify({ url: productUrl }) }))
+    const response = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', headers: authHeaders, body: JSON.stringify({ url: productUrl }) }))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
@@ -68,8 +77,8 @@ describe('TikTok Shop product importer', () => {
   })
 
   it('rejeita POST sem URL e URL inválida', async () => {
-    const missingResponse = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', body: '{}' }))
-    const invalidResponse = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', body: JSON.stringify({ url: 'https://example.com/product/1' }) }))
+    const missingResponse = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', headers: authHeaders, body: '{}' }))
+    const invalidResponse = await importProductPost(new Request('http://localhost/api/product/import', { method: 'POST', headers: authHeaders, body: JSON.stringify({ url: 'https://example.com/product/1' }) }))
 
     expect(missingResponse.status).toBe(400)
     expect(invalidResponse.status).toBe(400)
