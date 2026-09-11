@@ -1,0 +1,1 @@
+The security header helper is intentionally limited to baseline headers that do not impose a Content-Security-Policy on the existing frontend.
