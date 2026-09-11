@@ -54,7 +54,7 @@ async function requestApiImages(concepts) {
     const response = await fetch('/api/images/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ concepts }),
+      body: JSON.stringify({ concepts: concepts.map(concept => ({ ...concept, prompt: String(concept.prompt || '').slice(0, 9000), productImage: concept.productImage || null, modelReferences: Array.isArray(concept.modelReferences) ? concept.modelReferences.slice(0, 3) : [] })) }),
       signal: controller.signal,
     })
 

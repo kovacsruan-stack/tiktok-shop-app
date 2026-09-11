@@ -277,6 +277,7 @@ export default function VisualConceptsPanel({
           <span>{plan.videoStrategy.audioLabel} • {plan.sceneCount} cena(s) • {plan.budgetLabel} • {plan.duration}</span>
           <span>{providerMode === 'api' ? 'Provider OpenAI ativo via endpoint do servidor.' : 'Provider mock ativo para demonstração local.'}</span>
           <span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>
+          <span>Fidelidade: produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>
         </div>
         <div className="visual-concepts-actions">
           <button className="secondary" onClick={reset} type="button"><Sparkles size={15} /> Nova estratégia</button>

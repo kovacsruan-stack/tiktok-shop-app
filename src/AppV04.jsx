@@ -189,6 +189,8 @@ function Dashboard({
 
     </header>
 
+    <div className="home-brand-line"><strong>Achados em 1 Min</strong><span>IA para conteúdo</span></div>
+
     <section className="home-action-grid">
       <button className="home-action-card" onClick={onOpenRadar} type="button">
         <Package />
@@ -421,6 +423,8 @@ function Campaigns({
   selectedModelId,
   onSelectModel,
   selectedFormat,
+  aiPlanStatus,
+  aiPlanError,
   creationMode,
   setCreationMode,
   contentObjective,
@@ -646,6 +650,9 @@ const productProviderContext = getProductProviderContext()
   const [selectedStrategyId, setSelectedStrategyId] = useState('')
   const [contentObjective, setContentObjective] = useState('Vender')
   const [creationMode, setCreationMode] = useState('assisted')
+  const [aiPlan, setAiPlan] = useState(null)
+  const [aiPlanStatus, setAiPlanStatus] = useState('idle')
+  const [aiPlanError, setAiPlanError] = useState('')
   const [currentStep, setCurrentStep] = useState(1)
   const [strategyApproved, setStrategyApproved] = useState(false)
   const [storyboardApproved, setStoryboardApproved] = useState(false)
@@ -754,17 +761,27 @@ const addCatalogProduct = product => {
   const resolvedFormatId = creationMode === 'manual'
     ? selectedFormat || recommendedFormat
     : recommendedFormat
+  useEffect(() => {
+    let cancelled = false
+    if (creationMode !== 'automatic' || !selectedProduct || !analysis) { setAiPlan(null); setAiPlanStatus('idle'); setAiPlanError(''); return undefined }
+    const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+    setAiPlanStatus('loading'); setAiPlanError('')
+    fetch('/api/creative/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective, localPlan }) })
+      .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar o Diretor Criativo da OpenAI.'); return payload.plan })
+      .then(plan => { if (!cancelled) { setAiPlan(plan); setAiPlanStatus('ready') } })
+      .catch(error => { if (!cancelled) { setAiPlan(null); setAiPlanStatus('error'); setAiPlanError(error.message || 'OpenAI indisponível.') } })
+    return () => { cancelled = true }
+  }, [analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId])
+
   const activePlan = useMemo(
     () => {
       if (!selectedProduct || !analysis) {
         return null
       }
 
-      return buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, {
-        objective: contentObjective,
-        analysis,
-        strategyId: selectedStrategyId,
-      })
+      const localPlan = buildCreativePlan(selectedProduct, resolvedFormatId || 'uso-real', selectedModel, { objective: contentObjective, analysis, strategyId: selectedStrategyId })
+      if (creationMode !== 'automatic' || !aiPlan) return localPlan
+      return { ...localPlan, ...aiPlan, formatId: aiPlan.formatId || localPlan.formatId, formatLabel: formats.find(item => item.id === (aiPlan.formatId || localPlan.formatId))?.name || localPlan.formatLabel, sceneCount: aiPlan.sceneCount || localPlan.sceneCount, audio: aiPlan.audio || localPlan.audio, budget: aiPlan.budget || localPlan.budget, objective: aiPlan.objective || localPlan.objective, analysis: aiPlan.analysis || localPlan.analysis, visualApproach: { ...localPlan.visualApproach, ...(aiPlan.visualApproach || {}) }, source: 'openai' }
     },
     [analysis, contentObjective, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId],
   )
@@ -1162,7 +1179,7 @@ const addCatalogProduct = product => {
   const content = {
     dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('radar')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
     radar: <ProductManager embedded onSelectProduct={selectProduct} />,
-    campanhas: <Campaigns selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
+    campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
