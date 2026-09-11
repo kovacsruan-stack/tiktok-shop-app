@@ -65,7 +65,7 @@ import {
 const navItems = [
   { id: 'inicio', label: 'Início', icon: Home },
   { id: 'radar', label: 'Produtos', icon: Package },
-  { id: 'modelos', label: 'Modelos', icon: Users },
+  { id: 'modelos', label: 'Modelos', icon: UserRound },
   { id: 'conteudos', label: 'Meus conteúdos', icon: Package },
   { id: 'resultados', label: 'Resultados', icon: BarChart3 },
   { id: 'ia', label: 'IA e custos', icon: Sparkles },
