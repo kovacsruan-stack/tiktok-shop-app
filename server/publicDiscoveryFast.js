@@ -1,6 +1,7 @@
 import { normalizeProduct, productSources } from '../src/data/productDomain.js'
 import { getProviderSecret } from './providerSecrets.js'
-import { assertSafeExternalUrl } from './security.js'
+import { assertSafeExternalUrl, } from './security.js'
+import { assertSafeExternalUrlResolved } from './externalUrlSecurity.js'
 
 const timeoutMs = 30000
 const maxPageBytes = 3 * 1024 * 1024
@@ -17,9 +18,7 @@ const sourceDefinitions = {
 const excludedWebDomains = ['shop.tiktok.com', 'tiktok.com', 'shopee.com.br', 'mercadolivre.com.br', 'mercadolivre.com']
 const blockedImage = /captcha|challenge|verify|loader|sprite|avatar|logo|icon|favicon/i
 
-function decode(value) {
-  return String(value || '').replaceAll('\\/', '/').replaceAll('\\u002F', '/').replaceAll('\\u0026', '&').replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").trim()
-}
+function decode(value) { return String(value || '').replaceAll('\\/', '/').replaceAll('\\u002F', '/').replaceAll('\\u0026', '&').replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").trim() }
 function clean(value) { return decode(value).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }
 function absoluteUrl(value, base = '') { try { const url = new URL(decode(value), base || undefined); return ['http:', 'https:'].includes(url.protocol) ? url.href : '' } catch { return '' } }
 function parseNumber(value) { if (typeof value === 'number' && Number.isFinite(value)) return value; const raw = String(value ?? '').replace(/[^0-9,.-]/g, ''); if (!raw) return null; const comma = raw.lastIndexOf(','); const dot = raw.lastIndexOf('.'); const normalized = comma > dot ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, ''); const number = Number(normalized); return Number.isFinite(number) ? number : null }
@@ -48,9 +47,7 @@ async function readResponseText(response) {
       }
       chunks.push(Buffer.from(value))
     }
-  } finally {
-    reader.releaseLock()
-  }
+  } finally { reader.releaseLock() }
   return Buffer.concat(chunks).toString('utf8')
 }
 
@@ -61,7 +58,7 @@ async function fetchText(url) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
-      if (!assertSafeExternalUrl(currentUrl)) throw new Error('Redirecionamento para URL externa não permitida.')
+      await assertSafeExternalUrlResolved(currentUrl)
       const response = await fetch(currentUrl, { redirect: 'manual', signal: controller.signal, headers: { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } })
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get('location')
@@ -71,7 +68,9 @@ async function fetchText(url) {
         continue
       }
       const text = await readResponseText(response)
-      return { ok: response.ok, status: response.status, url: response.url || currentUrl, text }
+      const finalUrl = response.url || currentUrl
+      await assertSafeExternalUrlResolved(finalUrl)
+      return { ok: response.ok, status: response.status, url: finalUrl, text }
     }
     throw new Error('Número máximo de redirecionamentos excedido.')
   } finally { clearTimeout(timer) }
