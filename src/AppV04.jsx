@@ -128,14 +128,25 @@ function Score({ value, label }) {
 }
 
 function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
-  const image = resolveProductImage(product)
+  const imageCandidates = [...new Set([
+    product?.image,
+    product?.images?.[0],
+    product?.images?.[1],
+    product?.images?.[2],
+    product?.sourceMetadata?.imageUrl,
+    product?.sourceMetadata?.image,
+    product?.sourceMetadata?.thumbnailUrl,
+    product?.sourceMetadata?.thumbnail,
+  ].filter(Boolean))]
+  const [imageIndex, setImageIndex] = useState(0)
+  const image = imageCandidates[imageIndex] || ''
 
   return <article className="product-card">
     <button className="product-favorite-button" onClick={() => onToggleFavorite(product.id)} type="button" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
       <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
     </button>
     <button className="product-card-main" onClick={() => onSelect(product)} type="button">
-      <div className="product-thumb">{image ? <img src={image} alt={product.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} /> : <Package size={30} />}</div>
+      <div className="product-thumb">{image ? <img src={image} alt={product.name} loading="lazy" onError={() => setImageIndex(current => current + 1)} /> : <Package size={30} />}</div>
       <div className="product-card-body">
         <div className="card-top"><span className="pill">{product.category}</span><span className="trend">{product.trend}</span></div>
         <h3>{product.name}</h3><p>{product.reason}</p>
