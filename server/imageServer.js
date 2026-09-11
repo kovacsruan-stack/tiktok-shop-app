@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +10,7 @@ import { analyzeModelReferences } from './modelAnalysis.js'
 import { generateCreativePlan } from './creativePlan.js'
 import { analyzeProductWithOpenAI, mergeAiProduct } from './productAi.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
+import { securityHeaders } from './securityHeaders.js'
 import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'
 
 const port = Number(process.env.PORT || 10000)
@@ -19,7 +20,7 @@ const distDir = path.resolve(__dirname, '../dist')
 const mimeTypes = { '.css': 'text/css; charset=utf-8', '.gif': 'image/gif', '.html': 'text/html; charset=utf-8', '.ico': 'image/x-icon', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2' }
 
 function sendJson(response, status, payload) {
-  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  response.writeHead(status, securityHeaders({ contentType: 'application/json; charset=utf-8' }))
   response.end(JSON.stringify(payload))
 }
 
@@ -104,9 +105,12 @@ function safeDistPath(pathname) {
 
 function sendFile(response, filePath) {
   const extension = path.extname(filePath).toLowerCase()
-  response.writeHead(200, { 'Content-Type': mimeTypes[extension] || 'application/octet-stream', 'Cache-Control': extension === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable' })
+  response.writeHead(200, securityHeaders({
+    contentType: mimeTypes[extension] || 'application/octet-stream',
+    cacheControl: extension === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+  }))
   fs.createReadStream(filePath).on('error', () => {
-    if (!response.headersSent) response.writeHead(500)
+    if (!response.headersSent) response.writeHead(500, securityHeaders())
     response.end()
   }).pipe(response)
 }
@@ -119,7 +123,7 @@ function serveFrontend(request, response) {
   const filePath = requestedPath && fs.existsSync(requestedPath) && fs.statSync(requestedPath).isFile() ? requestedPath : indexPath
   if (!fs.existsSync(indexPath)) return sendJson(response, 503, { error: 'Frontend ainda não foi compilado. Execute npm run build antes de iniciar o servidor.' })
   if (request.method === 'HEAD') {
-    response.writeHead(200, { 'Content-Type': mimeTypes[path.extname(filePath).toLowerCase()] || 'text/html; charset=utf-8' })
+    response.writeHead(200, securityHeaders({ contentType: mimeTypes[path.extname(filePath).toLowerCase()] || 'text/html; charset=utf-8' }))
     return response.end()
   }
   return sendFile(response, filePath)
@@ -191,11 +195,6 @@ const server = http.createServer(async (request, response) => {
     }
 
     const runtimeEnv = await buildRuntimeEnv()
-
-
-
-
-
 
     if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {
       const body = await readJsonBody(request)
