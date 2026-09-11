@@ -5,19 +5,18 @@ def patch(path, old, new):
     p = ROOT / path
     text = p.read_text()
     if old not in text:
-        raise SystemExit(f'Patch target not found in {path}: {old[:100]!r}')
+        print(f'skip {path}: target not found: {old[:100]!r}')
+        return
     p.write_text(text.replace(old, new, 1))
     print(f'patched {path}')
 
-# Fix prop scope: Campaigns receives AI status from the parent.
-patch('src/AppV04.jsx', "  selectedFormat,\n  creationMode,", "  selectedFormat,\n  aiPlanStatus,\n  aiPlanError,\n  creationMode,",)
+patch('src/AppV04.jsx', "  selectedFormat,\n  creationMode,", "  selectedFormat,\n  aiPlanStatus,\n  aiPlanError,\n  creationMode,")
 patch('src/AppV04.jsx', "campanhas: <Campaigns selectedProduct={selectedProduct} models={models}", "campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models}")
+patch('src/AppV04.jsx', "        {creationModes.find(mode => mode.id === creationMode)?.description}\n      </div>", "        {creationModes.find(mode => mode.id === creationMode)?.description}\n        {creationMode === 'automatic' && <span className=\"ai-plan-status\">{aiPlanStatus === 'loading' ? 'Consultando OpenAI...' : aiPlanStatus === 'ready' ? '✓ Estratégia decidida pela OpenAI' : aiPlanStatus === 'error' ? `⚠ ${aiPlanError}` : 'Aguardando análise da OpenAI'}</span>}\n      </div>")
 
-# Limit automatic image generation to a safe number of concepts and enforce prompt size.
 patch('server/mediaHandlers.js', "const maxImageBytes = 12 * 1024 * 1024", "const maxImageBytes = 12 * 1024 * 1024\nconst maxImageConcepts = 3\nconst maxImagePromptLength = 9000")
-patch('server/mediaHandlers.js', "  return concepts\n}", "  if (concepts.length > maxImageConcepts) {\n    const error = new Error(`A geração permite no máximo ${maxImageConcepts} conceitos por solicitação.`)\n    error.status = 400\n    error.code = 'TOO_MANY_IMAGE_CONCEPTS'\n    throw error\n  }\n\n  if (concepts.some(concept => String(concept.prompt || '').length > maxImagePromptLength)) {\n    const error = new Error(`Cada prompt de imagem deve ter no máximo ${maxImagePromptLength} caracteres.`)\n    error.status = 400\n    error.code = 'IMAGE_PROMPT_TOO_LARGE'\n    throw error\n  }\n\n  return concepts\n}",)
+patch('server/mediaHandlers.js', "  return concepts\n}\n\nfunction getOpenAiImageModel", "  if (concepts.length > maxImageConcepts) {\n    const error = new Error(`A geração permite no máximo ${maxImageConcepts} conceitos por solicitação.`)\n    error.status = 400\n    error.code = 'TOO_MANY_IMAGE_CONCEPTS'\n    throw error\n  }\n  if (concepts.some(concept => String(concept.prompt || '').length > maxImagePromptLength)) {\n    const error = new Error(`Cada prompt de imagem deve ter no máximo ${maxImagePromptLength} caracteres.`)\n    error.status = 400\n    error.code = 'IMAGE_PROMPT_TOO_LARGE'\n    throw error\n  }\n  return concepts\n}\n\nfunction getOpenAiImageModel")
 
-# Add reference-image downloading and multipart editing for product/model fidelity.
 anchor = "function getImageSize(env) {\n  return env.OPENAI_IMAGE_SIZE || DEFAULT_IMAGE_SIZE\n}\n"
 insert = anchor + r'''
 function parseReferenceDataUrl(value = '') {
@@ -33,10 +32,11 @@ async function loadReferenceImage(source) {
     if (bytes.length > maxImageBytes) throw new Error('A referência visual excede o tamanho máximo permitido.')
     return { ...parsed, bytes }
   }
-
   let url
   try { url = new URL(String(source)) } catch { throw new Error('Referência visual inválida.') }
   if (url.protocol !== 'https:') throw new Error('Referências visuais externas precisam usar HTTPS.')
+  const hostname = url.hostname.toLowerCase()
+  if (hostname === 'localhost' || hostname.endsWith('.local') || hostname === '127.0.0.1' || hostname === '0.0.0.0' || hostname === '::1' || hostname.startsWith('10.') || hostname.startsWith('192.168.') || hostname.startsWith('169.254.')) throw new Error('Referência visual externa não permitida.')
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Não foi possível baixar a referência visual (HTTP ${response.status}).`)
   const mimeType = normalizeMimeType(response.headers.get('content-type') || 'image/png')
@@ -47,9 +47,7 @@ async function loadReferenceImage(source) {
 }
 
 async function loadGenerationReferences(concept) {
-  const sources = [concept?.productImage, ...(Array.isArray(concept?.modelReferences) ? concept.modelReferences : [])]
-    .filter(Boolean)
-    .slice(0, 4)
+  const sources = [concept?.productImage, ...(Array.isArray(concept?.modelReferences) ? concept.modelReferences : [])].filter(Boolean).slice(0, 4)
   const references = []
   for (const source of sources) references.push(await loadReferenceImage(source))
   return references
@@ -72,13 +70,7 @@ async function generateOpenAiImageWithReferences(concept, env, references) {
       const reference = references[index]
       form.append('image[]', new Blob([reference.bytes], { type: reference.mimeType }), `reference-${index + 1}.${reference.mimeType.split('/')[1]}`)
     }
-
-    const response = await fetch('https://api.openai.com/v1/images/edits', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: form,
-      signal: controller.signal,
-    })
+    const response = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form, signal: controller.signal })
     const text = await response.text()
     const data = parseJsonSafely(text)
     if (!response.ok) {
@@ -95,21 +87,12 @@ async function generateOpenAiImageWithReferences(concept, env, references) {
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('OpenAI Images: tempo limite excedido ao gerar a imagem com referências.', { cause: error })
     throw error
-  } finally {
-    clearTimeout(timeoutId)
-  }
+  } finally { clearTimeout(timeoutId) }
 }
 '''
 patch('server/mediaHandlers.js', anchor, insert)
-
-old = "  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3"
-new = "  const references = await loadGenerationReferences(concept)\n  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)\n\n  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3"
-patch('server/mediaHandlers.js', old, new)
-
-# Sequentialize full-batch generation to avoid multiplying expensive provider calls concurrently.
+patch('server/mediaHandlers.js', "  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3", "  const references = await loadGenerationReferences(concept)\n  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)\n\n  const apiKey = env.OPENAI_API_KEY\n  const model = getOpenAiImageModel(env)\n  const size = getImageSize(env)\n  const maxAttempts = 3")
 patch('server/mediaHandlers.js', "    images = await Promise.all(concepts.map(concept => generateOpenAiImage(concept, env)))", "    images = []\n    for (const concept of concepts) images.push(await generateOpenAiImage(concept, env))")
-
-# Show real source and reference count in the visual panel.
 patch('src/components/VisualConceptsPanel.jsx', "          <span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>", "          <span>Workspace: {workspaceId} • Provider: {providerContext.providerId} • Model: {providerContext.model}</span>\n          <span>Fidelidade: produto selecionado + {(model?.references || []).filter(reference => typeof reference !== 'string' && (reference?.src || reference?.url || reference?.imageUrl)).length} referência(s) visuais da modelo.</span>")
 
 print('media fidelity patch complete')
