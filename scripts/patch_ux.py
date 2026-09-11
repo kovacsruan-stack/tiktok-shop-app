@@ -101,6 +101,40 @@ text = replace_once(
     "resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />",
 )
 
+# Dashboard product cards should use the real imported/catalog image instead of a package placeholder.
+if 'function resolveProductImage(product)' not in text:
+    anchor = "function Score({ value, label }) {"
+    helper = """function resolveProductImage(product) {
+  return product?.image
+    || product?.images?.[0]
+    || product?.sourceMetadata?.imageUrl
+    || product?.sourceMetadata?.image
+    || product?.sourceMetadata?.thumbnailUrl
+    || product?.sourceMetadata?.thumbnail
+    || ''
+}
+
+"""
+    text = replace_once(text, anchor, helper + anchor)
+
+old_product_card = """function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
+  return <article className=\"product-card\">
+    <button className=\"product-favorite-button\" onClick={() => onToggleFavorite(product.id)} type=\"button\" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
+      <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
+    </button>
+    <button className=\"product-card-main\" onClick={() => onSelect(product)} type=\"button\">
+      <div className=\"product-thumb\"><Package size={30} /></div>"""
+new_product_card = """function ProductCard({ product, isFavorite, onSelect, onToggleFavorite }) {
+  const image = resolveProductImage(product)
+
+  return <article className=\"product-card\">
+    <button className=\"product-favorite-button\" onClick={() => onToggleFavorite(product.id)} type=\"button\" aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}>
+      <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
+    </button>
+    <button className=\"product-card-main\" onClick={() => onSelect(product)} type=\"button\">
+      <div className=\"product-thumb\">{image ? <img src={image} alt={product.name} loading=\"lazy\" onError={event => { event.currentTarget.style.display = 'none' }} /> : <Package size={30} />}</div>"""
+text = replace_once(text, old_product_card, new_product_card)
+
 if 'function Radar({' in text and '// eslint-disable-next-line no-unused-vars\nfunction Radar({' not in text:
     text = text.replace('function Radar({', '// eslint-disable-next-line no-unused-vars\nfunction Radar({', 1)
 for name in ['productProviderContext', 'productsStatus', 'productsError', 'addCatalogProduct']:
