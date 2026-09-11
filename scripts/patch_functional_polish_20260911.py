@@ -15,7 +15,6 @@ def patch(path, fn):
 
 
 def app_patch(text):
-    # State and handlers live in AppV04; Campaigns must receive those handlers as props.
     if "const [audioMode, setAudioMode]" not in text:
         marker = "const [creationMode, setCreationMode] = useState('assisted')"
         if marker in text:
@@ -23,8 +22,12 @@ def app_patch(text):
 
     if "const handleAudioModeChange =" not in text:
         marker = "const handleCreationModeChange = modeId => {"
-        if marker in text:
-            insert = """
+        start = text.find(marker)
+        if start >= 0:
+            end = text.find("\n  }", start)
+            if end >= 0:
+                end += len("\n  }")
+                insert = """
   const handleAudioModeChange = mode => {
     setAudioMode(mode)
     setAiPlan(null)
@@ -34,12 +37,8 @@ def app_patch(text):
     resetMediaProgress()
   }
 """
-            end = text.find("\n  }", text.find(marker))
-            if end >= 0:
-                end += len("\n  }")
                 text = text[:end] + insert + text[end:]
 
-    # Campaigns prop contract.
     text = text.replace("  setCreationMode,\n  contentObjective,\n  setContentObjective,", "  onChangeCreationMode,\n  contentObjective,\n  onChangeObjective,\n  audioMode,\n  onChangeAudioMode,")
     text = text.replace("handleCreationModeChange(mode.id)", "onChangeCreationMode(mode.id)")
     text = text.replace("handleObjectiveChange(item)", "onChangeObjective(item)")
@@ -47,11 +46,10 @@ def app_patch(text):
     text = text.replace("handleAudioModeChange('silent')", "onChangeAudioMode('silent')")
     text = text.replace("handleAudioModeChange('auto')", "onChangeAudioMode('auto')")
 
-    # Add the audio control after the objective row in the current compact JSX.
     if 'Áudio do vídeo' not in text:
         objective_row = "      <div className=\"objective-row\">\n        {objectiveOptions.map(item => <button key={item} className={contentObjective === item ? 'filter active' : 'filter'} onClick={() => onChangeObjective(item)} type=\"button\">{item}</button>)}\n      </div>"
         if objective_row in text:
-            audio_row = objective_row + """
+            text = text.replace(objective_row, objective_row + """
 
       <div className="audio-mode-control" role="group" aria-label="Áudio do vídeo">
         <span className="field-label">Áudio do vídeo</span>
@@ -61,27 +59,25 @@ def app_patch(text):
           <button type="button" className={audioMode === 'auto' ? 'secondary active' : 'secondary'} onClick={() => onChangeAudioMode('auto')}>IA decide</button>
         </div>
         <small>{audioMode === 'voice' ? 'Narração/voz priorizada.' : audioMode === 'silent' ? 'Vídeo sem narração.' : 'A IA escolhe conforme objetivo e produto.'}</small>
-      </div>"""
-            text = text.replace(objective_row, audio_row, 1)
+      </div>""", 1)
 
-    # Pass props from the App invocation into Campaigns.
     invocation = "creationMode={creationMode} setCreationMode={setCreationMode} contentObjective={contentObjective} setContentObjective={setContentObjective}"
     replacement = "creationMode={creationMode} onChangeCreationMode={handleCreationModeChange} contentObjective={contentObjective} onChangeObjective={handleObjectiveChange} audioMode={audioMode} onChangeAudioMode={handleAudioModeChange}"
     text = text.replace(invocation, replacement)
 
-    # Explicit audio choice must survive the OpenAI plan merge.
+    # Make repeated runs safe and remove accidental duplicate audioMode entries.
+    text = text.replace("audioMode,\n      audioMode, analysis", "audioMode, analysis")
+    text = text.replace("audioMode,\n      audioMode,\n      analysis", "audioMode,\n      analysis")
+
     old_merge = "audio: aiPlan.audio || localPlan.audio, budget: aiPlan.budget || localPlan.budget"
     new_merge = "audio: audioMode === 'voice' ? 'speech' : audioMode === 'silent' ? 'silent' : (aiPlan.audio || localPlan.audio), speech: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.speech ?? localPlan.speech), narration: audioMode === 'voice' ? true : audioMode === 'silent' ? false : (aiPlan.narration ?? localPlan.narration), budget: aiPlan.budget || localPlan.budget"
     text = text.replace(old_merge, new_merge)
 
-    # Ensure audio changes retrigger the creative plan.
     text = text.replace("[analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]", "[analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]")
     text = text.replace("[aiPlan, analysis, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]", "[aiPlan, analysis, audioMode, contentObjective, creationMode, resolvedFormatId, selectedModel, selectedProduct, selectedStrategyId]")
-
-    # Persist the audio preference in drafts.
     text = text.replace("contentObjective,\n      creationMode,", "contentObjective,\n      audioMode,\n      creationMode,")
+    text = text.replace("audioMode,\n      audioMode,\n      creationMode,", "audioMode,\n      creationMode,")
     text = text.replace("[activePlan, approvedCreatives, contentObjective, copyDraft", "[activePlan, approvedCreatives, audioMode, contentObjective, copyDraft")
-
     return text
 
 
@@ -108,16 +104,14 @@ def product_card_patch(text):
 
 
 def domain_patch(text):
-    # Prevent repeated "Análise preliminar." suffixes after each normalization pass.
     old = "normalizedProduct.reason = normalizedProduct.research ? `${normalizedProduct.reason || 'Produto analisado pela IA.'} ${normalizedProduct.research.status}.` : normalizedProduct.reason"
     new = "normalizedProduct.reason = normalizedProduct.research ? String(normalizedProduct.reason || 'Produto analisado pela IA.').replace(/(?:\\s*(?:Análise preliminar|Análise por IA \\+ pesquisa web|Estimativa local)\\.)+$/i, '').trim() : normalizedProduct.reason"
     return text.replace(old, new)
 
 
 def product_manager_patch(text):
-    # The upload area is represented by a label in the current ProductManager. Add a clear AI action beside it.
     if 'Preencher com IA' not in text:
-        marker = "<label className=\"product-image-upload\">"
+        marker = "<div className=\"product-image-upload\">"
         if marker in text:
             replacement = marker + "<button className=\"ai-image-fill\" type=\"button\" onClick={analyzeImageWithAi} disabled={aiImageLoading || !form.image}><Sparkles size={15}/>{aiImageLoading?'Analisando...':'Preencher com IA'}</button>"
             text = text.replace(marker, replacement, 1)
