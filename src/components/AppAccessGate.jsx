@@ -9,7 +9,7 @@ export default function AppAccessGate({ children }) {
   const [checking, setChecking] = useState(Boolean(initialTokenRef.current))
   const [error, setError] = useState('')
 
-  const verify = useCallback(async candidate => {
+  const verify = useCallback(async (candidate, showError = false) => {
     setChecking(true)
     setError('')
     try {
@@ -19,11 +19,10 @@ export default function AppAccessGate({ children }) {
       setAppAccessToken(candidate)
       setAuthorized(true)
     } catch (err) {
-      const isStoredToken = candidate === initialTokenRef.current
       clearAppAccessToken()
       setAuthorized(false)
-      setToken(isStoredToken ? '' : candidate)
-      setError(isStoredToken ? '' : (err.message || 'Não foi possível validar o acesso.'))
+      setToken(showError ? candidate : '')
+      if (showError) setError(err.message || 'Não foi possível validar o acesso.')
     } finally {
       setChecking(false)
     }
@@ -31,7 +30,7 @@ export default function AppAccessGate({ children }) {
 
   useEffect(() => {
     if (!initialTokenRef.current) return undefined
-    const timer = window.setTimeout(() => verify(initialTokenRef.current), 0)
+    const timer = window.setTimeout(() => verify(initialTokenRef.current, false), 0)
     return () => window.clearTimeout(timer)
   }, [verify])
 
@@ -44,9 +43,9 @@ export default function AppAccessGate({ children }) {
         <span className="eyebrow">ACHADOS EM 1 MIN</span>
         <h1>Painel protegido</h1>
         <p>Informe o token de acesso configurado no servidor para continuar. O token fica apenas nesta sessão do navegador.</p>
-        <label>Token de acesso<input type="password" value={token} onChange={event => setToken(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && token.trim()) verify(token.trim()) }} placeholder="Cole o token do painel" autoComplete="off" /></label>
+        <label>Token de acesso<input type="password" value={token} onChange={event => { setToken(event.target.value); setError('') }} onKeyDown={event => { if (event.key === 'Enter' && token.trim()) verify(token.trim(), true) }} placeholder="Cole o token do painel" autoComplete="off" /></label>
         {error && <div className="access-error">{error}</div>}
-        <button className="primary access-submit" type="button" onClick={() => verify(token.trim())} disabled={!token.trim() || checking}>
+        <button className="primary access-submit" type="button" onClick={() => verify(token.trim(), true)} disabled={!token.trim() || checking}>
           <ShieldCheck size={17} /> {checking ? 'Validando...' : 'Entrar no painel'}
         </button>
         <small>As chaves de IA continuam armazenadas no servidor e não são exibidas aqui.</small>
