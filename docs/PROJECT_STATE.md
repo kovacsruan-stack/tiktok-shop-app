@@ -16,7 +16,7 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 
 **Decisão:** substituir o Bing RSS como mecanismo principal de descoberta por pesquisa via OpenAI Responses API + Web Search.
 
-**Motivo:** a implementação atual baseada em Bing está apresentando mistura de fontes, imagens quebradas, resultados irrelevantes e comportamento inconsistente quando diferentes filtros são selecionados. A OpenAI Responses API possui Web Search nativo e permite restringir a pesquisa por `allowed_domains`, o que se encaixa melhor na necessidade de respeitar os filtros de TikTok Shop, Shopee, Mercado Livre e Web. citeturn1search0
+**Motivo:** a implementação atual baseada em Bing está apresentando mistura de fontes, imagens quebradas, resultados irrelevantes e comportamento inconsistente quando diferentes filtros são selecionados. A OpenAI Responses API possui Web Search nativo e permite restringir a pesquisa por `allowed_domains`, o que se encaixa melhor na necessidade de respeitar os filtros de TikTok Shop, Shopee, Mercado Livre e Web.
 
 **Arquitetura pretendida:**
 - OpenAI Web Search será o mecanismo principal de descoberta e pesquisa de produto.
@@ -28,18 +28,11 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 - O score comercial continuará sendo separado da descoberta: primeiro encontrar/verificar o produto, depois analisar potencial e score.
 - O Bing poderá permanecer futuramente como fallback técnico, mas não será a fonte principal da experiência.
 
-**Fontes/domínios:** a documentação da OpenAI confirma que Web Search aceita `allowed_domains`, incluindo subdomínios dos domínios permitidos. citeturn1search0
-
-**Modelo inicial:** `gpt-5.6-luna`, por ser o modelo de menor custo entre os modelos atuais da linha GPT-5.6 e possuir Web Search via Responses API. citeturn0search0
-
-**Não fazer:** não misturar indiscriminadamente resultados de fontes diferentes. Se o usuário marcar somente uma fonte, o resultado deve respeitar essa fonte; se marcar várias, cada produto deve carregar a origem real identificada.
-
 ### Busca de produtos, imagens e fontes
 
 - Identificado que a descoberta pública estava misturando fontes porque resultados do Bing RSS não eram revalidados adequadamente pelo domínio real da página.
 - O parser de resultados de imagens do Bing foi preparado para trabalhar com `imageUrl`, `pageUrl` e `title`, permitindo usar a imagem como fallback quando a página do produto não fornece imagem.
 - Foi adicionado fallback de pesquisa por IA quando a busca pública não retorna um produto utilizável.
-- Com a nova decisão arquitetural, esses mecanismos passam a ser considerados compatibilidade/fallback até a validação da OpenAI Web Search.
 - Mantida a distinção entre pesquisa pública e integração oficial do TikTok Shop; a busca pública não deve se apresentar como API oficial do TikTok.
 - O problema observado pelo usuário em `saia rosa` com `Unexpected non-whitespace character after JSON at position 236` foi registrado como falha a ser eliminada/diagnosticada no fluxo de descoberta e resposta da API.
 
@@ -64,43 +57,48 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 - Os scores exibiam valores sintéticos/iguais em alguns resultados; a interface foi ajustada para preferir as dimensões reais de `opportunityScore` e evitar apresentar `50` como valor padrão quando não houver evidência.
 - O layout dos resultados da busca precisa permanecer compacto e organizado, com imagem, nome, categoria, fonte, preço, score, descrição e ações claramente separados.
 
-### Commits/deploys relacionados
-
-- `311025f1691252889d51a1c3f986834d821db724` — correção dos controles de criação e score de produtos; deploy chegou a `live`.
-- `56882cb585a501e72a526fb0d4bb6cf6aa888c71` — estabilização do acesso e descoberta real de fontes; deploy iniciado no Render.
-- `8742bdedb710ac33024633713973756d88b04067` — registro/aplicação adicional das correções de descoberta e acesso; deploy iniciado automaticamente pelo Render.
-
-**Observação de deploy:** o mecanismo de descoberta com OpenAI Web Search foi decidido e registrado, mas ainda não foi implementado/validado em produção neste registro.
-
 ## Registro de mudanças recentes — 11/09/2026 — Arquitetura central de IA
 
 ### Cérebro central de IA
 
 Foi criada `server/aiBrain.js` como camada única de inteligência para evitar que cada funcionalidade implemente uma integração OpenAI diferente. A camada usa Responses API + Structured Outputs e permite escolher modelo por tarefa.
 
-### Central de créditos e custos
+### Central de créditos, custos e USD
 
-Foi criada uma carteira interna de créditos para representar o consumo estimado das funcionalidades de IA sem confundir esse saldo interno com o billing real dos provedores.
+A carteira foi corrigida para que **saldo e créditos acompanhem o custo das APIs em dólar**, em vez de usar uma conversão fixa de reais que não representava o custo dos providers.
 
-**Regra inicial:** R$ 1,00 = 10 créditos. Exemplo: R$ 50,00 = 500 créditos.
+**Regra financeira interna atual:**
+- **100 créditos = US$ 1,00**.
+- **1 crédito = US$ 0,01**.
+- Toda despesa registrada no `usageTracker` é registrada em USD.
+- Quando há saldo interno suficiente, a despesa estimada da ação também é debitada da carteira em USD e em créditos.
+- OpenAI e Google aparecem separadamente no gasto mensal.
+
+**Referência cambial apenas para visualização:** `1 USD ≈ R$ 5,1149`, baseada na PTAX de venda de 10/09/2026. Essa taxa não define o custo das APIs e não deve ser tratada como taxa de pagamento atual.
+
+**Preços de referência usados pelo sistema:**
+- GPT-5.6 Luna: US$ 0,20 / 1M tokens de entrada e US$ 1,20 / 1M tokens de saída.
+- Gemini/Veo: o preço depende do modelo e do tipo de uso; Veo 3.1 Fast, por exemplo, é cobrado por segundo de vídeo.
+- Imagem: os valores do tracker são estimativas operacionais e não devem ser tratados como fatura oficial quando a tarifa do modelo for calculada por tokens/uso variável.
 
 **Arquivos:**
-- `src/services/creditWallet.js` — carteira local e ledger de créditos.
-- `src/components/CreditCenter.jsx` — interface de saldo e simulação de recarga.
-- `src/credit-center.css` — estilos da central de créditos.
-- `src/components/CostCenter.jsx` — exibe a central de créditos junto dos custos estimados.
-- `docs/CREDITS_AND_BILLING.md` — documentação da arquitetura de créditos e billing.
+- `src/services/creditWallet.js` — carteira interna em USD, créditos, ledger e conversão de referência.
+- `src/services/usageTracker.js` — estimativa, registro por provider e débito da carteira quando houver saldo.
+- `src/components/CreditCenter.jsx` — saldo, gasto OpenAI, gasto Google e créditos.
+- `src/credit-center.css` — layout da carteira e gastos.
+- `src/components/CostCenter.jsx` — central de custos e limites em USD.
+- `docs/CREDITS_AND_BILLING.md` — arquitetura de créditos e billing.
 
-**Correção de interface:** `src/main.jsx` passou a importar `./credit-center.css`, garantindo que a nova central de créditos receba seus estilos em produção.
+**Importante:** o saldo mostrado pelo Achados continua sendo um saldo **interno**, não o saldo financeiro real das contas OpenAI ou Google. O aplicativo não deve afirmar que consegue consultar ou transferir automaticamente o dinheiro do billing dos providers.
 
-**Importante:** o botão de adicionar saldo ainda não confirma uma compra nem cria créditos reais. Isso é intencional. Uma recarga financeira real precisa de gateway de pagamento, confirmação server-side por webhook, proteção contra duplicidade/fraude e armazenamento persistente do ledger. O saldo interno nunca deve ser apresentado como saldo financeiro da OpenAI ou Google.
-
-**Billing dos provedores:** os créditos internos podem servir como controle de orçamento/consumo do produto, mas não são transferíveis diretamente para o billing da OpenAI ou Google apenas por meio de uma API key. O billing desses provedores continua separado.
-
-**Próxima etapa para dinheiro real:** escolher um gateway de pagamento e uma camada de persistência server-side. Depois disso, a arquitetura será `pagamento confirmado → webhook idempotente → ledger persistente → créditos internos → autorização do uso de IA → registro do custo → consumo no provedor`.
+**Dinheiro real:** a recarga financeira continua desabilitada até existir gateway de pagamento, confirmação server-side por webhook, proteção contra duplicidade/fraude, ledger persistente e autorização de consumo antes da chamada da API.
 
 ### Registro desta alteração — 11/09/2026
 
-- `40fee8929d7159b9f7c07cbc1be260e505d9b790` — `fix: carregar estilos da central de créditos`.
-- Alteração feita diretamente na branch `main`.
-- Próximo passo: validar build/deploy e, separadamente, escolher gateway + persistência antes de habilitar dinheiro real.
+- `893acd02b7c8faec11db46afcbcdcb88534de0d4` — carteira passou a usar USD como unidade financeira.
+- `55f553b380c5f8b9e2008b79201e926b98eeffbe` — despesas registradas passaram a debitar créditos conforme o custo estimado em USD quando houver saldo.
+- `db008224620adc8377836b015fe07b284f136472` — interface passou a mostrar saldo em USD e gastos separados por OpenAI/Google.
+- `377552e2027face4235140da3ae7247e72227143` — layout dos gastos em USD.
+- `ada621bd0069f8ba1ff3327135b98f05f8a61a32` — central de custos passou a diferenciar gasto dos providers e limite interno.
+
+**Próximo passo:** conectar o débito de créditos a uma autorização prévia de cada ação, para impedir que uma chamada de API seja iniciada quando o saldo interno não cobrir o custo estimado. Depois, implementar persistência server-side e pagamento real.
