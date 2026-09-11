@@ -24,16 +24,18 @@ jobs:
           python-version: '3.x'
 
       - name: Apply UX patch
-        run: python scripts/patch_ux.py
+        run: |
+          python scripts/patch_ux.py
+          python scripts/patch_ui_feedback.py
 
       - name: Commit patched source
         run: |
-          if git diff --quiet -- src/AppV04.jsx src/components/SettingsPage.jsx src/main.jsx server/mediaHandlers.js; then
+          if git diff --quiet -- src/AppV04.jsx src/components/SettingsPage.jsx src/main.jsx server/mediaHandlers.js src/components/ContentsLibraryPage.jsx src/components/VisualConceptsPanel.jsx src/hooks/useStudioMemory.js src/app.css src/index.css src/settings-cleanup.css; then
             echo "No source patch required."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/AppV04.jsx src/components/SettingsPage.jsx src/main.jsx server/mediaHandlers.js
-          git commit -m "fix: improve product images and image generation"
+          git add src/AppV04.jsx src/components/SettingsPage.jsx src/main.jsx server/mediaHandlers.js src/components/ContentsLibraryPage.jsx src/components/VisualConceptsPanel.jsx src/hooks/useStudioMemory.js src/app.css src/index.css src/settings-cleanup.css
+          git commit -m "fix: refine creation flow and stabilize generated images"
           git push
