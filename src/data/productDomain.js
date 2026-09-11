@@ -2,12 +2,16 @@ export const productSources = {
   mock: 'mock',
   manual: 'manual',
   tiktokShop: 'tiktok-shop',
+  shopee: 'shopee',
+  web: 'web',
 }
 
 export const productSourceLabels = {
   [productSources.mock]: 'MOCK',
   [productSources.manual]: 'MANUAL',
   [productSources.tiktokShop]: 'TIKTOK SHOP',
+  [productSources.shopee]: 'SHOPEE',
+  [productSources.web]: 'WEB',
 }
 
 import { calculateOpportunityScore } from './opportunityScore.js'
@@ -36,6 +40,7 @@ export function normalizeProduct(rawProduct = {}) {
   }
 
   const normalizedProduct = {
+    ...rawProduct,
     id: rawProduct.id || '',
     workspaceId: rawProduct.workspaceId || '',
     source: rawProduct.source || productSources.mock,
