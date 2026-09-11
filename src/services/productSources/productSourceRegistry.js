@@ -12,7 +12,8 @@ export async function importProductFromUrl(url) {
   const source = getProductSource(normalizedUrl)
 
   if (source) return source.importProduct(normalizedUrl)
-  if (!normalizedUrl) return createUrlProductFallback(normalizedUrl)
+  if (!normalizedUrl) return { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } }
+  if (!normalizedUrl.includes('shop.tiktok.com')) return { ok: false, error: { code: 'UNSUPPORTED_PRODUCT_SOURCE', message: 'Cole um link de produto da TikTok Shop.', provider: 'product-import', retryable: false } }
 
   try {
     const response = await fetch('/api/product/import', {

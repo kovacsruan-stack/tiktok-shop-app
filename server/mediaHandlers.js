@@ -308,7 +308,7 @@ async function generateOpenAiImageWithReferences(concept, env, references) {
   const prompt = `${concept.prompt}
 
 Use as referências visuais. Preserve com máxima fidelidade a identidade visual do produto e, quando houver referência de modelo, preserve os traços gerais da pessoa. Varie apenas cenário, roupa, pose, iluminação e enquadramento conforme o conceito. Não adicione molduras, bordas ou fundos brancos artificiais.`
-  let directError = null
+  let directError
 
   try {
     const form = new FormData()

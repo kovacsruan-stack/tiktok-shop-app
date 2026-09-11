@@ -125,7 +125,7 @@ async function search(query, source, fetchImpl) {
   for (const endpoint of endpoints) {
     try {
       const result = await fetchText(endpoint, fetchImpl)
-      const links = result.text.includes('<item>') ? [...result.text.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<\/item>/gi)].map(match => ({ url: urlOf(match[1]), title: clean(match[2]) })) : extractSearchLinks(result.text, result.url, source)
+      const links = result.text.includes('<item>') ? [...result.text.matchAll(/<item>[\s\S]*?<\/item>/gi)].map(match => ({ item: match[0] })).map(({ item }) => ({ url: urlOf(item.match(/<link>([^<]+)<\/link>/i)?.[1]), title: clean(item.match(/<title>([\s\S]*?)<\/title>/i)?.[1]) })) : extractSearchLinks(result.text, result.url, source)
       const filtered = links.filter(item => item.url && (!source.domain || new URL(item.url).hostname.endsWith(source.domain)))
       if (filtered.length) return filtered.slice(0, maxCandidates)
     } catch {}

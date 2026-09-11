@@ -80,6 +80,11 @@ const creationModes = [
 ]
 const importedProductsStorageKey = 'achados-em-1-min:imported-products'
 const modelsStorageKey = 'achados-em-1-min:models'
+const scoreItems = [
+  ['Trend', 'trend'],
+  ['Commercial', 'commercialPotential'],
+  ['AI Video', 'aiVideoFeasibility'],
+]
 
 function readStoredProducts() {
   if (typeof window === 'undefined') return []
@@ -445,6 +450,7 @@ function Campaigns({
   currentStep,
   approvedCreatives,
   generatedImages,
+  qualityChecks,
   strategyApproved,
   onSelectFormat,
   onApproveStrategy,
@@ -806,7 +812,6 @@ const addCatalogProduct = product => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ product: selectedProduct, model: selectedModel, objective: contentObjective,
-      audioMode,
       audioMode, localPlan }),
         })
         const payload = await response.json().catch(() => ({}))
@@ -1090,7 +1095,6 @@ const addCatalogProduct = product => {
     product: selectedProduct,
     objective: contentObjective,
       audioMode,
-      audioMode,
     plan: activePlan,
     analysis,
     videoVersion: video,
@@ -1299,7 +1303,7 @@ const addCatalogProduct = product => {
   const content = {
     dashboard: <Dashboard productsList={productsList} savedContents={savedContents} draftSnapshot={draftSnapshot} onOpenRadar={() => navigate('radar')} onOpenCreation={() => navigate('radar')} onOpenContents={() => navigate('conteudos')} onContinueDraft={applyDraftSnapshot} onSelectProduct={selectProduct} favoriteProductIds={favoriteProductIds} onToggleFavorite={toggleFavoriteProduct} />,
     radar: <ProductManager embedded onSelectProduct={selectProduct} />,
-    campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} onChangeCreationMode={handleCreationModeChange} contentObjective={contentObjective} onChangeObjective={handleObjectiveChange} audioMode={audioMode} onChangeAudioMode={handleAudioModeChange} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
+    campanhas: <Campaigns aiPlanStatus={aiPlanStatus} aiPlanError={aiPlanError} selectedProduct={selectedProduct} models={models} selectedModelId={selectedModelId} onSelectModel={setSelectedModelId} selectedFormat={selectedFormat} creationMode={creationMode} onChangeCreationMode={handleCreationModeChange} contentObjective={contentObjective} onChangeObjective={handleObjectiveChange} audioMode={audioMode} onChangeAudioMode={handleAudioModeChange} plan={activePlan} concepts={activeConcepts} analysis={analysis} currentStep={currentStep} approvedCreatives={approvedCreatives} generatedImages={generatedImages} qualityChecks={qualityChecks} strategyApproved={strategyApproved} onApplyRecommendation={applyAiRecommendation} onOpenManual={openManual} onSelectFormat={handleSelectFormat} onSelectStrategy={handleSelectStrategy} onApproveStrategy={approveStrategy} storyboardScenes={storyboardScenes} storyboardApproved={storyboardApproved} onApproveStoryboard={approveStoryboard} videoState={videoState} videoError={videoError} videoVersions={videoVersions} selectedVideo={selectedVideo} selectedVideoVersionId={selectedVideoVersionId} onSelectVideoVersion={setSelectedVideoVersionId} videoApproved={videoApproved} onGenerateVideo={handleGenerateVideo} onEditVideo={handleEditVideo} onRejectVideo={handleRejectVideo} onUseVideo={handleUseVideo} copyDraft={copyDraft} onImproveCopy={handleImproveCopy} onSaveContent={handleSaveContent} onOpenRadar={() => navigate('radar')} onSelectProduct={selectProduct} />,
     criativos: <Creatives selectedProduct={selectedProduct} selectedModel={selectedModel} plan={activePlan} currentStep={currentStep} setCurrentStep={setCurrentStep} approvedCreatives={approvedCreatives} setApprovedCreatives={setApprovedCreatives} generatedImages={generatedImages} setGeneratedImages={setGeneratedImages} generationRecords={generationRecords} setGenerationRecords={setGenerationRecords} setPage={navigate} strategyApproved={strategyApproved} onReturnToStrategy={goToStrategyStep} onConceptApprovalChange={resetVideoProgress} onOpenRadar={() => navigate('radar')} />,
     conteudos: <ContentsLibraryPage contents={savedContents} currentDraft={draftSnapshot} onContinueDraft={applyDraftSnapshot} onUpdateContent={updateContent} />,
     resultados: <Results savedContents={savedContents} onUpdateContent={updateContent} onOpenContents={() => navigate('conteudos')} />,
