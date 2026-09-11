@@ -10,7 +10,7 @@ start = text.find('const navItems = [')
 end = text.find(']\n', start)
 if start >= 0 and end >= 0:
     nav_block = "const navItems = [\n  { id: 'inicio', label: 'Início', icon: Home },\n  { id: 'radar', label: 'Produtos', icon: Package },\n  { id: 'modelos', label: 'Modelos', icon: Users },\n  { id: 'conteudos', label: 'Meus conteúdos', icon: Package },\n  { id: 'resultados', label: 'Resultados', icon: BarChart3 },\n  { id: 'ia', label: 'IA e custos', icon: Sparkles },\n  { id: 'configuracoes', label: 'Configurações', icon: Settings },\n]"
-    text = text[:start] + nav_block + text[end + 2:]
+    text = text[:start] + nav_block + '\n' + text[end + 2:]
 
 needle = "    ia: <div className=\"page\"><header className=\"page-header\"><div><span className=\"eyebrow\">INTELIGÊNCIA CENTRAL</span><h1>Copiloto do Achados em 1 Min</h1><p>Use a IA para decidir produto, estratégia, criação, copy e próximos testes.</p></div></header><AiCopilot context={{ product: selectedProduct, model: selectedModel, objective: contentObjective, plan: activePlan, products: productsList.slice(0, 20), contents: savedContents.slice(0, 20) }} /></div>,\n"
 if "    custos: <CostCenter" not in text and needle in text:
