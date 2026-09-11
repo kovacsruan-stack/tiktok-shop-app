@@ -6,7 +6,7 @@ export default function AppAccessGate({ children }) {
   const initialTokenRef = useRef(getAppAccessToken())
   const [token, setToken] = useState(initialTokenRef.current)
   const [authorized, setAuthorized] = useState(false)
-  const [checking, setChecking] = useState(true)
+  const [checking, setChecking] = useState(Boolean(initialTokenRef.current))
   const [error, setError] = useState('')
 
   const verify = useCallback(async candidate => {

@@ -25,7 +25,7 @@ export function installApiAuthInterceptor() {
     try {
       const parsed = new URL(rawUrl, window.location.href)
       isApi = parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/')
-    } catch { return }
+    } catch { isApi = false }
 
     if (!isApi) return originalFetch(input, init)
 
