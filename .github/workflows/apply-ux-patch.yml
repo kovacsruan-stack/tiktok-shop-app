@@ -35,6 +35,9 @@ jobs:
       - name: Apply product AI endpoint patch
         run: python scripts/patch_product_ai_endpoint.py
 
+      - name: Preserve AI product scores
+        run: python scripts/patch_preserve_ai_score.py
+
       - name: Normalize repeated media reference entries
         run: |
           python - <<'PY'
@@ -79,6 +82,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/cleanup_current_source.py scripts/patch_dashboard_data.py scripts/patch_product_quality.py scripts/patch_product_ai_endpoint.py server/productAi.js .github/workflows/apply-ux-patch.yml
+          git add scripts/cleanup_current_source.py scripts/patch_dashboard_data.py scripts/patch_product_quality.py scripts/patch_product_ai_endpoint.py scripts/patch_preserve_ai_score.py server/productAi.js .github/workflows/apply-ux-patch.yml
           git commit -m "fix: improve product research and image generation UX"
           git push
