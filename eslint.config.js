@@ -41,6 +41,7 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
+      'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
 ]
