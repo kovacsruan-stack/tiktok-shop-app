@@ -155,18 +155,6 @@ export default function VisualConceptsPanel({
       : [...current, index])
   }
 
-  const reset = () => {
-    setApprovedCreatives([])
-    setGeneratedImages([])
-    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
-    objectUrlsRef.current.clear()
-    setGenerationRecords([])
-    setSelected(null)
-    setError('')
-    setGenerationStatus(generationStatuses.idle)
-    setCopyNotice('')
-    onResetStrategy()
-  }
 
   const handleGenerate = async () => {
     if (!strategyApproved || isGenerating) {

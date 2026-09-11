@@ -57,8 +57,7 @@ async function openaiResponses({ apiKey, model, instructions, input, schema, too
   })
   const requestId = response.headers.get('x-request-id') || ''
   const raw = await response.text().catch(() => '')
-  let payload = null
-  try { payload = raw ? JSON.parse(raw) : null } catch { payload = null }
+  const payload = (() => { try { return raw ? JSON.parse(raw) : null } catch { return null } })()
   if (!response.ok) {
     const message = payload?.error?.message || `OpenAI respondeu HTTP ${response.status}.`
     throw Object.assign(new Error(message), { status: response.status, code: 'OPENAI_API_ERROR', requestId })
@@ -140,8 +139,7 @@ export async function runKnowledgeSearch({ apiKey, query }) {
   const response = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: selectAiModel('copilot'), input: query, tools: [{ type: 'file_search', vector_store_ids: [VECTOR_STORE_ID] }], max_output_tokens: 1000 }) })
   const requestId = response.headers.get('x-request-id') || ''
   const raw = await response.text().catch(() => '')
-  let payload = null
-  try { payload = raw ? JSON.parse(raw) : null } catch { payload = null }
+  const payload = (() => { try { return raw ? JSON.parse(raw) : null } catch { return null } })()
   if (!response.ok) throw Object.assign(new Error(payload?.error?.message || `OpenAI respondeu HTTP ${response.status}.`), { status: response.status, code: 'OPENAI_KNOWLEDGE_ERROR', requestId })
   return { enabled: true, text: payload?.output_text || '', results: payload?.output || [], source: 'openai', requestId, model: selectAiModel('copilot'), usage: normalizeUsage(payload?.usage) }
 }

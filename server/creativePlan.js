@@ -83,7 +83,7 @@ function cleanPlan(plan, fallback) {
   }
 }
 
-export async function generateCreativePlan({ product, model, objective, audioMode = 'auto', localPlan, apiKey, textModel }) {
+export async function generateCreativePlan({ product, model, objective, localPlan, apiKey, textModel }) {
   if (!apiKey) {
     const error = new Error('OpenAI não está configurada para o Diretor Criativo.')
     error.status = 500

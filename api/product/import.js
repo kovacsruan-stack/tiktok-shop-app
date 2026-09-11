@@ -1,4 +1,5 @@
 import { extractTikTokProduct } from '../../server/productImport.js'
+import { isTikTokShopUrl } from '../../src/services/productSources/tiktokShopUrl.js'
 
 function jsonResponse(payload, status = 200) {
   return Response.json(payload, { status })
@@ -11,6 +12,9 @@ export async function POST(request) {
       return jsonResponse({ ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } }, 400)
     }
 
+    if (!isTikTokShopUrl(body.url)) {
+      return jsonResponse({ ok: false, error: { code: 'UNSUPPORTED_PRODUCT_SOURCE', message: 'Este link não é de um produto TikTok Shop compatível.', provider: 'product-import', retryable: false } }, 400)
+    }
     const result = await extractTikTokProduct(body.url)
     return jsonResponse(result, result.ok ? 200 : 400)
   } catch (error) {

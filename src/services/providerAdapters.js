@@ -29,6 +29,19 @@ export const videoProviderModes = {
   api: 'api',
 }
 
+export const audioProviderAdapters = {
+  default: {
+    id: 'native-video-audio',
+    providerId: DEFAULT_VIDEO_PROVIDER,
+    capability: providerCapabilities.audio,
+    name: 'Native Video Audio',
+    model: DEFAULT_VIDEO_MODEL,
+    modelLabel: DEFAULT_VIDEO_MODEL_LABEL,
+    transport: 'server-managed',
+    runtimeStatus: 'provider-managed',
+  },
+}
+
 export const imageProviderAdapters = {
   [imageProviderModes.mock]: {
     id: 'mock-image',
