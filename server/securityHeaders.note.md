@@ -1,0 +1,1 @@
+Security headers are applied centrally by imageServer.js to API JSON responses and frontend responses.
