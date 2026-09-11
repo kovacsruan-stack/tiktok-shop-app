@@ -8,10 +8,17 @@ Aplicação React/Vite para cadastrar produtos, organizar um catálogo salvo e c
 
 Produtos podem ser cadastrados por link ou manualmente. O cadastro manual permite enviar a imagem do produto. O catálogo salvo é persistido no navegador.
 
+## Deploy
+
+A aplicação roda como um único **Render Web Service**: o Node serve a API em `/api/*` e o build do Vite em `/`. O endpoint `/healthz` é usado como health check.
+
+O arquivo `render.yaml` documenta a configuração de build e start para o serviço. Não há dependência de Netlify no runtime.
+
 ## Configuração
 
 - `OPENAI_API_KEY` e `GEMINI_API_KEY` podem existir somente no ambiente do servidor.
 - Credenciais cadastradas pela interface são armazenadas no backend com `PROVIDER_SECRET_KEY`.
+- `PROVIDER_SECRET_DATA_DIR` define onde o arquivo criptografado de credenciais é gravado. Em Render, use um persistent disk se quiser manter esse arquivo entre deploys.
 - `OPENAI_IMAGE_MODEL` e `GEMINI_VIDEO_MODEL` podem sobrescrever os modelos padrão quando suportado pelo adapter.
 
 O provider de vídeo implementado é Gemini Interactions com `gemini-omni-1.1-flash`; Veo não está implementado neste contrato.
@@ -31,13 +38,14 @@ Quando uma credencial real está cadastrada pelo backend, a API server-side pode
 - `POST /api/video/generate`
 - `GET /api/video/status`
 - `POST /api/product/import`
+- `POST /api/discovery`
 - `GET/POST/DELETE /api/providers`
 - `POST /api/providers/test`
 
 ## Como testar
 
-- Interface: `npm run dev` ou `pnpm dev`.
-- Backend local: `node server/imageServer.js`.
+- Interface local: `pnpm dev`.
+- Servidor local: `pnpm start`.
 - Sem APIs externas: use os modos mock.
 - Para geração real, configure as credenciais server-side e valide o provider antes de gerar.
 
