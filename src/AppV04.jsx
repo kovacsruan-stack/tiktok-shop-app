@@ -55,6 +55,7 @@ import ProductManager from './components/ProductManager'
 import AiCopilot from './components/AiCopilot'
 import CostCenter from './components/CostCenter'
 import { aiBrain } from './services/aiBrain'
+import { aiBrain } from './services/aiBrain'
 import {
   getProduct,
   getProductProviderContext,
@@ -682,6 +683,7 @@ const productProviderContext = getProductProviderContext()
   const [approvedCreatives, setApprovedCreatives] = useState([])
   const [generatedImages, setGeneratedImages] = useState([])
   const [qualityChecks, setQualityChecks] = useState({})
+  const [qualityChecks, setQualityChecks] = useState({})
   const [generationRecords, setGenerationRecords] = useState([])
   const [videoState, setVideoState] = useState(videoUiStatuses.idle)
   const [videoError, setVideoError] = useState('')
@@ -1147,10 +1149,16 @@ const addCatalogProduct = product => {
         setQualityChecks(current => ({ ...current, [image.id]: qualityResults[image.id] }))
       }
 
-      const approvedQuality = Object.values(qualityResults).find(item => item.status === 'approved')
-      if (!approvedQuality) {
-        const rejected = Object.values(qualityResults).map(item => item.rationale || item.issues?.join(', ')).filter(Boolean)[0]
-        throw new Error(`Quality Gate bloqueado: nenhuma imagem aprovada pela análise visual.${rejected ? ` ${rejected}` : ''}`)
+      const approvedReferenceBeforeVideo = selectApprovedVideoReference({
+        concepts: activeConcepts,
+        approvedIndexes: approvedCreatives,
+        generatedImages,
+      })
+      const referenceId = approvedReferenceBeforeVideo?.image?.id
+      const approvedReferenceQuality = referenceId ? qualityResults[referenceId] : null
+      if (!approvedReferenceQuality || approvedReferenceQuality.status !== 'approved') {
+        const detail = approvedReferenceQuality?.rationale || approvedReferenceQuality?.issues?.join(', ') || 'a imagem de referência ainda não foi aprovada.'
+        throw new Error(`Quality Gate bloqueado: ${detail}`)
       }
 
       const nextVersion = videoVersions.length + 1
