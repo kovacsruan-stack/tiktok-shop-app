@@ -18,8 +18,8 @@ Achados em 1 Min é uma aplicação React/Vite para cadastrar produtos, organiza
 | Quality Gate | 🟢 funcional | determinístico |
 | Prompt Engine | 🟢 funcional | local |
 | Storyboard | 🟢 funcional | local |
-| Video Director | 🟢 funcional | local |
-| OpenAI Images | 🟡 preparado | REAL no backend, mock disponível |
+| Video Director | 🟡 preparado | provider real ainda precisa validação end-to-end |
+| OpenAI Images | 🟡 preparado | REAL no backend; mock apenas para desenvolvimento |
 | Gemini/Interactions | 🟡 preparado | não validado end-to-end |
 | Veo | 🔴 não implementado | não substituir Gemini por nome de modelo |
 | Campaign Builder | 🟡 parcial | builder local |
@@ -56,15 +56,19 @@ A integração oficial de TikTok Shop permanece separada e não é requisito par
 
 OpenAI e Google são configurados pela interface de integrações e as credenciais são armazenadas no backend usando `PROVIDER_SECRET_KEY`. O frontend não deve persistir API Keys reais.
 
-OpenAI Images usa o adapter server-side com `gpt-image-2.5-sunburst` como modelo padrão. O provider de vídeo implementado continua sendo Gemini Interactions com `gemini-omni-1.1-flash`; Veo não é implementado por simples troca de model id.
+OpenAI Images usa o adapter server-side com `gpt-image-2` como modelo padrão. O provider de vídeo implementado continua sendo Gemini Interactions com `gemini-omni-1.1-flash`; Veo não é implementado por simples troca de model id.
 
 ## Mock
 
-Mock continua disponível para validar a experiência sem depender de provider externo. O mock é uma estratégia de execução, não um catálogo automático de produtos.
+Mock continua disponível para desenvolvimento/testes. Em produção, uma falha do provider real não deve ser convertida silenciosamente em uma imagem ou vídeo mock apresentado como resultado real.
 
 ## Validação
 
-O repositório possui testes determinísticos em `tests/`. O pipeline agora possui GitHub Actions em `.github/workflows/ci.yml` executando instalação, lint, testes e build. A instalação usa `--no-frozen-lockfile` porque o lockfile ainda precisa ser regenerado em um ambiente com pnpm/dependências disponíveis.
+O repositório possui testes determinísticos em `tests/`. O pipeline possui GitHub Actions em `.github/workflows/ci.yml` executando instalação, lint, testes e build.
+
+Na auditoria de 11/09/2026, o último workflow do commit `d164c094ed505c3a7f70137980543c33c8410c19` falhou no `lint` por três problemas: atribuição inútil em `server/genericProductImport.js`, nome de função `useProduct` acionando a regra de Hooks em `src/components/ProductManager.jsx` e `preserve-caught-error` em `src/services/imageProvider.js`. Testes e build desse workflow foram pulados por causa da falha do lint.
+
+O Render, por outro lado, conseguiu compilar e colocar a aplicação no ar nos commits recentes.
 
 ## Arquitetura ativa
 
@@ -77,7 +81,7 @@ O repositório possui testes determinísticos em `tests/`. O pipeline agora poss
 - `src/services/videoProvider.js`: provider de vídeo.
 - `server/mediaHandlers.js`: fronteira server-side de mídia.
 - `server/providerSecrets.js`: armazenamento criptografado de credenciais.
-- `netlify/functions/api.mjs`: API serverless de produção.
+- `server/imageServer.js`: servidor HTTP, API e frontend no Render.
 
 ## Legado conhecido
 
@@ -85,16 +89,20 @@ A entrada antiga `src/App.jsx` foi removida porque não era montada por `src/mai
 
 ## Riscos atuais
 
-1. `pnpm-lock.yaml` não registra atualmente `@netlify/blobs`, embora `package.json` o declare. O deploy e o CI estão configurados para não usar frozen lockfile, mas o lockfile deve ser regenerado em ambiente com dependências instaláveis.
-2. O CI foi criado, mas ainda depende da execução do primeiro workflow para confirmar o resultado no GitHub.
-3. A página de produção não pôde ser verificada diretamente pelo ambiente desta auditoria.
-4. O cadastro de produto usa localStorage; ainda não existe catálogo persistente por usuário em banco.
-5. A autenticação do provider confirma acesso à API, mas não garante que uma operação específica de geração esteja liberada por quota, billing ou verificação da organização.
+1. O CI está vermelho por três erros de lint conhecidos e precisa ser corrigido antes de considerar o repositório saudável.
+2. O armazenamento de credenciais em `server/providerSecrets.js` usa arquivo local criptografado. O serviço Render atual está no plano Free e sem disco persistente; portanto, credenciais salvas pelo painel podem ser perdidas após reinício/redeploy.
+3. As APIs de provider em `server/imageServer.js` não possuem autenticação de usuário própria. Se o serviço for público, os endpoints de geração/configuração precisam de uma camada de autenticação/autorização antes de uso multiusuário.
+4. O catálogo e o estado do workspace usam localStorage; ainda não existe persistência por usuário em banco.
+5. A autenticação do provider confirma acesso à API, mas não garante que uma operação específica de geração esteja liberada por quota, billing ou política da conta.
+6. A documentação antiga e o `.env.example` tinham referência ao modelo de imagem inexistente no adapter atual; ambos foram alinhados para `gpt-image-2`.
+7. O repositório ainda contém documentação histórica de Lovable/Netlify que não representa o runtime atual do Render e deve ser tratada como legado, não como arquitetura ativa.
 
 ## Próximas prioridades
 
-1. Executar `pnpm install` para sincronizar `pnpm-lock.yaml` e depois `pnpm lint`, `pnpm test` e `pnpm build`.
-2. Fazer teste end-to-end da geração de imagem real.
-3. Fazer teste end-to-end do vídeo Gemini quando houver quota disponível.
-4. Substituir gradualmente o código legado do Radar em `AppV04.jsx` por uma tela de Produtos dedicada, sem depender de CSS para esconder funcionalidades antigas.
-5. Migrar catálogo e estado do workspace de localStorage para persistência real quando o produto estiver pronto para múltiplos usuários.
+1. Corrigir os três erros de lint e obter CI verde.
+2. Fazer teste end-to-end da geração de imagem real e confirmar que a resposta é realmente do provider, sem fallback mock silencioso.
+3. Validar o armazenamento das credenciais no Render e decidir entre variáveis de ambiente, disco persistente ou armazenamento externo.
+4. Adicionar autenticação/autorização aos endpoints administrativos e de geração antes de transformar o app em serviço multiusuário.
+5. Fazer teste end-to-end do vídeo Gemini quando houver quota disponível.
+6. Substituir gradualmente o código legado do Radar em `AppV04.jsx` por uma tela de Produtos dedicada.
+7. Migrar catálogo e estado do workspace de localStorage para persistência real quando o produto estiver pronto para múltiplos usuários.
