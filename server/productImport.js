@@ -218,3 +218,12 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
     warnings.push('A TikTok Shop limitou a leitura automática desta página.')
   }
   const jsonLd = readJsonLd(html)
+  const pageData = collectPageProductData(html, jsonLd)
+  const metadata = { title: readMeta(html, 'og:title') || readMeta(html, 'twitter:title') || '', image: readMeta(html, 'og:image') || readMeta(html, 'twitter:image') || '', description: readMeta(html, 'og:description') || readMeta(html, 'twitter:description') || '', price: readMeta(html, 'product:price:amount') || readMeta(html, 'price'), originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original'), currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency'), resolvedUrl: validation.url, jsonLd, pageData }
+  const product = buildPartialProduct(validation, metadata, providerStatus)
+  const missingFields = ['price', 'image', 'description'].filter(field => !product[field])
+  if (!product.images?.length) warnings.push('Nenhuma imagem do produto foi encontrada na resposta da TikTok Shop. O campo de imagem ficará disponível para preenchimento manual.')
+  if (missingFields.length) warnings.push(`Complete manualmente: ${missingFields.join(', ')}.`)
+  if (providerStatus !== 'html') warnings.push('A página bloqueou parte da leitura. Os dados disponíveis foram aproveitados e os campos ausentes ficam editáveis.')
+  return { ok: true, product, source: product.sourceMetadata, warnings: [...new Set(warnings)], requiresManual: missingFields.length > 0 || providerStatus !== 'html' }
+}
