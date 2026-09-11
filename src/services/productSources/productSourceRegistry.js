@@ -12,11 +12,10 @@ export async function importProductFromUrl(url) {
   const source = getProductSource(normalizedUrl)
 
   if (source) return source.importProduct(normalizedUrl)
-
   if (!normalizedUrl) return createUrlProductFallback(normalizedUrl)
 
   try {
-    const response = await fetch('/api/product/import-url', {
+    const response = await fetch('/api/product/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: normalizedUrl }),
