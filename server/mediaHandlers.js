@@ -13,6 +13,7 @@ import {
   resolveImageProviderMode,
   resolveVideoProviderMode,
 } from '../src/services/providerAdapters.js'
+import { fetchExternalImageWithMetadata } from './externalImageFetch.js'
 
 const imageRequestTimeoutMs = 120000
 const videoRequestTimeoutMs = 90000
@@ -281,18 +282,11 @@ async function loadReferenceImage(source) {
     if (bytes.length > maxImageBytes) throw new Error('A referência visual excede o tamanho máximo permitido.')
     return { ...parsed, bytes }
   }
-  let url
-  try { url = new URL(String(source)) } catch { throw new Error('Referência visual inválida.') }
-  if (url.protocol !== 'https:') throw new Error('Referências visuais externas precisam usar HTTPS.')
-  const hostname = url.hostname.toLowerCase()
-  if (hostname === 'localhost' || hostname.endsWith('.local') || hostname === '127.0.0.1' || hostname === '0.0.0.0' || hostname === '::1' || hostname.startsWith('10.') || hostname.startsWith('192.168.') || hostname.startsWith('169.254.')) throw new Error('Referência visual externa não permitida.')
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Não foi possível baixar a referência visual (HTTP ${response.status}).`)
-  const mimeType = normalizeMimeType(response.headers.get('content-type') || 'image/png')
+
+  const result = await fetchExternalImageWithMetadata(source, { maxBytes: maxImageBytes, timeoutMs: 30000 })
+  const mimeType = normalizeMimeType(result.mimeType)
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) throw new Error('A referência visual retornou um formato não permitido.')
-  const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length > maxImageBytes) throw new Error('A referência visual excede o tamanho máximo permitido.')
-  return { mimeType, data: bytes.toString('base64'), bytes }
+  return { mimeType, data: result.bytes.toString('base64'), bytes: result.bytes }
 }
 
 async function loadGenerationReferences(concept) {
@@ -305,9 +299,7 @@ async function loadGenerationReferences(concept) {
 async function generateOpenAiImageWithReferences(concept, env, references) {
   const apiKey = env.OPENAI_API_KEY
   const imageModel = env.OPENAI_REFERENCE_IMAGE_MODEL || env.OPENAI_IMAGE_MODEL || 'gpt-image-2'
-  const prompt = `${concept.prompt}
-
-Use as referências visuais. Preserve com máxima fidelidade a identidade visual do produto e, quando houver referência de modelo, preserve os traços gerais da pessoa. Varie apenas cenário, roupa, pose, iluminação e enquadramento conforme o conceito. Não adicione molduras, bordas ou fundos brancos artificiais.`
+  const prompt = `${concept.prompt}\n\nUse as referências visuais. Preserve com máxima fidelidade a identidade visual do produto e, quando houver referência de modelo, preserve os traços gerais da pessoa. Varie apenas cenário, roupa, pose, iluminação e enquadramento conforme o conceito. Não adicione molduras, bordas ou fundos brancos artificiais.`
   let directError
 
   try {
@@ -464,11 +456,6 @@ async function resolveApprovedImageData(body = {}) {
 }
 
 async function generateOpenAiImage(concept, env) {
-
-
-
-
-
   const references = await loadGenerationReferences(concept)
   if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 
