@@ -34,6 +34,16 @@ if campaign_start >= 0 and campaign_end > campaign_start:
     campaign = campaign.replace('  onSelectProduct,\n', '', 1)
     campaign = campaign.replace('  const recommendedFormat = recommendFormat(product, contentObjective)\n', '', 1)
     text = text[:campaign_start] + campaign + text[campaign_end:]
+
+# Keep the Dashboard product-selection callback intact.
+dashboard_start = text.find('function Dashboard(')
+dashboard_end = text.find('function Radar(', dashboard_start)
+if dashboard_start >= 0 and dashboard_end > dashboard_start:
+    dashboard = text[dashboard_start:dashboard_end]
+    if '  onSelectProduct,\n' not in dashboard:
+        dashboard = dashboard.replace('  onContinueDraft,\n', '  onContinueDraft,\n  onSelectProduct,\n', 1)
+    text = text[:dashboard_start] + dashboard + text[dashboard_end:]
+
 app.write_text(text)
 
 contents = Path('src/components/ContentsLibraryPage.jsx')
