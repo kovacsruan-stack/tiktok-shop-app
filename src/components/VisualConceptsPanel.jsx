@@ -62,36 +62,6 @@ export default function VisualConceptsPanel({
       return image
     }
   }
-  const objectUrlsRef = useRef(new Set())
-
-  useEffect(() => () => {
-    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url))
-    objectUrlsRef.current.clear()
-  }, [])
-
-  const materializeGeneratedImage = image => {
-    if (!image?.b64Json || image.url || image.imageUrl) return image
-
-    try {
-      const binary = atob(image.b64Json)
-      const bytes = new Uint8Array(binary.length)
-      for (let index = 0; index < binary.length; index += 1) {
-        bytes[index] = binary.charCodeAt(index)
-      }
-      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
-      objectUrlsRef.current.add(objectUrl)
-      return {
-        ...image,
-        imageData: `data:image/png;base64,${image.b64Json}`,
-        persistableImageUrl: `data:image/png;base64,${image.b64Json}`,
-        b64Json: null,
-        imageUrl: objectUrl,
-        url: objectUrl,
-      }
-    } catch {
-      return image
-    }
-  }
 
   const concepts = useMemo(
     () => createVisualConceptSet(product, model, plan.formatId),
