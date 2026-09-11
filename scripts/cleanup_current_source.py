@@ -7,10 +7,19 @@ def write(path, text):
     (ROOT / path).write_text(text)
     print(f'normalized {path}')
 
-# mediaHandlers.js accumulated repeated image limits during the audit patches.
+# mediaHandlers.js accumulated repeated image limits and reference helpers.
 p = ROOT / 'server/mediaHandlers.js'
 text = p.read_text()
 text = re.sub(r"(?:const maxImageConcepts = 3\nconst maxImagePromptLength = 9000\n)+", "const maxImageConcepts = 3\nconst maxImagePromptLength = 9000\n", text)
+reference_entry = "  const references = await loadGenerationReferences(concept)\n  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)\n"
+text = re.sub(r"(?:  const references = await loadGenerationReferences\(concept\)\n  if \(references\.length\) return generateOpenAiImageWithReferences\(concept, env, references\)\n)+", reference_entry, text)
+reference_block_pattern = r"function parseReferenceDataUrl\(value = ''\) \{[\s\S]*?\n\}\n\nasync function loadReferenceImage\(source\) \{[\s\S]*?\n\}\n\nasync function loadGenerationReferences\(concept\) \{[\s\S]*?\n\}\n\nasync function generateOpenAiImageWithReferences\(concept, env, references\) \{[\s\S]*?\n\}\n"
+matches = list(re.finditer(reference_block_pattern, text))
+if len(matches) > 1:
+    first_end = matches[0].end()
+    duplicate_spans = [(match.start(), match.end()) for match in matches[1:]]
+    for start, end in reversed(duplicate_spans):
+        text = text[:start] + text[end:]
 write('server/mediaHandlers.js', text)
 
 # imageServer.js accumulated repeated idempotency patches. Keep one declaration,
