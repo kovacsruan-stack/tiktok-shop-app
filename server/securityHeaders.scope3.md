@@ -1,0 +1,1 @@
+Baseline response security headers only.
