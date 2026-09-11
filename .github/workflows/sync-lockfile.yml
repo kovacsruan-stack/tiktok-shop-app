@@ -21,6 +21,49 @@ jobs:
         with:
           node-version: 24
 
+      - name: Apply product workspace integration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          app = Path('src/AppV04.jsx')
+          text = app.read_text()
+
+          if "import ProductManager from './components/ProductManager'" not in text:
+              text = text.replace("import ModelLibraryPage from './components/ModelLibraryPage'\n", "import ModelLibraryPage from './components/ModelLibraryPage'\nimport ProductManager from './components/ProductManager'\n")
+
+          text = text.replace("{ id: 'radar', label: 'Encontrar produtos', icon: Search },", "{ id: 'radar', label: 'Produtos', icon: Search },")
+
+          campaign_start = text.find('function Campaigns(')
+          campaign_end = text.find('function Creatives(', campaign_start)
+          campaign_block = text[campaign_start:campaign_end]
+          if '  onSelectProduct,\n}) {' not in campaign_block:
+              marker = "  onOpenRadar,\n}) {\n  const product = selectedProduct"
+              text = text.replace(marker, "  onOpenRadar,\n  onSelectProduct,\n}) {\n  const product = selectedProduct", 1)
+
+          old_required = "    return <ProductRequiredState title=\"Nenhum produto selecionado\" description=\"O fluxo de criação precisa começar no Radar para preservar o mesmo produto até o storyboard.\" onOpenRadar={onOpenRadar} />"
+          text = text.replace(old_required, "    return <ProductManager embedded onSelectProduct={onSelectProduct} />", 1)
+
+          text = re.sub(r"radar: <Radar[\s\S]*?\n    campanhas:", "radar: <ProductManager embedded onSelectProduct={selectProduct} />,\n    campanhas:", text, count=1)
+          app.write_text(text)
+
+          main = Path('src/main.jsx')
+          main_text = main.read_text()
+          main_text = main_text.replace("import ProductManager from './components/ProductManager'\n", "")
+          main_text = main_text.replace("    <ProductManager />\n", "")
+          main.write_text(main_text)
+
+          css = Path('src/product-manager.css')
+          css_text = css.read_text()
+          css_text = css_text.replace('background:#eef2ef', 'background:#0b1a13')
+          css_text = css_text.replace('background:#edf1ee', 'background:#0b1a13')
+          css_text = css_text.replace('background:rgba(255,255,255,.94)', 'background:rgba(11,26,19,.96)')
+          css_text = css_text.replace('color:#52635a', 'color:#aebfb5')
+          css_text = css_text.replace('color:#1e5b38', 'color:#b7ff38')
+          css.write_text(css_text)
+          PY
+
       - name: Enable Corepack
         run: corepack enable
 
@@ -30,14 +73,14 @@ jobs:
       - name: Refresh lockfile
         run: pnpm install --lockfile-only --no-frozen-lockfile
 
-      - name: Commit lockfile changes
+      - name: Commit lockfile and source changes
         run: |
-          if git diff --quiet -- pnpm-lock.yaml package.json; then
-            echo "Lockfile already synchronized."
+          if git diff --quiet -- pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx src/product-manager.css; then
+            echo "Working tree already synchronized."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pnpm-lock.yaml package.json
-          git commit -m "chore: sync pnpm lockfile"
+          git add pnpm-lock.yaml package.json src/AppV04.jsx src/main.jsx src/product-manager.css
+          git commit -m "fix: integrate product workspace"
           git push
