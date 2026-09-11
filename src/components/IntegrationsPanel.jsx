@@ -101,14 +101,6 @@ export default function IntegrationsPanel({ providers, onSaveProvider, onRemoveP
                 {provider.capabilities.map(capability => <span className="pill" key={capability}>{capability}</span>)}
               </div>
 
-              {(provider.defaultModelLabel || provider.runtimeModeLabel) && (
-                <div className="integration-meta">
-                  <div><span>Provider</span><strong>{provider.name}</strong></div>
-                  {provider.defaultModelLabel && <div><span>Modelo</span><strong>{provider.defaultModelLabel}</strong></div>}
-                  {provider.runtimeModeLabel && <div><span>Status</span><strong>{provider.runtimeModeLabel}</strong>{provider.audioModeLabel && <small>{provider.audioModeLabel}</small>}</div>}
-                </div>
-              )}
-
               <div className={`integration-status ${meta.tone}`}>
                 <span className="status-dot" />
                 <strong>{meta.label}</strong>
