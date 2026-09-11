@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const safeUrl = vi.fn(async value => new URL(value))
+const { safeUrl } = vi.hoisted(() => ({
+  safeUrl: vi.fn(async value => new URL(value)),
+}))
+
 vi.mock('./externalUrlSecurity.js', () => ({
   assertSafeExternalUrlResolved: safeUrl,
 }))
