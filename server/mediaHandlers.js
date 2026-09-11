@@ -28,6 +28,8 @@ const maxImageConcepts = 3
 const maxImagePromptLength = 9000
 const maxImageConcepts = 3
 const maxImagePromptLength = 9000
+const maxImageConcepts = 3
+const maxImagePromptLength = 9000
 const allowedVideoTasks = new Set(['text_to_video', 'image_to_video', 'reference_to_video', 'edit', 'extend'])
 const allowedAspectRatios = new Set(['9:16', '16:9', '1:1'])
 const allowedResolutions = new Set(['360p', '720p', '1080p'])
@@ -274,6 +276,84 @@ function getGeminiVideoModel(env) {
 
 function getImageSize(env) {
   return env.OPENAI_IMAGE_SIZE || DEFAULT_IMAGE_SIZE
+}
+
+function parseReferenceDataUrl(value = '') {
+  const match = String(value || '').match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/i)
+  return match ? { mimeType: match[1].toLowerCase(), data: match[2] } : null
+}
+
+async function loadReferenceImage(source) {
+  if (!source) return null
+  const parsed = parseReferenceDataUrl(source)
+  if (parsed) {
+    const bytes = Buffer.from(parsed.data, 'base64')
+    if (bytes.length > maxImageBytes) throw new Error('A referência visual excede o tamanho máximo permitido.')
+    return { ...parsed, bytes }
+  }
+  let url
+  try { url = new URL(String(source)) } catch { throw new Error('Referência visual inválida.') }
+  if (url.protocol !== 'https:') throw new Error('Referências visuais externas precisam usar HTTPS.')
+  const hostname = url.hostname.toLowerCase()
+  if (hostname === 'localhost' || hostname.endsWith('.local') || hostname === '127.0.0.1' || hostname === '0.0.0.0' || hostname === '::1' || hostname.startsWith('10.') || hostname.startsWith('192.168.') || hostname.startsWith('169.254.')) throw new Error('Referência visual externa não permitida.')
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Não foi possível baixar a referência visual (HTTP ${response.status}).`)
+  const mimeType = normalizeMimeType(response.headers.get('content-type') || 'image/png')
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) throw new Error('A referência visual retornou um formato não permitido.')
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if (bytes.length > maxImageBytes) throw new Error('A referência visual excede o tamanho máximo permitido.')
+  return { mimeType, data: bytes.toString('base64'), bytes }
+}
+
+async function loadGenerationReferences(concept) {
+  const sources = [concept?.productImage, ...(Array.isArray(concept?.modelReferences) ? concept.modelReferences : [])].filter(Boolean).slice(0, 4)
+  const references = []
+  for (const source of sources) references.push(await loadReferenceImage(source))
+  return references
+}
+
+async function generateOpenAiImageWithReferences(concept, env, references) {
+  const apiKey = env.OPENAI_API_KEY
+  const model = getOpenAiImageModel(env)
+  const size = getImageSize(env)
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), imageRequestTimeoutMs)
+  try {
+    const form = new FormData()
+    form.append('model', model)
+    form.append('prompt', concept.prompt)
+    form.append('size', size)
+    form.append('quality', 'medium')
+    form.append('output_format', 'png')
+    for (let index = 0; index < references.length; index += 1) {
+      const reference = references[index]
+      form.append('image[]', new Blob([reference.bytes], { type: reference.mimeType }), `reference-${index + 1}.${reference.mimeType.split('/')[1]}`)
+    }
+    const response = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+      signal: controller.signal,
+    })
+    const text = await response.text()
+    const data = parseJsonSafely(text)
+    if (!response.ok) {
+      const error = new Error(createFriendlyProviderError({ provider: 'OpenAI Images', status: response.status, body: data, fallbackMessage: 'Não foi possível gerar a imagem com as referências.' }))
+      error.status = response.status
+      error.code = 'OPENAI_IMAGE_EDIT_FAILED'
+      error.requestId = response.headers.get('x-request-id') || ''
+      throw error
+    }
+    const item = data?.data?.[0]
+    const image = buildImageResponse(concept, item, model)
+    if (!image.imageUrl && !image.imageData) throw new Error('A OpenAI não retornou uma imagem válida para as referências fornecidas.')
+    return image
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('OpenAI Images: tempo limite excedido ao gerar a imagem com referências.', { cause: error })
+    throw error
+  } finally {
+    clearTimeout(timeoutId)
+  }
 }
 
 function parseReferenceDataUrl(value = '') {
@@ -742,6 +822,9 @@ async function resolveApprovedImageData(body = {}) {
 }
 
 async function generateOpenAiImage(concept, env) {
+  const references = await loadGenerationReferences(concept)
+  if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
+
   const references = await loadGenerationReferences(concept)
   if (references.length) return generateOpenAiImageWithReferences(concept, env, references)
 

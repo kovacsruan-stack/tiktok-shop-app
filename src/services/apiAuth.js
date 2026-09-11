@@ -21,12 +21,14 @@ export function installApiAuthInterceptor() {
 
   window.fetch = (input, init = {}) => {
     const rawUrl = typeof input === 'string' ? input : input?.url || ''
-    let isApi = false
+    let parsed
     try {
-      const parsed = new URL(rawUrl, window.location.href)
-      isApi = parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/')
-    } catch { isApi = false }
+      parsed = new URL(rawUrl, window.location.href)
+    } catch {
+      return originalFetch(input, init)
+    }
 
+    const isApi = parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/')
     if (!isApi) return originalFetch(input, init)
 
     const token = getAppAccessToken()
