@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, Info, Plus, WalletCards } from 'lucide-react'
-import { addWalletCredits, brlFromCredits, creditsFromBrl, getCreditValue, getWallet } from '../services/creditWallet'
+import { brlFromCredits, creditsFromBrl, getCreditValue, getWallet } from '../services/creditWallet'
 
 const money = value => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}`
 
@@ -44,7 +44,7 @@ export default function CreditCenter() {
     </div>
 
     {showInfo && <div className="credit-dialog-backdrop" role="presentation"><div className="credit-dialog" role="dialog" aria-modal="true" aria-label="Pagamento de créditos">
-      <h3>Como o saldo funcionará</h3>
+      <h3>Pagamento ainda não conectado</h3>
       <p>O aplicativo já tem a carteira e a conversão de créditos preparadas. Para transformar um pagamento real em créditos, ainda é necessário conectar um gateway de pagamento e receber a confirmação do pagamento por servidor.</p>
       <p>Depois disso, um pagamento confirmado de R$ 50, por exemplo, poderá virar 500 créditos automaticamente. O uso dos créditos poderá bloquear uma ação quando não houver saldo suficiente.</p>
       <div className="credit-dialog-actions"><button className="secondary" type="button" onClick={() => setShowInfo(false)}>Fechar</button></div>
