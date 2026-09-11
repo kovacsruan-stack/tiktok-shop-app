@@ -41,8 +41,11 @@ function extractPage(html, pageUrl, sourceDefinition) {
   const pushImage = value => { const url = safeUrl(value, pageUrl); if (isProductImageUrl(url) && !imageCandidates.includes(url)) imageCandidates.push(url) }
   ;(Array.isArray(jsonLd.image) ? jsonLd.image : [jsonLd.image]).forEach(pushImage)
   pushImage(readMeta(html, 'og:image')); pushImage(readMeta(html, 'twitter:image'))
-  const imageAttributes = html.match(/(?:src|data-src|data-original|data-lazy-src)=["'][^"']+["']/gi) || []
-  imageAttributes.slice(0, 120).forEach(attribute => pushImage(attribute.replace(/^[^=]+=["']|["']$/g, '')))
+  const imageAttributes = html.match(/(?:src|data-src|data-original|data-lazy-src|srcset)=["'][^"']+["']/gi) || []
+  imageAttributes.slice(0, 160).forEach(attribute => {
+    const raw = attribute.replace(/^[^=]+=["']|["']$/g, '')
+    raw.split(',').map(item => item.trim().split(/\s+/)[0]).forEach(pushImage)
+  })
   const title = cleanText(jsonLd.name || readMeta(html, 'og:title') || readMeta(html, 'twitter:title'))
   const description = cleanText(jsonLd.description || readMeta(html, 'og:description'))
   const price = readNumber(offers.price || readMeta(html, 'product:price:amount'))
@@ -56,22 +59,105 @@ function extractPage(html, pageUrl, sourceDefinition) {
 
 function extractSearchResults(html, baseUrl, sourceDefinition) {
   const results = []; const seen = new Set(); const anchors = html.match(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || []
-  for (const anchor of anchors) { const hrefMatch = anchor.match(/href=["']([^"']+)["']/i); if (!hrefMatch) continue; const url = safeUrl(hrefMatch[1], baseUrl); if (!url || seen.has(url)) continue; let parsed; try { parsed = new URL(url) } catch { continue } if (sourceDefinition.domain && !parsed.hostname.endsWith(sourceDefinition.domain)) continue; if (/bing\.com|microsoft\.com/i.test(parsed.hostname)) continue; const title = cleanText(anchor.replace(/<[^>]+>/g, ' ')); if (title.length < 8) continue; seen.add(url); results.push({ url, title }); if (results.length >= maxCandidates) break }
+  for (const anchor of anchors) {
+    const hrefMatch = anchor.match(/href=["']([^"']+)["']/i)
+    if (!hrefMatch) continue
+    const url = safeUrl(hrefMatch[1], baseUrl)
+    if (!url || seen.has(url)) continue
+    let parsed
+    try { parsed = new URL(url) } catch { continue }
+    if (sourceDefinition.domain && !parsed.hostname.endsWith(sourceDefinition.domain)) continue
+    if (/bing\.com|microsoft\.com|duckduckgo\.com/i.test(parsed.hostname)) continue
+    const title = cleanText(anchor.replace(/<[^>]+>/g, ' '))
+    if (title.length < 8) continue
+    seen.add(url); results.push({ url, title })
+    if (results.length >= maxCandidates) break
+  }
   return results
 }
 
-async function fetchText(url, fetchImpl) {
-  const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), requestTimeoutMs)
-  try { const response = await fetchImpl(url, { redirect: 'follow', signal: controller.signal, headers: { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } }); return { ok: response.ok, url: response.url || url, text: (await response.text()).slice(0, maxHtmlLength), status: response.status } } finally { clearTimeout(timeout) }
+function extractBingRssResults(xml, sourceDefinition) {
+  const results = []
+  const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || []
+  for (const item of items) {
+    const link = item.match(/<link>([^<]+)<\/link>/i)?.[1]
+    const title = cleanText(item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '')
+    const url = safeUrl(link)
+    if (!url || !title) continue
+    let parsed
+    try { parsed = new URL(url) } catch { continue }
+    if (sourceDefinition.domain && !parsed.hostname.endsWith(sourceDefinition.domain)) continue
+    results.push({ url, title })
+    if (results.length >= maxCandidates) break
+  }
+  return results
 }
-async function searchWeb(query, sourceDefinition, fetchImpl) { const sourceQuery = sourceDefinition.domain ? `site:${sourceDefinition.domain} ${query}` : query; try { const result = await fetchText(`https://www.bing.com/search?q=${encodeURIComponent(sourceQuery)}&count=10&setlang=pt-BR`, fetchImpl); return extractSearchResults(result.text, result.url, sourceDefinition) } catch { return [] } }
-async function searchImages(query, fetchImpl) { try { const result = await fetchText(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&first=1&count=12&setlang=pt-BR`, fetchImpl); const images = []; const regex = /"murl":"(https?:\/\/[^"\\]+)"/gi; for (const match of result.text.matchAll(regex)) { const imageUrl = safeUrl(match[1].replaceAll('\\\\/', '/')); if (isProductImageUrl(imageUrl) && !images.includes(imageUrl)) images.push(imageUrl); if (images.length >= 6) break } return images } catch { return [] } }
+
+async function fetchText(url, fetchImpl, accept = 'text/html,application/xhtml+xml') {
+  const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), requestTimeoutMs)
+  try { return await fetchImpl(url, { redirect: 'follow', signal: controller.signal, headers: { Accept: accept, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } }).then(async response => ({ ok: response.ok, url: response.url || url, text: (await response.text()).slice(0, maxHtmlLength), status: response.status })) } finally { clearTimeout(timeout) }
+}
+
+async function searchBing(query, sourceDefinition, fetchImpl) {
+  const sourceQuery = sourceDefinition.domain ? `site:${sourceDefinition.domain} ${query}` : query
+  try {
+    const rss = await fetchText(`https://www.bing.com/search?format=rss&q=${encodeURIComponent(sourceQuery)}&setlang=pt-BR`, fetchImpl, 'application/rss+xml,text/xml,text/html')
+    const rssResults = extractBingRssResults(rss.text, sourceDefinition)
+    if (rssResults.length) return rssResults
+  } catch {}
+  try {
+    const result = await fetchText(`https://www.bing.com/search?q=${encodeURIComponent(sourceQuery)}&count=10&setlang=pt-BR`, fetchImpl)
+    return extractSearchResults(result.text, result.url, sourceDefinition)
+  } catch { return [] }
+}
+
+async function searchDuckDuckGo(query, sourceDefinition, fetchImpl) {
+  const sourceQuery = sourceDefinition.domain ? `site:${sourceDefinition.domain} ${query}` : query
+  try {
+    const result = await fetchText(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(sourceQuery)}`, fetchImpl)
+    const results = []; const seen = new Set(); const links = result.text.match(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || []
+    for (const link of links) {
+      const href = link.match(/href=["']([^"']+)["']/i)?.[1]
+      const title = cleanText(link.replace(/<[^>]+>/g, ' '))
+      const url = safeUrl(href)
+      if (!url || !title) continue
+      let parsed
+      try { parsed = new URL(url) } catch { continue }
+      if (sourceDefinition.domain && !parsed.hostname.endsWith(sourceDefinition.domain)) continue
+      if (seen.has(url)) continue
+      seen.add(url); results.push({ url, title })
+      if (results.length >= maxCandidates) break
+    }
+    return results
+  } catch { return [] }
+}
+
+async function searchWeb(query, sourceDefinition, fetchImpl) {
+  const bingResults = await searchBing(query, sourceDefinition, fetchImpl)
+  if (bingResults.length) return bingResults
+  return searchDuckDuckGo(query, sourceDefinition, fetchImpl)
+}
+
+async function searchImages(query, fetchImpl) {
+  try {
+    const result = await fetchText(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&first=1&count=12&setlang=pt-BR`, fetchImpl)
+    const images = []
+    const regex = /"murl":"(https?:\/\/[^"\\]+)"/gi
+    for (const match of result.text.matchAll(regex)) {
+      const imageUrl = safeUrl(match[1].replaceAll('\\\\/', '/'))
+      if (isProductImageUrl(imageUrl) && !images.includes(imageUrl)) images.push(imageUrl)
+      if (images.length >= 6) break
+    }
+    return images
+  } catch { return [] }
+}
+
 function enrichWithoutImage(product, fallbackImages) { if (product.image || !fallbackImages.length) return product; return normalizeProduct({ ...product, image: fallbackImages[0], images: fallbackImages, sourceMetadata: { ...product.sourceMetadata, imageSource: 'public-image-search', imageConfidence: 65, extractedImageCount: fallbackImages.length }, status: 'Imagem encontrada na pesquisa' }) }
 function buildDiscoveryQueries(query, sourceDefinition, category) { const normalized = String(query || '').trim() || 'produtos em alta para vender'; const suffix = category && category !== 'Todos' ? ` ${category}` : ''; return [`${normalized}${suffix}`, `${normalized}${suffix} produto promoção`].slice(0, sourceDefinition.domain ? 2 : 1) }
 function extractResponseText(payload) { if (typeof payload?.output_text === 'string') return payload.output_text; return (payload?.output || []).flatMap(item => item?.content || []).map(item => item?.text || '').filter(Boolean).join('\n') }
 
 async function applyAiAnalysis(products) {
-  const apiKey = await getProviderSecret('openai').catch(() => '')
+  const apiKey = await getProviderSecret('openai').catch(() => '') || process.env.OPENAI_API_KEY || ''
   if (!apiKey || !products.length) return { products, used: false }
   const input = products.map((product, index) => ({ index, name: product.name, description: product.description, price: product.price, rating: product.rating, reviews: product.reviewCount, source: product.sourceLabel, imageConfidence: product.sourceMetadata?.imageConfidence || 0 }))
   const prompt = `Analise estes candidatos de ecommerce para criação de conteúdo curto. A imagem é prioridade absoluta: nunca recomende remover ou alterar a imagem encontrada. Retorne APENAS JSON válido com um array "items". Para cada índice, produza problem, audience, benefits (array), demonstrations (array), trendSignal (0-100), viral (0-100), commercial (0-100), saturation (0-100) e reason. Não invente vendas ou avaliações que não estejam nos dados.\n\n${JSON.stringify(input)}`
