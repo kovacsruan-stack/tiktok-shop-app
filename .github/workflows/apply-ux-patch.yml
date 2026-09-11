@@ -32,9 +32,6 @@ jobs:
       - name: Apply dashboard and score cleanup
         run: python scripts/patch_dashboard_data.py
 
-      - name: Apply product quality patch
-        run: python scripts/patch_product_quality.py
-
       - name: Apply product AI endpoint patch
         run: python scripts/patch_product_ai_endpoint.py
 
@@ -91,6 +88,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/cleanup_current_source.py scripts/patch_dashboard_resilience.py scripts/patch_dashboard_data.py scripts/patch_product_quality.py scripts/patch_product_ai_endpoint.py scripts/patch_preserve_ai_score.py scripts/patch_lint_cleanup.py scripts/patch_mobile_generation_final.py server/productAi.js .github/workflows/apply-ux-patch.yml
+          git add scripts/cleanup_current_source.py scripts/patch_dashboard_resilience.py scripts/patch_dashboard_data.py scripts/patch_product_ai_endpoint.py scripts/patch_preserve_ai_score.py scripts/patch_lint_cleanup.py scripts/patch_mobile_generation_final.py server/productAi.js .github/workflows/apply-ux-patch.yml
           git commit -m "fix: improve mobile creation flow and image generation resilience"
           git push
