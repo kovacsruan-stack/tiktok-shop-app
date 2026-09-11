@@ -11,4 +11,4 @@ if old not in text:
     raise SystemExit('apiAuth fetch block not found')
 text = text.replace(old, new)
 path.write_text(text)
-print('Usage interceptor applied')
+print('Usage interceptor applied - active')
