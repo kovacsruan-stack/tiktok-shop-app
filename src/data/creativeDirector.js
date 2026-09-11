@@ -81,7 +81,7 @@ export function buildCreativePlan(product, formatId = 'uso-real', model, options
   const demo = product.demo ?? 70
   const commercial = product.commercial ?? 70
   const sceneCount = chooseSceneCount(product, resolvedFormatId)
-  const audio = product?.preferredAudio === 'speech' || commercial >= 85 ? 'speech' : 'silent'
+  const audio = options.audioMode === 'voice' ? 'speech' : options.audioMode === 'silent' ? 'silent' : (product?.preferredAudio === 'speech' || commercial >= 85 ? 'speech' : 'silent')
   const budget = opportunity >= 90 && demo >= 90 ? 'quality' : opportunity >= 78 ? 'balanced' : 'economy'
   const videoStrategy = getVideoStrategy(audio, sceneCount, budget)
   const sceneStructure = scenes.slice(0, sceneCount)
