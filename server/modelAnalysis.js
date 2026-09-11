@@ -24,7 +24,7 @@ export async function analyzeModelReferences({ images = [], apiKey }) {
   const content = [
     {
       type: 'text',
-      text: `Analise estas fotos de referência de uma mesma modelo/pessoa para criar um perfil visual reutilizável em campanhas de conteúdo. Não identifique a pessoa e não invente dados pessoais. Gere somente informações visuais observáveis e úteis para consistência de geração de imagens. Responda APENAS JSON válido neste formato: {"name":"nome curto","description":"perfil visual em 1-3 frases","characteristics":["característica 1","característica 2"],"rules":["regra 1","regra 2"]}. Inclua entre 4 e 8 características e entre 3 e 6 regras. As regras devem preservar aparência/identidade visual, enquadramento, cabelo, maquiagem, estilo de roupa e iluminação quando forem observáveis, sem transformar atributos físicos em julgamentos ou ideais.`,
+      text: `Analise estas fotos de referência de uma mesma modelo/pessoa para criar um perfil visual reutilizável em campanhas de conteúdo. Não identifique a pessoa e não invente dados pessoais. Gere somente informações visuais observáveis e úteis para consistência de identidade visual. Responda APENAS JSON válido neste formato: {"name":"nome curto","description":"perfil visual em 1-3 frases","characteristics":["característica 1","característica 2"],"rules":["regra 1","regra 2"]}. Inclua entre 4 e 8 características e entre 3 e 6 regras. As características e regras devem preservar somente elementos de identidade visual relativamente estáveis, como traços faciais observáveis, cabelo, tom de pele e outros atributos visuais úteis para reconhecer a mesma modelo. NÃO transforme em regra fixa: roupa, conjunto, acessórios de moda, cenário, ambiente, fundo, iluminação, enquadramento, câmera, pose ou expressão. Esses elementos devem variar livremente nas próximas gerações. Não descreva roupas ou ambientes das fotos como algo que precise ser repetido. Inclua nas regras uma instrução explícita de que roupa, ambiente, iluminação, enquadramento, pose e composição devem variar conforme cada campanha, salvo solicitação contrária do usuário.`,
     },
     ...validImages.map(image => ({ type: 'image_url', image_url: { url: image, detail: 'low' } })),
   ]
@@ -39,7 +39,7 @@ export async function analyzeModelReferences({ images = [], apiKey }) {
         temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'Você é um diretor de consistência visual. Analise referências de imagem com objetividade e segurança.' },
+          { role: 'system', content: 'Você é um diretor de consistência visual. Analise referências de imagem com objetividade e segurança. Separe identidade visual da direção criativa da cena.' },
           { role: 'user', content },
         ],
       }),
