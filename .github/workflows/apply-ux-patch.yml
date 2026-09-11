@@ -23,20 +23,18 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Normalize current source and apply stable visual fixes
-        run: |
-          python scripts/cleanup_current_source.py
-          python scripts/patch_visual_stability.py
+      - name: Normalize current source
+        run: python scripts/cleanup_current_source.py
 
-      - name: Commit patched source
+      - name: Commit normalized source
         run: |
           if git diff --quiet; then
-            echo "No source patch required."
+            echo "No source normalization required."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
-          git add scripts/cleanup_current_source.py scripts/patch_visual_stability.py
-          git commit -m "fix: normalize source and stabilize visual workflow"
+          git add scripts/cleanup_current_source.py
+          git commit -m "fix: normalize current source"
           git push
