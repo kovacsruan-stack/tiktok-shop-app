@@ -1,12 +1,9 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { getStore } from '@netlify/blobs'
 
 const dataDir = path.resolve(process.env.PROVIDER_SECRET_DATA_DIR || '.data')
 const filePath = path.join(dataDir, 'provider-secrets.enc')
-const blobStoreName = process.env.PROVIDER_SECRET_BLOB_STORE || 'provider-secrets'
-const blobKey = process.env.PROVIDER_SECRET_BLOB_KEY || 'providers.enc'
 const algorithm = 'aes-256-gcm'
 
 function getSecretKey() {
@@ -51,29 +48,7 @@ function decryptStore(payload) {
   return JSON.parse(decrypted.toString('utf8'))
 }
 
-function useNetlifyBlobs() {
-  return process.env.NETLIFY === 'true'
-    || Boolean(process.env.NETLIFY_FUNCTIONS_VERSION)
-    || Boolean(process.env.CONTEXT)
-    || Boolean(process.env.DEPLOY_ID)
-    || Boolean(process.env.DEPLOY_PRIME_URL)
-}
-
 async function readStore() {
-  if (useNetlifyBlobs()) {
-    try {
-      const netlifyStore = getStore(blobStoreName)
-      const encoded = await netlifyStore.get(blobKey)
-      return encoded ? decryptStore(encoded) : {}
-    } catch (error) {
-      if (error?.code === 'BLOB_NOT_FOUND') return {}
-      const wrapped = new Error('Não foi possível ler as credenciais do Netlify Blobs. Verifique se o armazenamento do site está disponível.')
-      wrapped.status = 500
-      wrapped.code = 'PROVIDER_SECRET_STORE_READ_ERROR'
-      throw wrapped
-    }
-  }
-
   try {
     const encoded = await fs.readFile(filePath, 'utf8')
     return decryptStore(encoded)
@@ -85,20 +60,6 @@ async function readStore() {
 
 async function writeStore(store) {
   const encoded = encryptStore(store)
-
-  if (useNetlifyBlobs()) {
-    try {
-      const netlifyStore = getStore(blobStoreName)
-      await netlifyStore.set(blobKey, encoded, { metadata: { encrypted: true, version: 1 } })
-      return
-    } catch {
-      const wrapped = new Error('Não foi possível salvar as credenciais no Netlify Blobs. Verifique se o armazenamento do site está disponível.')
-      wrapped.status = 500
-      wrapped.code = 'PROVIDER_SECRET_STORE_WRITE_ERROR'
-      throw wrapped
-    }
-  }
-
   await fs.mkdir(dataDir, { recursive: true })
   await fs.writeFile(filePath, encoded, 'utf8')
 }
