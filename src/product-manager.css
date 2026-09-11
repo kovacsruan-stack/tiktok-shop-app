@@ -18,6 +18,9 @@
 .home-action-grid .home-action-card:nth-child(2) strong::after{content:'Catálogo de produtos';font-size:1.1rem}
 .home-action-grid .home-action-card:nth-child(2) span{font-size:0}
 .home-action-grid .home-action-card:nth-child(2) span::after{content:'Veja os produtos já cadastrados e escolha qual vai virar conteúdo.';font-size:1rem}
+/* Sidebar: the product route must always have a visible text label. */
+.nav-item:nth-child(2) span{font-size:inherit!important}
+.nav-item:nth-child(2)::after{content:'Produtos';font-size:inherit;color:inherit;margin-left:0}
 .page:has(.radar-input-panel)>.page-header h1{font-size:0}
 .page:has(.radar-input-panel)>.page-header h1::after{content:'Produtos';font-size:2.5rem}
 .page:has(.radar-input-panel)>.page-header .eyebrow{font-size:0}
