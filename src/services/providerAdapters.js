@@ -6,8 +6,8 @@ export const providerCapabilities = {
 
 export const DEFAULT_IMAGE_PROVIDER = 'openai'
 export const DEFAULT_IMAGE_PROVIDER_LABEL = 'OpenAI'
-export const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5-sunburst'
-export const DEFAULT_IMAGE_MODEL_LABEL = 'GPT Image 2.5 Sunburst'
+export const DEFAULT_IMAGE_MODEL = 'gpt-image-2'
+export const DEFAULT_IMAGE_MODEL_LABEL = 'GPT Image 2'
 export const DEFAULT_IMAGE_SIZE = '1024x1536'
 export const DEFAULT_IMAGE_ASPECT_RATIO = '9:16'
 
