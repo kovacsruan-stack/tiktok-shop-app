@@ -12,6 +12,33 @@ Quando houver nova alteração relevante, atualizar este arquivo e/ou o changelo
 
 ## Registro de mudanças recentes — 11/09/2026
 
+### Correção de layout mobile — acesso e IA e custos
+
+Foi identificada uma inconsistência visual em dispositivos móveis: conteúdo horizontalmente deslocado/cortado na tela de acesso e componentes da área **IA e custos** ocupando largura inadequada. A correção reforça o controle de largura do viewport, `box-sizing`, quebra de textos longos e comportamento responsivo dos cabeçalhos, cartões e tabelas.
+
+**Arquivos afetados:**
+- `src/mobile-responsive.css` — regras globais de contenção horizontal, `box-sizing` e ajustes específicos para telas pequenas.
+- `src/auth.css` — tela de acesso com largura baseada no viewport, cartão limitado à largura disponível e campos sem overflow.
+
+**Decisões:**
+- Nenhuma funcionalidade foi removida.
+- O cartão de acesso deve permanecer centralizado e totalmente visível em mobile.
+- Textos longos devem quebrar em vez de criar largura horizontal.
+- O botão de ação do cabeçalho deve ocupar a largura disponível em telas pequenas.
+- A área de custos deve respeitar `min-width: 0` e não provocar overflow horizontal.
+
+**Commits:**
+- `f3459c7476742506803d5a616c1b27624eb3f260` — reforço geral da responsividade mobile.
+- `241ca8696502d2b7f8c8707418e808c8d0a09552` — ajuste específico da tela de acesso.
+
+**Deploy:** o Render iniciou deploy automático dos commits acima. A validação final deve confirmar o novo build como `live` antes de considerar a correção concluída.
+
+## O que é o projeto
+
+Achados em 1 Min é uma aplicação React/Vite para cadastrar produtos, organizar um catálogo salvo e conduzir uma criação com IA com aprovação humana antes de avançar entre etapas.
+
+## Registro de mudanças recentes — 11/09/2026
+
 ### Decisão arquitetural — descoberta de produtos com OpenAI Web Search
 
 **Decisão:** substituir o Bing RSS como mecanismo principal de descoberta por pesquisa via OpenAI Responses API + Web Search.
