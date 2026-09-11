@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('./externalUrlSecurity.js', () => ({
+  assertSafeExternalUrlResolved: vi.fn(async value => new URL(String(value))),
+}))
+
 import { extractTikTokProduct } from './productImport.js'
 
 const finalUrl = 'https://shop.tiktok.com/us/pdp/1732562784956617651'
@@ -18,7 +23,7 @@ describe('TikTok product import', () => {
         return { ok: true, status: 200, url: finalUrl, text: async () => '' }
       }
       expect(String(input)).toBe(finalUrl)
-      expect(options.redirect).toBe('follow')
+      expect(options.redirect).toBe('error')
       return { ok: true, status: 200, url: finalUrl, text: async () => productHtml }
     }
 
