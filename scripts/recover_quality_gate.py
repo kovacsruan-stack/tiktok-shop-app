@@ -42,7 +42,9 @@ replace_once('server/mediaHandlers.js', "  let directError = null", "  let direc
 
 p = ROOT / 'src/components/VisualConceptsPanel.jsx'
 text = p.read_text(encoding='utf-8')
-text = re.sub(r"\n  const reset = \(\) => \{\n(?:.*\n){9}  \}\n", "\n", text, count=1)
+text, removed = re.subn(r"\n  const reset = \(\) => \{.*?\n  \}\n\n  const handleGenerate", "\n\n  const handleGenerate", text, count=1, flags=re.S)
+if removed == 0:
+    raise SystemExit('Expected unused reset function was not found.')
 p.write_text(text, encoding='utf-8')
 
 print('Recovery edits applied.')
