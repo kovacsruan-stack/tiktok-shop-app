@@ -1,5 +1,5 @@
 import { normalizeProduct, productSources } from '../src/data/productDomain.js'
-import { validateTikTokShopUrl } from '../src/services/productSources/tiktokShopUrl.js'
+import { validateTikTokShopUrl, extractTikTokProductId, detectTikTokShopUrlType } from '../src/services/productSources/tiktokShopUrl.js'
 
 const requestTimeoutMs = 15000
 const maxHtmlLength = 4 * 1024 * 1024
@@ -199,7 +199,7 @@ function buildPartialProduct(validation, metadata, providerStatus) {
   const jsonLd = metadata.jsonLd || {}
   const offers = Array.isArray(jsonLd.offers) ? jsonLd.offers[0] : jsonLd.offers
   const fallbackData = metadata.pageData
-  const name = jsonLd.name || fallbackData.title || metadata.title || titleFromUrl(new URL(validation.url)) || `Produto TikTok Shop ${validation.productId}`
+  const name = jsonLd.name || fallbackData.title || metadata.title || titleFromUrl(new URL(validation.url)) || `Produto TikTok Shop ${validation.productId || 'importado'}`
   const price = parseOptionalNumber(offers?.price ?? fallbackData.price ?? metadata.price)
   const originalPrice = parseOptionalNumber(offers?.highPrice || jsonLd.priceSpecification?.price || fallbackData.originalPrice || metadata.originalPrice)
   const images = [...new Set([
@@ -209,7 +209,7 @@ function buildPartialProduct(validation, metadata, providerStatus) {
   ].filter(Boolean).filter(isProductImageUrl))]
   const seller = offers?.seller || jsonLd.brand || {}
   const product = normalizeProduct({
-    id: `tiktok-${validation.productId}`,
+    id: `tiktok-${validation.productId || Buffer.from(validation.url).toString('base64url').slice(0, 20)}`,
     name,
     category: jsonLd.category || fallbackData.category || 'Não identificada',
     price,
@@ -230,6 +230,7 @@ function buildPartialProduct(validation, metadata, providerStatus) {
     sourceMetadata: {
       type: productSources.tiktokShop,
       url: validation.url,
+      resolvedUrl: metadata.resolvedUrl || validation.url,
       productId: validation.productId,
       country: validation.country,
       pageType: validation.type,
@@ -258,10 +259,43 @@ function buildPartialProduct(validation, metadata, providerStatus) {
   return product
 }
 
-export async function extractTikTokProduct(url, fetchImpl = fetch) {
-  const validation = validateTikTokShopUrl(url)
-  if (!validation.valid) return { ok: false, error: { code: 'INVALID_TIKTOK_URL', message: validation.error, provider: productSources.tiktokShop, retryable: false } }
+async function resolveTikTokUrl(validation, fetchImpl) {
+  if (validation.type !== 'short') return validation
 
+  try {
+    const response = await fetchImpl(validation.url, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/json',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+      },
+    })
+    const resolvedUrl = response.url || validation.url
+    const productId = extractTikTokProductId(resolvedUrl)
+    const resolvedType = detectTikTokShopUrlType(resolvedUrl)
+    if (resolvedType === 'product' && productId) {
+      return {
+        ...validation,
+        url: resolvedUrl,
+        productId,
+        country: new URL(resolvedUrl).pathname.split('/').filter(Boolean)[0] || '',
+        type: resolvedType,
+        originalUrl: validation.url,
+      }
+    }
+    return { ...validation, url: resolvedUrl, originalUrl: validation.url, productId: productId || validation.productId }
+  } catch {
+    return validation
+  }
+}
+
+export async function extractTikTokProduct(url, fetchImpl = fetch) {
+  const initialValidation = validateTikTokShopUrl(url)
+  if (!initialValidation.valid) return { ok: false, error: { code: 'INVALID_TIKTOK_URL', message: initialValidation.error, provider: productSources.tiktokShop, retryable: false } }
+
+  const validation = await resolveTikTokUrl(initialValidation, fetchImpl)
   const warnings = []
   let html = ''
   let providerStatus = 'html'
@@ -299,6 +333,7 @@ export async function extractTikTokProduct(url, fetchImpl = fetch) {
     price: readMeta(html, 'product:price:amount') || readMeta(html, 'price'),
     originalPrice: readMeta(html, 'product:original_price:amount') || readMeta(html, 'price:original'),
     currency: readMeta(html, 'product:price:currency') || readMeta(html, 'currency'),
+    resolvedUrl: validation.url,
     jsonLd,
     pageData,
   }
