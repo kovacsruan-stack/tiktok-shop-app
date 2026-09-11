@@ -1,3 +1,17 @@
+import { estimateTextCost, recordUsage } from './usageTracker'
+
+const ACTIONS = {
+  '/api/ai/product': 'product',
+  '/api/ai/creative': 'creative',
+  '/api/ai/model': 'model',
+  '/api/ai/quality': 'quality',
+  '/api/ai/copy': 'copy',
+  '/api/ai/video-script': 'videoScript',
+  '/api/ai/performance': 'performance',
+  '/api/ai/copilot': 'copilot',
+  '/api/ai/knowledge': 'knowledge',
+}
+
 async function request(path, body) {
   const response = await fetch(path, {
     method: 'POST',
@@ -8,6 +22,34 @@ async function request(path, body) {
   if (!response.ok || payload?.ok === false) {
     throw new Error(payload?.error?.message || 'A IA não conseguiu concluir esta etapa.')
   }
+
+  const action = ACTIONS[path]
+  const result = payload?.intelligence || payload?.plan || payload?.selection || payload?.quality || payload?.copy || payload?.script || payload?.analysis || payload?.copilot || payload?.knowledge
+  const usage = result?.usage
+  if (action && usage) {
+    const inputTokens = Number(usage.inputTokens || 0)
+    const outputTokens = Number(usage.outputTokens || 0)
+    const isKnowledge = action === 'knowledge'
+    const searchCalls = action === 'product' ? 1 : 0
+    const tokenCost = estimateTextCost(inputTokens, outputTokens)
+    const toolCost = isKnowledge ? 0.0025 : searchCalls * 0.01
+    recordUsage({
+      action,
+      provider: 'openai',
+      costUsd: tokenCost + toolCost,
+      estimated: false,
+      details: {
+        inputTokens,
+        outputTokens,
+        totalTokens: Number(usage.totalTokens || inputTokens + outputTokens),
+        cachedInputTokens: Number(usage.cachedInputTokens || 0),
+        requestId: result?.requestId || '',
+        model: result?.model || '',
+        toolCostUsd: toolCost,
+      },
+    })
+  }
+
   return payload
 }
 
