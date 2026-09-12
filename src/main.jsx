@@ -14,6 +14,7 @@ import ReactDOM from 'react-dom/client'
 import App from './AppV04'
 import AppAccessGate from './components/AppAccessGate'
 import ProjectCommandCenter from './components/ProjectCommandCenter'
+import EasyStart from './components/EasyStart'
 import { installApiAuthInterceptor } from './services/apiAuth'
 import './styles.css'
 import './v02.css'
@@ -32,6 +33,7 @@ import './mobile-responsive.css'
 import './mobile-layout-fixes.css'
 import './mobile-layout-fixes-v2.css'
 import './mobile-cost-results.css'
+import './easy-start.css'
 
 installApiAuthInterceptor()
 
@@ -41,6 +43,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AppAccessGate>
         <AppErrorBoundary>
           <App />
+          <EasyStart />
         </AppErrorBoundary>
       </AppAccessGate>
     </ProjectCommandCenter>
