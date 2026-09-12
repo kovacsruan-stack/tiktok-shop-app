@@ -9,11 +9,19 @@ async function loadStoredProviders(workspaceId) {
     const response = await fetch('/api/providers', { headers: { Accept: 'application/json' } })
     if (!response.ok) return base
     const payload = await response.json()
+    const storedProviders = Array.isArray(payload.providers)
+      ? Object.fromEntries(payload.providers.map(provider => [provider.id, provider]))
+      : payload.providers || {}
+
     return Object.fromEntries(
       Object.entries(base).map(([id, provider]) => [
         id,
-        payload.providers?.[id]?.configured
-          ? { ...provider, status: providerStatuses.connected, keyPreview: '••••••••••••salvo' }
+        storedProviders[id]?.configured
+          ? {
+              ...provider,
+              status: providerStatuses.connected,
+              keyPreview: storedProviders[id].source === 'environment' ? '••••••••••••ambiente' : '••••••••••••salvo',
+            }
           : provider,
       ]),
     )
