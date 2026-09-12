@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { authenticateRequest, assertSafeExternalUrl, enforceRateLimit, getClientIp } from './security.js'
+import { authenticateRequest, assertSafeExternalUrl, enforceRateLimit, getClientIp, securityHeaders } from './security.js'
 
 afterEach(() => {
   delete process.env.APP_ACCESS_TOKEN
@@ -63,5 +63,16 @@ describe('API security', () => {
     const blocked = enforceRateLimit(ip, '/api/images/generate')
     expect(blocked.ok).toBe(false)
     expect(blocked.status).toBe(429)
+  })
+
+  it('provides defensive defaults for HTTP responses', () => {
+    expect(securityHeaders({ contentType: 'application/json; charset=utf-8' })).toEqual({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    })
   })
 })

@@ -134,3 +134,14 @@ export const MAX_IMAGE_PROMPT_LENGTH = 9000
 export function isAllowedReferenceMime(value = '') {
   return ['image/png', 'image/jpeg', 'image/webp'].includes(String(value).toLowerCase())
 }
+
+export function securityHeaders({ contentType, cacheControl } = {}) {
+  return {
+    'Content-Type': contentType || 'text/plain; charset=utf-8',
+    'Cache-Control': cacheControl || 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  }
+}

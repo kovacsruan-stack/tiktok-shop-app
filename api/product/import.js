@@ -1,9 +1,10 @@
 import { extractTikTokProduct } from '../../server/productImport.js'
 import { isTikTokShopUrl } from '../../src/services/productSources/tiktokShopUrl.js'
 import { authorizeServerless, readJsonRequest } from '../../server/serverlessSecurity.js'
+import { securityHeaders } from '../../server/security.js'
 
 function jsonResponse(payload, status = 200) {
-  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json(payload, { status, headers: securityHeaders({ contentType: 'application/json; charset=utf-8' }) })
 }
 
 export async function POST(request) {
