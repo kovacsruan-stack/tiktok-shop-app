@@ -1,8 +1,9 @@
 const STORAGE_KEY = 'production-history-v1'
 const MAX_RECORDS = 100
+let memoryRecords = []
 
 function read() {
-  if (typeof window === 'undefined') return []
+  if (typeof window === 'undefined') return memoryRecords
   try {
     const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '[]')
     return Array.isArray(value) ? value : []
@@ -12,8 +13,10 @@ function read() {
 }
 
 function write(records) {
+  const next = records.slice(0, MAX_RECORDS)
+  memoryRecords = next
   if (typeof window === 'undefined') return
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records.slice(0, MAX_RECORDS)))
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
 }
 
 export function listProductionHistory() {
