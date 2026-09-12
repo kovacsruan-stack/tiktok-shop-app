@@ -5,45 +5,32 @@ const BRIEF_KEY = 'achados-em-1-min:easy-brief'
 const PHASE_KEY = 'achados-em-1-min:easy-phase'
 
 const phases = {
-  strategy: {
-    eyebrow: 'PASSO 1 DE 4',
-    title: 'A IA preparou sua estratégia',
-    text: 'Você não precisa entender de marketing. Só confira a ideia e aprove.',
-    action: 'Aprovar estratégia',
-    event: 'approve-strategy',
-  },
-  images: {
-    eyebrow: 'PASSO 2 DE 4',
-    title: 'Agora vamos criar as imagens',
-    text: 'Clique em “Gerar imagens”. Depois escolha a imagem que mais gostar.',
-    action: 'abrir imagens',
-    event: 'open-creatives',
-  },
-  storyboard: {
-    eyebrow: 'PASSO 3 DE 4',
-    title: 'Seu vídeo está sendo preparado',
-    text: 'Confira o storyboard e aprove para liberar a geração do vídeo.',
-    action: 'Abrir storyboard',
-    event: 'open-storyboard',
-  },
-  video: {
-    eyebrow: 'PASSO 4 DE 4',
-    title: 'Seu conteúdo está quase pronto',
-    text: 'Gere o vídeo, revise e salve o conteúdo quando estiver satisfeito.',
-    action: 'Abrir vídeo',
-    event: 'open-video',
-  },
-  done: {
-    eyebrow: 'CONCLUÍDO',
-    title: 'Conteúdo pronto 🎉',
-    text: 'Seu conteúdo foi salvo. Você pode encontrá-lo em “Meus conteúdos”.',
-    action: 'Ver conteúdo',
-    event: 'open-contents',
-  },
+  strategy: { eyebrow: 'PASSO 1 DE 4', title: 'A IA preparou sua estratégia', text: 'Você não precisa entender de marketing. Só confira a ideia e aprove.', action: 'Aprovar estratégia', target: 'Aprovar estratégia' },
+  images: { eyebrow: 'PASSO 2 DE 4', title: 'Agora vamos criar as imagens', text: 'A IA já preparou os conceitos. Gere as imagens e escolha a melhor.', action: 'Gerar imagens', target: 'Gerar imagens' },
+  storyboard: { eyebrow: 'PASSO 3 DE 4', title: 'Seu storyboard está pronto', text: 'Confira rapidamente a sequência e aprove para liberar o vídeo.', action: 'Aprovar storyboard', target: 'Aprovar storyboard' },
+  video: { eyebrow: 'PASSO 4 DE 4', title: 'Vamos gerar seu vídeo', text: 'A última etapa de mídia está pronta. Depois é só revisar e salvar.', action: 'Gerar vídeo', target: 'Gerar vídeo' },
+  done: { eyebrow: 'CONCLUÍDO', title: 'Conteúdo pronto 🎉', text: 'Seu conteúdo foi salvo. Você pode encontrá-lo em “Meus conteúdos”.', action: 'Ver conteúdo', target: 'Meus conteúdos' },
 }
 
 function read(key) {
   try { return JSON.parse(window.localStorage.getItem(key) || 'null') } catch { return null }
+}
+
+function detectPhase() {
+  const text = document.body?.innerText || ''
+  if (/salvar conteúdo|conteúdo salvo|conteúdo está pronto/i.test(text)) return 'done'
+  if (/gerar vídeo/i.test(text)) return 'video'
+  if (/aprovar storyboard/i.test(text)) return 'storyboard'
+  if (/gerar imagens/i.test(text)) return 'images'
+  if (/aprovar estratégia/i.test(text)) return 'strategy'
+  return ''
+}
+
+function clickTarget(target) {
+  const normalized = target.toLowerCase()
+  const button = [...document.querySelectorAll('button')].find(item => item.textContent?.trim().toLowerCase().includes(normalized))
+  button?.click()
+  return Boolean(button)
 }
 
 export default function EasyModeCoach() {
@@ -54,21 +41,31 @@ export default function EasyModeCoach() {
   useEffect(() => {
     const sync = () => {
       setBrief(read(BRIEF_KEY))
-      setPhase(window.localStorage.getItem(PHASE_KEY) || '')
+      const stored = window.localStorage.getItem(PHASE_KEY) || ''
+      setPhase(stored || detectPhase())
       setDismissed(false)
     }
+    const timer = window.setInterval(() => {
+      if (!read(BRIEF_KEY)) return
+      const detected = detectPhase()
+      if (detected && detected !== phase) {
+        window.localStorage.setItem(PHASE_KEY, detected)
+        setPhase(detected)
+      }
+    }, 900)
     window.addEventListener('easy-start-complete', sync)
     window.addEventListener('easy-phase-change', sync)
     return () => {
+      window.clearInterval(timer)
       window.removeEventListener('easy-start-complete', sync)
       window.removeEventListener('easy-phase-change', sync)
     }
-  }, [])
+  }, [phase])
 
   const current = useMemo(() => phases[phase], [phase])
   if (!brief || !current || dismissed) return null
 
-  const dispatch = () => window.dispatchEvent(new CustomEvent('easy-mode-action', { detail: current.event }))
+  const dispatch = () => clickTarget(current.target)
 
   return <aside className="easy-coach" aria-live="polite">
     <button className="easy-coach-close" type="button" onClick={() => setDismissed(true)} aria-label="Fechar orientação"><X size={16} /></button>
