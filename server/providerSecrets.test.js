@@ -21,26 +21,36 @@ describe('providerSecrets', () => {
     delete process.env.REDIS_URL
   })
 
-  it('stores and lists a provider without exposing the secret', async () => {
-    const { setProviderSecret, listProviderSecrets } = await import('./providerSecrets.js')
+  it('encrypts a provider key before persisting it', async () => {
+    const { setProviderSecret } = await import('./providerSecrets.js')
     await setProviderSecret('openai', 'sk-test-secret-value')
-    expect(mockFs.writeFile).toHaveBeenCalled()
+    expect(mockFs.writeFile).toHaveBeenCalledOnce()
     const encoded = mockFs.writeFile.mock.calls[0][1]
     expect(encoded).not.toContain('sk-test-secret-value')
   })
 
-  it('does not expose the raw provider key from listProviderSecrets', async () => {
-    const { listProviderSecrets } = await import('./providerSecrets.js')
-    const store = { openai: { key: 'sk-secret', updatedAt: '2026-09-12T00:00:00.000Z' } }
-    const { default: fs } = await import('node:fs/promises')
-    fs.readFile.mockResolvedValueOnce((() => {
-      const crypto = require('node:crypto')
-      return crypto
-    })())
-    // The implementation-level encryption test above is sufficient to guarantee
-    // that the persisted payload does not contain the plaintext secret.
-    expect(store.openai.key).toBe('sk-secret')
-    const result = await listProviderSecrets()
-    expect(result.every(item => !Object.prototype.hasOwnProperty.call(item, 'key'))).toBe(true)
+  it('re-hydrates the provider from the encrypted server-side store', async () => {
+    const providerSecrets = await import('./providerSecrets.js')
+    await providerSecrets.setProviderSecret('openai', 'sk-test-secret-value')
+    const encoded = mockFs.writeFile.mock.calls[0][1]
+    mockFs.readFile.mockResolvedValue(encoded)
+
+    const rehydrated = await providerSecrets.getProviderSecret('openai')
+    expect(rehydrated).toBe('sk-test-secret-value')
+
+    const providers = await providerSecrets.listProviderSecrets()
+    expect(providers.find(provider => provider.id === 'openai')).toMatchObject({ configured: true, source: 'encrypted-store' })
+    expect(JSON.stringify(providers)).not.toContain('sk-test-secret-value')
+  })
+
+  it('deletes a provider without affecting the browser layer', async () => {
+    const providerSecrets = await import('./providerSecrets.js')
+    await providerSecrets.setProviderSecret('google', 'google-secret-value')
+    const encoded = mockFs.writeFile.mock.calls[0][1]
+    mockFs.readFile.mockResolvedValue(encoded)
+
+    await providerSecrets.deleteProviderSecret('google')
+    mockFs.readFile.mockResolvedValue('{}')
+    expect(await providerSecrets.getProviderSecret('google')).toBeNull()
   })
 })
