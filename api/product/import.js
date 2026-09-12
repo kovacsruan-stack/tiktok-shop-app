@@ -1,9 +1,10 @@
 import { extractTikTokProduct } from '../../server/productImport.js'
 import { isTikTokShopUrl } from '../../src/services/productSources/tiktokShopUrl.js'
-import { authorizeServerless, readJsonRequest } from '../../server/serverlessSecurity.js'
+import { authorizeServerless } from '../../server/serverlessSecurity.js'
+import { securityHeaders } from '../../server/security.js'
 
 function jsonResponse(payload, status = 200) {
-  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json(payload, { status, headers: securityHeaders({ contentType: 'application/json; charset=utf-8' }) })
 }
 
 export async function POST(request) {
@@ -11,7 +12,12 @@ export async function POST(request) {
   if (!auth.ok) return jsonResponse({ ok: false, error: { code: auth.code, message: auth.message, retryable: false } }, auth.status)
 
   try {
-    const body = await readJsonRequest(request)
+    const body = await (async () => {
+      const limit = 20 * 1024 * 1024
+      const declared = Number(request.headers.get('content-length') || 0)
+      if (declared > limit) throw Object.assign(new Error('Payload excede o limite permitido.'), { status: 413, code: 'REQUEST_TOO_LARGE' })
+      return request.json()
+    })()
     if (!body?.url) {
       return jsonResponse({ ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } }, 400)
     }
