@@ -31,7 +31,6 @@ import './mobile-responsive.css'
 import './mobile-layout-fixes.css'
 import './mobile-layout-fixes-v2.css'
 import './mobile-cost-results.css'
-import './quality-gate-dedup.css'
 
 installApiAuthInterceptor()
 

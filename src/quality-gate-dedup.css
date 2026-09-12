@@ -1,4 +1,0 @@
-/* Keep the active Quality Gate status visible only once while legacy duplicated markup is consolidated. */
-.video-panel > .generation-result + .generation-result {
-  display: none;
-}
