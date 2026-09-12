@@ -18,30 +18,31 @@ describe('providerSecrets', () => {
 
   it('encrypts a provider key before persisting it', async () => {
     const { setProviderSecret } = await import('./providerSecrets.js')
-    await setProviderSecret('openai', 'sk-test-secret-value')
+    await setProviderSecret('openai', 'provider-test-secret')
     expect(mockFs.writeFile).toHaveBeenCalledOnce()
-    expect(mockFs.writeFile.mock.calls[0][1]).not.toContain('sk-test-secret-value')
+    expect(mockFs.writeFile.mock.calls[0][1]).not.toContain('provider-test-secret')
   })
 
   it('re-hydrates the provider from the encrypted server-side store', async () => {
     const providerSecrets = await import('./providerSecrets.js')
-    await providerSecrets.setProviderSecret('openai', 'sk-test-secret-value')
+    await providerSecrets.setProviderSecret('openai', 'provider-test-secret')
     const encoded = mockFs.writeFile.mock.calls[0][1]
     mockFs.readFile.mockResolvedValue(encoded)
 
-    expect(await providerSecrets.getProviderSecret('openai')).toBe('sk-test-secret-value')
+    expect(await providerSecrets.getProviderSecret('openai')).toBe('provider-test-secret')
     const providers = await providerSecrets.listProviderSecrets()
     expect(providers.find(provider => provider.id === 'openai')).toMatchObject({ configured: true, source: 'encrypted-store' })
-    expect(JSON.stringify(providers)).not.toContain('sk-test-secret-value')
+    expect(JSON.stringify(providers)).not.toContain('provider-test-secret')
   })
 
   it('deletes a provider', async () => {
     const providerSecrets = await import('./providerSecrets.js')
-    await providerSecrets.setProviderSecret('google', 'google-secret-value')
+    await providerSecrets.setProviderSecret('google', 'google-provider-test-secret')
     const encoded = mockFs.writeFile.mock.calls[0][1]
     mockFs.readFile.mockResolvedValue(encoded)
     await providerSecrets.deleteProviderSecret('google')
-    mockFs.readFile.mockResolvedValue('{}')
+    const deletedStore = mockFs.writeFile.mock.calls[1][1]
+    mockFs.readFile.mockResolvedValue(deletedStore)
     expect(await providerSecrets.getProviderSecret('google')).toBeNull()
   })
 })
