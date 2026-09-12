@@ -71,18 +71,22 @@ function envKeyForProvider(providerId) {
 }
 
 export async function listProviderSecrets() {
-  const store = await readStore()
+  const envKeys = {
+    openai: envKeyForProvider('openai'),
+    google: envKeyForProvider('google'),
+  }
+  const store = Object.values(envKeys).every(Boolean) ? {} : await readStore()
+
   return ['openai', 'google'].map(id => ({
     id,
-    configured: Boolean(store[id]?.key || envKeyForProvider(id)),
+    configured: Boolean(envKeys[id] || store[id]?.key),
     updatedAt: store[id]?.updatedAt || null,
-    source: store[id]?.key ? 'encrypted-store' : (envKeyForProvider(id) ? 'environment' : 'none'),
+    source: envKeys[id] ? 'environment' : (store[id]?.key ? 'encrypted-store' : 'none'),
   }))
 }
 
 export async function getProviderSecret(providerId) {
-  const store = await readStore()
-  return store[providerId]?.key || envKeyForProvider(providerId) || null
+  return envKeyForProvider(providerId) || (await readStore())[providerId]?.key || null
 }
 
 export async function setProviderSecret(providerId, key) {
