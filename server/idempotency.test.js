@@ -15,7 +15,7 @@ describe('idempotency', () => {
 
   it('expires remembered responses', () => {
     rememberIdempotentResponse('k1', { status: 202 }, 1000, 100)
-    expect(getIdempotentResponse('k1', 1100)).toEqual({ status: 202 })
-    expect(getIdempotentResponse('k1', 1101)).toBeNull()
+    expect(getIdempotentResponse('k1', 1099)).toEqual({ status: 202 })
+    expect(getIdempotentResponse('k1', 1100)).toBeNull()
   })
 })
