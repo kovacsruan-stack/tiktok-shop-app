@@ -12,6 +12,7 @@ class AppErrorBoundary extends React.Component {
 
 import ReactDOM from 'react-dom/client'
 import App from './AppV04'
+import ProductionWorkbench from './components/ProductionWorkbench'
 import AppAccessGate from './components/AppAccessGate'
 import { installApiAuthInterceptor } from './services/apiAuth'
 import './styles.css'
@@ -34,11 +35,16 @@ import './mobile-cost-results.css'
 
 installApiAuthInterceptor()
 
+function RootApp() {
+  const productionMode = new URLSearchParams(window.location.search).get('production') === '1'
+  return productionMode ? <ProductionWorkbench /> : <App />
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppAccessGate>
       <AppErrorBoundary>
-        <App />
+        <RootApp />
       </AppErrorBoundary>
     </AppAccessGate>
   </React.StrictMode>,
