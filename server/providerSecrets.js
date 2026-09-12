@@ -40,20 +40,8 @@ function redisConfig() {
   const raw = String(process.env.REDIS_URL || '').trim()
   if (!raw) return null
   const url = new URL(raw)
-  if (!['redis:', 'rediss:'].includes(url.protocol)) {
-    const error = new Error('REDIS_URL deve usar redis:// ou rediss://.')
-    error.status = 500
-    error.code = 'PROVIDER_REDIS_URL_INVALID'
-    throw error
-  }
-  return {
-    host: url.hostname,
-    port: Number(url.port || 6379),
-    username: url.username ? decodeURIComponent(url.username) : '',
-    password: url.password ? decodeURIComponent(url.password) : '',
-    tls: url.protocol === 'rediss:',
-    database: url.pathname && url.pathname !== '/' ? Number(url.pathname.slice(1)) : null,
-  }
+  if (!['redis:', 'rediss:'].includes(url.protocol)) throw Object.assign(new Error('REDIS_URL deve usar redis:// ou rediss://.'), { status: 500, code: 'PROVIDER_REDIS_URL_INVALID' })
+  return { host: url.hostname, port: Number(url.port || 6379), username: url.username ? decodeURIComponent(url.username) : '', password: url.password ? decodeURIComponent(url.password) : '', tls: url.protocol === 'rediss:' }
 }
 
 function encodeRedisCommand(parts) {
@@ -66,113 +54,69 @@ function encodeRedisCommand(parts) {
 }
 
 function parseRedisReply(buffer) {
-  const parseAt = offset => {
-    if (offset >= buffer.length) return null
-    const prefix = String.fromCharCode(buffer[offset])
-    const lineEnd = buffer.indexOf('\r\n', offset + 1)
-    if (lineEnd === -1) return null
-    const line = buffer.subarray(offset + 1, lineEnd).toString('utf8')
-    if (prefix === '+' || prefix === ':' || prefix === '-') return { value: prefix === ':' ? Number(line) : line, next: lineEnd + 2, error: prefix === '-' ? new Error(line) : null }
-    if (prefix === '$') {
-      const length = Number(line)
-      if (length === -1) return { value: null, next: lineEnd + 2 }
-      const start = lineEnd + 2
-      const end = start + length
-      if (end + 2 > buffer.length) return null
-      return { value: buffer.subarray(start, end).toString('utf8'), next: end + 2 }
-    }
-    if (prefix === '*') {
-      const count = Number(line)
-      let next = lineEnd + 2
-      const values = []
-      for (let index = 0; index < count; index += 1) {
-        const parsed = parseAt(next)
-        if (!parsed) return null
-        if (parsed.error) return parsed
-        values.push(parsed.value)
-        next = parsed.next
-      }
-      return { value: values, next }
-    }
-    throw new Error(`Resposta Redis desconhecida: ${prefix}`)
+  const lineEnd = buffer.indexOf('\r\n')
+  if (lineEnd < 0) return null
+  const prefix = String.fromCharCode(buffer[0])
+  const line = buffer.subarray(1, lineEnd).toString('utf8')
+  if (prefix === '+' || prefix === ':') return { value: prefix === ':' ? Number(line) : line, bytes: lineEnd + 2 }
+  if (prefix === '-') throw new Error(line)
+  if (prefix === '$') {
+    const length = Number(line)
+    if (length === -1) return { value: null, bytes: lineEnd + 2 }
+    const start = lineEnd + 2
+    const end = start + length
+    if (end + 2 > buffer.length) return null
+    return { value: buffer.subarray(start, end).toString('utf8'), bytes: end + 2 }
   }
-
-  const parsed = parseAt(0)
-  if (!parsed || parsed.next !== buffer.length) return null
-  if (parsed.error) throw parsed.error
-  return parsed.value
+  throw new Error(`Resposta Redis desconhecida: ${prefix}`)
 }
 
 async function redisCommand(parts) {
   const config = redisConfig()
   if (!config) throw new Error('REDIS_URL não configurada.')
-
   return new Promise((resolve, reject) => {
     let socket
-    let data = Buffer.alloc(0)
     let settled = false
-    const finish = (callback, value) => {
-      if (settled) return
-      settled = true
-      socket?.destroy()
-      callback(value)
-    }
-    const handleData = chunk => {
-      data = Buffer.concat([data, chunk])
+    let buffer = Buffer.alloc(0)
+    const finish = (fn, value) => { if (settled) return; settled = true; socket?.destroy(); fn(value) }
+    const readReply = chunk => {
+      buffer = Buffer.concat([buffer, chunk])
       try {
-        const result = parseRedisReply(data)
-        if (result !== null && result !== undefined) finish(resolve, result)
-      } catch (error) {
-        finish(reject, error)
-      }
+        const parsed = parseRedisReply(buffer)
+        if (parsed) finish(resolve, parsed.value)
+      } catch (error) { finish(reject, error) }
     }
-    const onError = error => finish(reject, error)
-    const onReady = async () => {
-      try {
-        if (config.username || config.password) {
-          const authParts = config.username ? ['AUTH', config.username, config.password] : ['AUTH', config.password]
-          const authResult = await new Promise((authResolve, authReject) => {
-            let authData = Buffer.alloc(0)
-            const onAuthData = chunk => {
-              authData = Buffer.concat([authData, chunk])
-              try {
-                const result = parseRedisReply(authData)
-                if (result === null || result === undefined) return
-                socket.off('data', onAuthData)
-                authResolve(result)
-              } catch (error) {
-                socket.off('data', onAuthData)
-                authReject(error)
-              }
-            }
-            socket.on('data', onAuthData)
-            socket.write(encodeRedisCommand(authParts))
-          })
-          if (authResult !== 'OK') throw new Error('Autenticação no datastore falhou.')
-        }
-        if (config.database !== null && Number.isInteger(config.database) && config.database > 0) socket.write(encodeRedisCommand(['SELECT', config.database]))
-        socket.write(encodeRedisCommand(parts))
-      } catch (error) {
-        finish(reject, error)
-      }
+    const rejectSocket = error => finish(reject, error)
+    const sendCommand = () => {
+      socket.write(encodeRedisCommand(parts))
+      socket.on('data', readReply)
     }
-
+    const authenticate = () => {
+      if (!config.username && !config.password) return sendCommand()
+      let authBuffer = Buffer.alloc(0)
+      const onAuthData = chunk => {
+        authBuffer = Buffer.concat([authBuffer, chunk])
+        try {
+          const parsed = parseRedisReply(authBuffer)
+          if (!parsed) return
+          socket.off('data', onAuthData)
+          if (parsed.value !== 'OK') throw new Error('Autenticação no datastore falhou.')
+          sendCommand()
+        } catch (error) { socket.off('data', onAuthData); finish(reject, error) }
+      }
+      socket.on('data', onAuthData)
+      socket.write(encodeRedisCommand(config.username ? ['AUTH', config.username, config.password] : ['AUTH', config.password]))
+    }
     const options = { host: config.host, port: config.port }
     socket = config.tls ? tls.connect({ ...options, servername: config.host }) : net.createConnection(options)
     socket.setTimeout(8000, () => finish(reject, new Error('Tempo limite ao acessar o datastore de providers.')))
-    socket.once('error', onError)
-    socket.once(config.tls ? 'secureConnect' : 'connect', onReady)
-    socket.on('data', handleData)
+    socket.once('error', rejectSocket)
+    socket.once(config.tls ? 'secureConnect' : 'connect', authenticate)
   })
 }
 
 async function readFileStore() {
-  try {
-    return decryptValue(await fs.readFile(filePath, 'utf8'))
-  } catch (error) {
-    if (error?.code === 'ENOENT') return {}
-    throw error
-  }
+  try { return decryptValue(await fs.readFile(filePath, 'utf8')) } catch (error) { if (error?.code === 'ENOENT') return {}; throw error }
 }
 
 async function writeFileStore(store) {
@@ -195,23 +139,17 @@ async function getStoredProvider(providerId) {
 }
 
 async function setStoredProvider(providerId, value) {
-  if (redisConfig()) {
-    await redisCommand(['SET', `${redisPrefix}${providerId}`, encryptValue(value)])
-    return
-  }
+  if (redisConfig()) return redisCommand(['SET', `${redisPrefix}${providerId}`, encryptValue(value)])
   const store = await readFileStore()
   store[providerId] = value
-  await writeFileStore(store)
+  return writeFileStore(store)
 }
 
 async function deleteStoredProvider(providerId) {
-  if (redisConfig()) {
-    await redisCommand(['DEL', `${redisPrefix}${providerId}`])
-    return
-  }
+  if (redisConfig()) return redisCommand(['DEL', `${redisPrefix}${providerId}`])
   const store = await readFileStore()
   delete store[providerId]
-  await writeFileStore(store)
+  return writeFileStore(store)
 }
 
 export async function listProviderSecrets() {
@@ -219,12 +157,7 @@ export async function listProviderSecrets() {
   const stored = await Promise.all(providers.map(async id => [id, await getStoredProvider(id)]))
   const storedByProvider = Object.fromEntries(stored)
   const storedSource = redisConfig() ? 'encrypted-redis' : 'encrypted-store'
-  return providers.map(id => ({
-    id,
-    configured: Boolean(envKeys[id] || storedByProvider[id]?.key),
-    updatedAt: storedByProvider[id]?.updatedAt || null,
-    source: envKeys[id] ? 'environment' : (storedByProvider[id]?.key ? storedSource : 'none'),
-  }))
+  return providers.map(id => ({ id, configured: Boolean(envKeys[id] || storedByProvider[id]?.key), updatedAt: storedByProvider[id]?.updatedAt || null, source: envKeys[id] ? 'environment' : (storedByProvider[id]?.key ? storedSource : 'none') }))
 }
 
 export async function getProviderSecret(providerId) {
@@ -233,10 +166,10 @@ export async function getProviderSecret(providerId) {
 
 export async function setProviderSecret(providerId, key) {
   if (!providers.includes(providerId)) throw new Error('Provider não suportado.')
-  await setStoredProvider(providerId, { key, updatedAt: new Date().toISOString() })
+  return setStoredProvider(providerId, { key, updatedAt: new Date().toISOString() })
 }
 
 export async function deleteProviderSecret(providerId) {
   if (!providers.includes(providerId)) throw new Error('Provider não suportado.')
-  await deleteStoredProvider(providerId)
+  return deleteStoredProvider(providerId)
 }
