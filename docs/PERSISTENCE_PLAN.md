@@ -2,32 +2,31 @@
 
 ## Objetivo
 
-As chaves configuradas em Configurações não podem depender do estado React nem do `localStorage`. O frontend envia a chave uma única vez ao endpoint server-side e recebe apenas estado não secreto (configurado, origem e preview mascarado).
+As chaves configuradas em Configurações não dependem do estado React nem do `localStorage`. O frontend envia a chave ao endpoint server-side e recebe apenas estado não secreto.
 
-## Persistência em produção
+## Arquitetura
 
-O arquivo criptografado usado hoje em `server/providerSecrets.js` fica no filesystem do serviço. Em Render, o filesystem padrão é efêmero, portanto esse arquivo não é uma fonte de persistência confiável entre deploys.
+`server/providerSecrets.js` mantém AES-256-GCM. Quando `REDIS_URL` está configurada, cada provider é persistido como um envelope criptografado em Render Key Value/Valkey. Sem `REDIS_URL`, o arquivo criptografado continua como fallback para desenvolvimento ou filesystem explicitamente persistente.
 
-A arquitetura alvo é usar um datastore server-side persistente. O primeiro adapter será Render Key Value/Valkey por meio de `REDIS_URL`, mantendo o arquivo criptografado apenas como fallback para desenvolvimento ou ambientes que explicitamente utilizem filesystem persistente.
+O Redis/Valkey nunca recebe a chave em texto puro. O valor armazenado é o envelope autenticado pelo AES-GCM.
 
 ## Segurança
 
 - Nunca gravar API keys no navegador.
 - Nunca devolver a chave real em `GET /api/providers`.
-- Manter criptografia AES-256-GCM para o valor armazenado no datastore.
-- `PROVIDER_SECRET_KEY` continua obrigatório para criptografar/descriptografar.
-- O Redis/Valkey armazena apenas o envelope criptografado.
-- O frontend continua recebendo somente `configured`, `updatedAt`, `source` e um preview mascarado localmente.
+- `PROVIDER_SECRET_KEY` continua obrigatório.
+- O frontend recebe apenas `configured`, `updatedAt` e `source`.
+- O preview da chave é gerado no cliente no momento da configuração e não é persistido no browser.
 
-## Validação
+## Fluxo de reidratação
 
-O fluxo de regressão deve provar:
+1. Configurações envia a chave para `POST /api/providers`.
+2. O servidor criptografa e persiste a credencial.
+3. `GET /api/providers` retorna somente estado não secreto.
+4. `useWorkspaceState` reidrata o provider como conectado após refresh.
+5. Chamadas de IA continuam resolvendo a chave exclusivamente no servidor.
+6. `DELETE /api/providers/:id` remove a credencial do datastore.
 
-1. salvar uma credencial no servidor;
-2. obter a lista de providers sem expor o segredo;
-3. recarregar a aplicação;
-4. reidratar o provider como conectado;
-5. testar a credencial no servidor;
-6. desconectar e confirmar que o estado volta a não configurado.
+## Produção Render
 
-A configuração do datastore persistente no Render deve ser concluída antes de considerar a persistência de produção encerrada.
+O serviço atual usa filesystem efêmero. A persistência entre reinícios/deploys depende de conectar um Render Key Value persistente e expor sua connection URL ao web service como `REDIS_URL`. Essa etapa requer um datastore persistente pago; não deve ser criada automaticamente sem confirmação do custo.
