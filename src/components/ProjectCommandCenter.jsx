@@ -18,7 +18,11 @@ export default function ProjectCommandCenter({ children }) {
   useEffect(() => installEngineeringTelemetry(), [])
   const refreshLocal = useCallback(() => { setEvents(getEngineeringEvents()); setProductions(listProductionHistory()); setAudits(listAuditLog()) }, [])
   const runDiagnostics = useCallback(async () => { setLoading(true); try { setHealth(await runSystemDiagnostics()); recordAudit('system.diagnostics') } finally { setLoading(false); refreshLocal() } }, [refreshLocal])
-  useEffect(() => { if (!open) return; refreshLocal(); runDiagnostics() }, [open, refreshLocal, runDiagnostics])
+  useEffect(() => {
+    if (!open) return undefined
+    const timer = window.setTimeout(() => { refreshLocal(); void runDiagnostics() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [open, refreshLocal, runDiagnostics])
   const metrics = useMemo(() => summarizeEngineeringEvents(events), [events]); const costs = useMemo(() => summarizeAiCosts(events), [events]); const gate = useMemo(() => runQualityGate(gateText, { minLength: 1, maxLength: 50000 }), [gateText])
   function wipeTelemetry() { clearEngineeringEvents(); recordAudit('telemetry.clear'); refreshLocal() }
   function wipeAudit() { clearAuditLog(); refreshLocal() }
