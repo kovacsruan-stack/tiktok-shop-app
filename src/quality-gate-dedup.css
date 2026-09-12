@@ -1,0 +1,7 @@
+/* Quality Gate is rendered once by the active video panel.
+   Keep only the first consecutive status card visible so legacy duplicated
+   markup cannot duplicate the user-facing gate while the component is being
+   consolidated. */
+.video-panel > .generation-result + .generation-result {
+  display: none;
+}
