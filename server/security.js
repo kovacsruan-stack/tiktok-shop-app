@@ -82,6 +82,15 @@ export function enforceRateLimit(ip, pathname) {
   return { ok: true, remaining: limit - current.count }
 }
 
+function normalizeMappedIpv4(address) {
+  const normalized = String(address || '').toLowerCase()
+  if (normalized.startsWith('::ffff:')) {
+    const mapped = normalized.slice('::ffff:'.length)
+    if (net.isIPv4(mapped)) return mapped
+  }
+  return normalized
+}
+
 export function assertSafeExternalUrl(value) {
   let parsed
   try { parsed = new URL(String(value || '').trim()) } catch { return false }
@@ -92,14 +101,16 @@ export function assertSafeExternalUrl(value) {
   if (hostname === '0.0.0.0' || hostname === '::' || hostname === '[::1]') return false
 
   const ipHostname = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname
-  if (net.isIP(ipHostname)) {
-    if (net.isIPv4(ipHostname)) {
-      const [a, b] = ipHostname.split('.').map(Number)
+  const normalizedIp = normalizeMappedIpv4(ipHostname)
+  if (net.isIP(normalizedIp)) {
+    if (net.isIPv4(normalizedIp)) {
+      const [a, b] = normalizedIp.split('.').map(Number)
       if (a === 10 || a === 127 || a === 0) return false
       if (a === 169 && b === 254) return false
       if (a === 172 && b >= 16 && b <= 31) return false
       if (a === 192 && b === 168) return false
-    } else if (ipHostname === '::1' || ipHostname.startsWith('fc') || ipHostname.startsWith('fd') || ipHostname.startsWith('fe8') || ipHostname.startsWith('fe9') || ipHostname.startsWith('fea') || ipHostname.startsWith('feb')) {
+      if (a === 100 && b >= 64 && b <= 127) return false
+    } else if (normalizedIp === '::1' || normalizedIp.startsWith('fc') || normalizedIp.startsWith('fd') || normalizedIp.startsWith('fe8') || normalizedIp.startsWith('fe9') || normalizedIp.startsWith('fea') || normalizedIp.startsWith('feb')) {
       return false
     }
   }
