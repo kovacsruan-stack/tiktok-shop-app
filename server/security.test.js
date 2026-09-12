@@ -47,6 +47,7 @@ describe('API security', () => {
     expect(assertSafeExternalUrl('https://[fc00::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[fd00::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[fe80::1]/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://[::ffff:127.0.0.1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://example.com/product')).toBe(true)
   })
 

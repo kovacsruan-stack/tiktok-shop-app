@@ -18,15 +18,25 @@ function isBlockedIPv4(address) {
   return false
 }
 
+function normalizeMappedIpv4(address) {
+  const normalized = String(address || '').toLowerCase()
+  if (normalized.startsWith('::ffff:')) {
+    const mapped = normalized.slice('::ffff:'.length)
+    if (net.isIPv4(mapped)) return mapped
+  }
+  return normalized
+}
+
 function isBlockedIPv6(address) {
   const normalized = address.toLowerCase()
   return normalized === '::' || normalized === '::1' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')
 }
 
 export function isPrivateOrSpecialAddress(address) {
-  const family = net.isIP(address)
-  if (family === 4) return isBlockedIPv4(address)
-  if (family === 6) return isBlockedIPv6(address)
+  const normalized = normalizeMappedIpv4(address)
+  const family = net.isIP(normalized)
+  if (family === 4) return isBlockedIPv4(normalized)
+  if (family === 6) return isBlockedIPv6(normalized)
   return true
 }
 

@@ -12,10 +12,12 @@ describe('external URL security', () => {
     expect(isPrivateOrSpecialAddress('8.8.8.8')).toBe(false)
   })
 
-  it('blocks private IPv6 ranges', () => {
+  it('blocks private IPv6 ranges and IPv4-mapped IPv6 addresses', () => {
     expect(isPrivateOrSpecialAddress('::1')).toBe(true)
     expect(isPrivateOrSpecialAddress('fc00::1')).toBe(true)
     expect(isPrivateOrSpecialAddress('fe80::1')).toBe(true)
+    expect(isPrivateOrSpecialAddress('::ffff:127.0.0.1')).toBe(true)
+    expect(isPrivateOrSpecialAddress('::ffff:10.0.0.1')).toBe(true)
     expect(isPrivateOrSpecialAddress('2001:4860:4860::8888')).toBe(false)
   })
 
