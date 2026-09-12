@@ -15,7 +15,7 @@ const requestTimeoutMs = 120000
 const activeAdapter = getImageProviderAdapter(providerMode)
 
 function createIdempotencyKey() {
-  return typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
 function normalizeImage(image, fallbackConcept) {
