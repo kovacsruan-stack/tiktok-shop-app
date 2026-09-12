@@ -2,70 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { createWorkspaceIntegrationState, maskProviderKey, providerRegistry, providerStatuses } from '../data/providerRegistry'
 import { getPrimaryWorkspace } from '../data/workspaceData'
 
-const PROVIDER_PERSISTENCE_KEY = 'achados-em-1-min:provider-config'
-
-function readLocalProviderKeys() {
-  if (typeof window === 'undefined') return {}
-  try {
-    const value = JSON.parse(window.localStorage.getItem(PROVIDER_PERSISTENCE_KEY) || '{}')
-    return value && typeof value === 'object' ? value : {}
-  } catch {
-    return {}
-  }
-}
-
-function writeLocalProviderKey(providerId, apiKey) {
-  try {
-    const current = readLocalProviderKeys()
-    if (apiKey) current[providerId] = apiKey
-    else delete current[providerId]
-    window.localStorage.setItem(PROVIDER_PERSISTENCE_KEY, JSON.stringify(current))
-  } catch {
-    // The server remains the source of truth when browser storage is unavailable.
-  }
-}
-
-async function rehydrateLocalProviders(localKeys) {
-  await Promise.all(Object.entries(localKeys).map(async ([providerId, apiKey]) => {
-    if (!apiKey) return
-    try {
-      await fetch('/api/providers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ providerId, apiKey }),
-      })
-    } catch {
-      // A later provider call will surface the actual server error.
-    }
-  }))
-}
-
 async function loadStoredProviders(workspaceId) {
   const base = createWorkspaceIntegrationState(workspaceId)
-  const localKeys = readLocalProviderKeys()
-  const localState = Object.fromEntries(
-    Object.entries(base).map(([id, provider]) => [
-      id,
-      localKeys[id]
-        ? { ...provider, status: providerStatuses.connected, keyPreview: maskProviderKey(localKeys[id]) }
-        : provider,
-    ]),
-  )
 
   try {
     const response = await fetch('/api/providers', { headers: { Accept: 'application/json' } })
-    if (!response.ok) return localState
+    if (!response.ok) return base
     const payload = await response.json()
     return Object.fromEntries(
-      Object.entries(localState).map(([id, provider]) => [
+      Object.entries(base).map(([id, provider]) => [
         id,
-        payload.providers?.[id]?.configured || localKeys[id]
-          ? { ...provider, status: providerStatuses.connected, keyPreview: localKeys[id] ? maskProviderKey(localKeys[id]) : '••••••••••••salvo' }
+        payload.providers?.[id]?.configured
+          ? { ...provider, status: providerStatuses.connected, keyPreview: '••••••••••••salvo' }
           : provider,
       ]),
     )
   } catch {
-    return localState
+    return base
   }
 }
 
@@ -76,11 +29,9 @@ export function useWorkspaceState() {
 
   useEffect(() => {
     let active = true
-    const localKeys = readLocalProviderKeys()
     loadStoredProviders(workspace.id).then(next => {
       if (active) setProviders(next)
     })
-    rehydrateLocalProviders(localKeys)
 
     return () => {
       active = false
@@ -115,8 +66,6 @@ export function useWorkspaceState() {
         const payload = await saveResponse.json().catch(() => ({}))
         throw new Error(payload.error?.message || 'Não foi possível salvar a credencial no servidor.')
       }
-
-      writeLocalProviderKey(providerId, rawKey)
 
       setProviders(current => ({
         ...current,
@@ -160,7 +109,6 @@ export function useWorkspaceState() {
     providerTimersRef.current.forEach(timerId => window.clearTimeout(timerId))
     providerTimersRef.current = []
 
-    writeLocalProviderKey(providerId, '')
     try {
       await fetch(`/api/providers/${encodeURIComponent(providerId)}`, { method: 'DELETE' })
     } finally {
