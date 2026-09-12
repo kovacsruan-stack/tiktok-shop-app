@@ -17,6 +17,10 @@ const requestTimeoutMs = 90000
 const pollingIntervalMs = 2500
 const activeAdapter = getVideoProviderAdapter(providerMode)
 
+function createIdempotencyKey() {
+  return typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : `video-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 function escapeSvgText(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -91,8 +95,9 @@ function recordGoogleVideoUsage(video, input) {
 async function requestApiVideo(input) {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs)
+  const idempotencyKey = createIdempotencyKey()
   try {
-    const response = await fetch('/api/video/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal: controller.signal })
+    const response = await fetch('/api/video/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(input), signal: controller.signal })
     let data = null
     try { data = await response.json() } catch { data = null }
     if (!response.ok) throw new Error(data?.error || 'Não foi possível gerar o vídeo pelo provider configurado.')
