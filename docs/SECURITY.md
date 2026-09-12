@@ -1,30 +1,31 @@
-# Security V0.9
+# Segurança
+
+## Controles ativos
 
 - `.env` e `.env.*` são ignorados pelo Git.
 - Nenhuma API key deve existir em `src/`, documentação, testes ou frontend.
 - OpenAI/Gemini são chamados somente no backend.
 - `VITE_OPENAI_API_KEY` e `VITE_GEMINI_API_KEY` não são permitidos.
-- Prompts, MIME, tasks, resolução, proporção e IDs são validados no backend.
 - Todas as rotas `/api/*` exigem `Authorization: Bearer <APP_ACCESS_TOKEN>`.
 - O painel valida o token em `/api/auth/check` antes de carregar o aplicativo.
-- Rotas de IA e integrações possuem rate limit por IP.
+- Rate limiting por IP e endpoint.
 - Payloads JSON possuem limite de 20 MB.
 - Importação de produtos rejeita HTTP, localhost, domínios `.local` e IPs privados/loopback.
-- URLs de imagem externas continuam restritas a HTTPS e hosts permitidos.
-- 429 retorna erro amigável/retryable sem credenciais.
-- API Keys de providers continuam fora do frontend e são armazenadas criptografadas quando salvas pela interface.
-- `OPENAI_API_KEY` e `GEMINI_API_KEY` também podem ser fornecidas pelas variáveis de ambiente para sobreviver a reinícios/deploys em ambientes com armazenamento efêmero.
+- URLs externas são validadas contra SSRF antes do fetch server-side.
+- API Keys de providers ficam fora do frontend e são armazenadas criptografadas quando salvas pela interface.
+- Telemetria e auditoria não devem registrar payloads, tokens, API Keys, senhas ou credenciais.
+- Idempotência protege operações de mídia contra duplicação.
+
+## Regras para novas integrações
+
+1. Nunca enviar segredo para o frontend além do campo necessário para uma ação imediata.
+2. Nunca registrar payloads em logs de aplicação.
+3. Validar URLs externas antes de qualquer fetch server-side.
+4. Aplicar autenticação e rate limit em endpoints privados.
+5. Usar fallback somente em operações seguras para retry.
+6. Adicionar teste automatizado para cada controle novo.
+7. Revisar variáveis de ambiente antes de qualquer release.
 
 ## Persistência
 
-No plano Free do Render, o armazenamento local não deve ser tratado como persistência permanente. Para produção, prefira configurar `OPENAI_API_KEY` e `GEMINI_API_KEY` diretamente nas variáveis de ambiente do serviço ou migrar as credenciais para armazenamento persistente apropriado.
-
-## Próximas melhorias
-
-- Migrar o rate limit para armazenamento compartilhado caso o serviço tenha múltiplas instâncias.
-- Adicionar auditoria de ações administrativas.
-- Considerar autenticação por usuário quando o produto deixar de ser um painel privado de operador único.
-
-## Incidente anterior
-
-Uma busca de terminal em auditoria anterior expôs valores de chaves presentes no ambiente. Esses secrets devem ser considerados comprometidos e rotacionados. Os valores não são registrados neste documento.
+No Render Free, filesystem local não deve ser tratado como persistência permanente. Para produção, configure Redis/Valkey persistente em `REDIS_URL` ou mantenha secrets críticos em variáveis de ambiente do serviço.
