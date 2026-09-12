@@ -84,11 +84,17 @@ export function enforceRateLimit(ip, pathname) {
 
 function normalizeMappedIpv4(address) {
   const normalized = String(address || '').toLowerCase()
-  if (normalized.startsWith('::ffff:')) {
-    const mapped = normalized.slice('::ffff:'.length)
-    if (net.isIPv4(mapped)) return mapped
-  }
-  return normalized
+  if (!normalized.startsWith('::ffff:')) return normalized
+
+  const mapped = normalized.slice('::ffff:'.length)
+  if (net.isIPv4(mapped)) return mapped
+
+  const hextets = mapped.split(':')
+  if (hextets.length !== 2 || !hextets.every((part) => /^[0-9a-f]{1,4}$/.test(part))) return normalized
+
+  const high = Number.parseInt(hextets[0], 16)
+  const low = Number.parseInt(hextets[1], 16)
+  return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`
 }
 
 export function assertSafeExternalUrl(value) {
