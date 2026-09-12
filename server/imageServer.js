@@ -11,6 +11,7 @@ import { generateCreativePlan } from './creativePlan.js'
 import { analyzeProductWithOpenAI, mergeAiProduct } from './productAi.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
 import { securityHeaders } from './securityHeaders.js'
+import { runIdempotentMedia } from './idempotentMedia.js'
 import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'
 
 const port = Number(process.env.PORT || 10000)
@@ -161,8 +162,20 @@ const server = http.createServer(async (request, response) => {
     const body = await readJsonBody(request)
     if (isDiscovery) { const result = await discoverPublicProducts({ query: body?.query, sources: body?.sources, category: body?.category, limit: body?.limit }); return sendJson(response, 200, result) }
     if (isProductImport) { if (!body.url) return sendJson(response, 400, { ok: false, error: { code: 'PRODUCT_URL_REQUIRED', message: 'Cole o link do produto para importar.', provider: 'product-import', retryable: false } }); if (!assertSafeExternalUrl(body.url)) return sendJson(response, 400, { ok: false, error: { code: 'UNSAFE_PRODUCT_URL', message: 'A URL informada não é permitida para importação.', provider: 'product-import', retryable: false } }); const result = await extractTikTokProductEnhanced(body.url); return sendJson(response, result.ok ? 200 : 400, result) }
-    if (url.pathname === '/api/images/generate') { let result = await handleImageGeneration(body, runtimeEnv); const failedWithReference = result?.status >= 500 && Array.isArray(body?.concepts) && body.concepts.some(concept => concept?.productImage || (Array.isArray(concept?.modelReferences) && concept.modelReferences.length)); if (failedWithReference) { const retryBody = { ...body, concepts: body.concepts.map(concept => ({ ...concept, productImage: null, modelReferences: [], prompt: `${String(concept.prompt || '').slice(0, 8200)}\n\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000) })) }; const retry = await handleImageGeneration(retryBody, runtimeEnv); if (retry?.status < 500) result = retry } return sendJson(response, result.status, result.payload) }
-    const result = await handleVideoGeneration(body, runtimeEnv)
+    if (url.pathname === '/api/images/generate') {
+      const result = await runIdempotentMedia(request, 'image', async () => {
+        let imageResult = await handleImageGeneration(body, runtimeEnv)
+        const failedWithReference = imageResult?.status >= 500 && Array.isArray(body?.concepts) && body.concepts.some(concept => concept?.productImage || (Array.isArray(concept?.modelReferences) && concept.modelReferences.length))
+        if (failedWithReference) {
+          const retryBody = { ...body, concepts: body.concepts.map(concept => ({ ...concept, productImage: null, modelReferences: [], prompt: `${String(concept.prompt || '').slice(0, 8200)}\n\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000) })) }
+          const retry = await handleImageGeneration(retryBody, runtimeEnv)
+          if (retry?.status < 500) imageResult = retry
+        }
+        return imageResult
+      })
+      return sendJson(response, result.status, result.payload)
+    }
+    const result = await runIdempotentMedia(request, 'video', () => handleVideoGeneration(body, runtimeEnv))
     return sendJson(response, result.status, result.payload)
   } catch (error) {
     return sendJson(response, error.status || 500, { ok: false, error: { code: error.code || 'MEDIA_ENDPOINT_ERROR', message: error.message || 'Erro ao processar mídia.', provider: 'media-endpoint', retryable: error.status !== 400 } })

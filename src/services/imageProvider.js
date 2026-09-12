@@ -14,6 +14,10 @@ const providerMode = resolveImageProviderMode(
 const requestTimeoutMs = 120000
 const activeAdapter = getImageProviderAdapter(providerMode)
 
+function createIdempotencyKey() {
+  return typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 function normalizeImage(image, fallbackConcept) {
   if (!image || !fallbackConcept) return null
 
@@ -49,11 +53,12 @@ function normalizeImage(image, fallbackConcept) {
 async function requestApiImages(concepts) {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs)
+  const idempotencyKey = createIdempotencyKey()
 
   try {
     const response = await fetch('/api/images/generate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({ concepts: concepts.map(concept => ({ ...concept, prompt: String(concept.prompt || '').slice(0, 9000), productImage: concept.productImage || null, modelReferences: Array.isArray(concept.modelReferences) ? concept.modelReferences.slice(0, 3) : [] })) }),
       signal: controller.signal,
     })
