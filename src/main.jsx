@@ -13,6 +13,7 @@ class AppErrorBoundary extends React.Component {
 import ReactDOM from 'react-dom/client'
 import App from './AppV04'
 import AppAccessGate from './components/AppAccessGate'
+import ProjectCommandCenter from './components/ProjectCommandCenter'
 import { installApiAuthInterceptor } from './services/apiAuth'
 import './styles.css'
 import './v02.css'
@@ -36,10 +37,12 @@ installApiAuthInterceptor()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <AppAccessGate>
-      <AppErrorBoundary>
-        <App />
-      </AppErrorBoundary>
-    </AppAccessGate>
+    <ProjectCommandCenter>
+      <AppAccessGate>
+        <AppErrorBoundary>
+          <App />
+        </AppErrorBoundary>
+      </AppAccessGate>
+    </ProjectCommandCenter>
   </React.StrictMode>,
 )
