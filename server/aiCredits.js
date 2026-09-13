@@ -32,10 +32,18 @@ export function getMediaCreditCost(type, { durationSeconds = 8, voice = false, q
 
 export function getCreditCatalog() {
   return [
+    { id: 'product', label: 'Pesquisa de produto', description: 'Análise e inteligência para encontrar o melhor caminho.', credits: TASK_COSTS.productResearch },
+    { id: 'creative', label: 'Estratégia', description: 'Planejamento criativo completo para a campanha.', credits: TASK_COSTS.creative },
+    { id: 'model', label: 'Modelo', description: 'Seleção do modelo mais adequado para a criação.', credits: TASK_COSTS.model },
+    { id: 'quality', label: 'Quality Gate', description: 'Verificação de qualidade antes de liberar a próxima etapa.', credits: TASK_COSTS.quality },
+    { id: 'copy', label: 'Copy', description: 'Legenda, hook, CTA e hashtags.', credits: TASK_COSTS.copy },
+    { id: 'video-script', label: 'Roteiro de vídeo', description: 'Estrutura e direção das cenas do vídeo.', credits: TASK_COSTS.videoScript },
+    { id: 'performance', label: 'Resultados', description: 'Análise de desempenho e aprendizados.', credits: TASK_COSTS.performance },
+    { id: 'copilot', label: 'Assistente', description: 'Ajuda contextual para decisões durante a criação.', credits: TASK_COSTS.copilot },
+    { id: 'knowledge', label: 'Pesquisa', description: 'Pesquisa de conhecimento para apoiar a criação.', credits: TASK_COSTS.knowledge },
     { id: 'image', label: 'Imagem', description: 'Geração de uma imagem em qualidade média.', credits: MEDIA_COSTS.image },
     { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: getMediaCreditCost('video', { durationSeconds: 8 }) },
     { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: getMediaCreditCost('video', { durationSeconds: 8, voice: true }) },
-    { id: 'ai', label: 'IA / análise', description: 'Análises, estratégia, copy e outras tarefas leves.', credits: TASK_COSTS.copy },
   ]
 }
 
