@@ -1,0 +1,1 @@
+Telemetria de custo do Gemini adicionada ao fluxo de geração.
