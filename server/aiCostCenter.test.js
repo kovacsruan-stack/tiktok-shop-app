@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearAiUsage, estimateAiCost, recordAiUsage, summarizeAiUsage } from './aiCostCenter.js'
+import { assertAiBudget, clearAiUsage, estimateAiCost, recordAiUsage, summarizeAiUsage } from './aiCostCenter.js'
 
 describe('aiCostCenter', () => {
   afterEach(() => clearAiUsage())
@@ -24,5 +24,12 @@ describe('aiCostCenter', () => {
     recordAiUsage({ task: 'productResearch', provider: 'gemini', usage: { inputTokens: 10, outputTokens: 5 } })
     recordAiUsage({ task: 'creative', provider: 'gemini', usage: { inputTokens: 20, outputTokens: 5 } })
     expect(summarizeAiUsage({ task: 'productResearch' }).requests).toBe(1)
+  })
+
+  it('bloqueia quando o custo estimado excede o limite', () => {
+    expect(() => assertAiBudget('gemini', { inputTokens: 1000000, outputTokens: 0 }, {
+      maxCost: 0.5,
+      rates: { gemini: { inputPerMillionTokens: 1, outputPerMillionTokens: 0 } },
+    })).toThrowError(expect.objectContaining({ code: 'AI_COST_LIMIT', status: 429 }))
   })
 })
