@@ -18,10 +18,13 @@ const TASK_COSTS = Object.freeze({ productResearch: 2, creative: 3, model: 2, qu
 const MEDIA_COSTS = Object.freeze({ image: 4, videoPerSecond: 10, videoVoice: 2 })
 
 function normalizeUserId(userId) {
-  const configuredToken = String(process.env.APP_ACCESS_TOKEN || '').trim()
-  if (configuredToken) return `panel:${crypto.createHash('sha256').update(configuredToken).digest('hex').slice(0, 32)}`
   const value = String(userId || '').trim()
   return value && value !== 'anonymous' ? value.slice(0, 160) : 'anonymous'
+}
+
+export function getAuthenticatedPanelUserId(accessToken = process.env.APP_ACCESS_TOKEN) {
+  const token = String(accessToken || '').trim()
+  return token ? `panel:${crypto.createHash('sha256').update(token).digest('hex').slice(0, 32)}` : 'anonymous'
 }
 
 function serializeStore() {
@@ -65,13 +68,13 @@ export function getMediaCreditCost(type, { durationSeconds = 8, voice = false, q
 export function getCreditCatalog() { return [
   { id: 'product', label: 'Pesquisa de produto', description: 'Análise e inteligência para encontrar o melhor caminho.', credits: TASK_COSTS.productResearch },
   { id: 'creative', label: 'Estratégia', description: 'Planejamento criativo completo para a campanha.', credits: TASK_COSTS.creative },
-  { id: 'model', label: 'Modelo', description: 'Seleção do modelo mais adequado para a criação.', credits: TASK_COSTS.model },
-  { id: 'quality', label: 'Quality Gate', description: 'Verificação de qualidade antes de liberar a próxima etapa.', credits: TASK_COSTS.quality },
-  { id: 'copy', label: 'Copy', description: 'Legenda, hook, CTA e hashtags.', credits: TASK_COSTS.copy },
+  { id: 'model', label: 'Modelo', description: 'Seleção automática do modelo mais adequado para a criação.', credits: TASK_COSTS.model },
+  { id: 'quality', label: 'Verificação de qualidade', description: 'Verificação antes de liberar a próxima etapa.', credits: TASK_COSTS.quality },
+  { id: 'copy', label: 'Publicação', description: 'Legenda, CTA e hashtags.', credits: TASK_COSTS.copy },
   { id: 'video-script', label: 'Roteiro de vídeo', description: 'Estrutura e direção das cenas do vídeo.', credits: TASK_COSTS.videoScript },
   { id: 'performance', label: 'Resultados', description: 'Análise de desempenho e aprendizados.', credits: TASK_COSTS.performance },
-  { id: 'copilot', label: 'Assistente', description: 'Ajuda contextual para decisões durante a criação.', credits: TASK_COSTS.copilot },
-  { id: 'knowledge', label: 'Pesquisa', description: 'Pesquisa de conhecimento para apoiar a criação.', credits: TASK_COSTS.knowledge },
+  { id: 'copilot', label: 'Assistente', description: 'Ajuda contextual durante a criação.', credits: TASK_COSTS.copilot },
+  { id: 'knowledge', label: 'Pesquisa', description: 'Pesquisa para apoiar a criação.', credits: TASK_COSTS.knowledge },
   { id: 'image', label: 'Imagem', description: 'Geração de uma imagem em qualidade média.', credits: MEDIA_COSTS.image },
   { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: getMediaCreditCost('video', { durationSeconds: 8 }) },
   { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: getMediaCreditCost('video', { durationSeconds: 8, voice: true }) },
