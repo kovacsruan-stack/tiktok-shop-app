@@ -37,6 +37,7 @@ describe('aiCredits', () => {
 
   it('cobra e devolve o custo de uma mídia', () => {
     const userId = 'media-user'
+    resetAiCredits(userId, 200)
     const before = getAiCreditBalance(userId)
     const reservation = reserveMediaCredits(userId, 'video', { durationSeconds: 8, voice: true })
     expect(reservation.cost).toBe(82)
@@ -47,6 +48,7 @@ describe('aiCredits', () => {
 
   it('vincula uma reserva ao interactionId e confirma sem cobrar novamente', () => {
     const userId = 'video-user'
+    resetAiCredits(userId, 200)
     const before = getAiCreditBalance(userId)
     const reservation = reserveMediaCredits(userId, 'video', { durationSeconds: 8 })
     linkCreditReservation(reservation.reservationId, 'interaction-123')
