@@ -11,7 +11,7 @@ export function runQualityGate(input, rules = {}) {
   if (rules.requiredFields && typeof input === 'object' && input !== null) {
     for (const field of rules.requiredFields) {
       const value = input[field]
-      add(`required-${field}`, `Campo ${field}`, value !== undefined && value !== null && String(value).trim() !== '', `Campo ${field} ${value ? 'presente.' : 'ausente.'}`)
+      add(`required-${field}`, `Campo ${field}`, value !== undefined && value !== null && String(value).trim() !== '', `Campo ${field} ${value ? 'presente.' : 'ausente.'}`, 'warning')
     }
   }
 

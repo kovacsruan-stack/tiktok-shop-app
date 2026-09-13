@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { CheckCircle2, Clock3, FileClock, Gauge, History, RefreshCw, ShieldCheck, Sparkles, Trash2, XCircle } from 'lucide-react'
 import { getEngineeringEvents, clearEngineeringEvents, installEngineeringTelemetry, summarizeEngineeringEvents } from '../services/engineeringTelemetry'
 import { runQualityGate, formatQualityGateResult } from '../services/qualityGate'
@@ -16,10 +16,14 @@ function Status({ ok, label }) { return <span style={{ display: 'inline-flex', a
 export default function ProjectCommandCenter({ children }) {
   const [open, setOpen] = useState(false); const [tab, setTab] = useState('overview'); const [events, setEvents] = useState([]); const [health, setHealth] = useState(null); const [loading, setLoading] = useState(false); const [gateText, setGateText] = useState(''); const [productions, setProductions] = useState([]); const [audits, setAudits] = useState([])
   useEffect(() => installEngineeringTelemetry(), [])
-  useEffect(() => { if (!open) return; refreshLocal(); runDiagnostics() }, [open])
+  const refreshLocal = useCallback(() => { setEvents(getEngineeringEvents()); setProductions(listProductionHistory()); setAudits(listAuditLog()) }, [])
+  const runDiagnostics = useCallback(async () => { setLoading(true); try { setHealth(await runSystemDiagnostics()); recordAudit('system.diagnostics') } finally { setLoading(false); refreshLocal() } }, [refreshLocal])
+  useEffect(() => {
+    if (!open) return undefined
+    const timer = window.setTimeout(() => { refreshLocal(); void runDiagnostics() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [open, refreshLocal, runDiagnostics])
   const metrics = useMemo(() => summarizeEngineeringEvents(events), [events]); const costs = useMemo(() => summarizeAiCosts(events), [events]); const gate = useMemo(() => runQualityGate(gateText, { minLength: 1, maxLength: 50000 }), [gateText])
-  function refreshLocal() { setEvents(getEngineeringEvents()); setProductions(listProductionHistory()); setAudits(listAuditLog()) }
-  async function runDiagnostics() { setLoading(true); try { setHealth(await runSystemDiagnostics()); recordAudit('system.diagnostics') } finally { setLoading(false); refreshLocal() } }
   function wipeTelemetry() { clearEngineeringEvents(); recordAudit('telemetry.clear'); refreshLocal() }
   function wipeAudit() { clearAuditLog(); refreshLocal() }
   function wipeProductions() { clearProductionHistory(); recordAudit('production_history.clear'); refreshLocal() }
