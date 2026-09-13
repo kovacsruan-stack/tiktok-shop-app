@@ -1,5 +1,14 @@
-import { Check, Image, Settings, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Image, Settings, Sparkles, Video } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { getWallet } from '../services/creditWallet'
+import { estimateImageCost, estimateVideoCost } from '../services/usageTracker'
+
+const CREDIT_CATALOG = [
+  { id: 'image', label: 'Imagem', description: 'Geração de uma imagem em qualidade média.', credits: Math.max(1, Math.round(estimateImageCost('medium', '1024x1536') * 100)), icon: Image },
+  { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: Math.max(1, Math.round(estimateVideoCost(8) * 100)), icon: Video },
+  { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: Math.max(1, Math.round((estimateVideoCost(8) + 0.02) * 100)), icon: Video },
+  { id: 'ai', label: 'IA / análise', description: 'Análises, estratégia, copy e outras tarefas leves.', credits: 2, icon: Sparkles },
+]
 
 export default function SettingsPage({
   workspace,
@@ -15,6 +24,17 @@ export default function SettingsPage({
   onChangeFormat,
 }) {
   const [activeTab, setActiveTab] = useState('geral')
+  const [wallet, setWallet] = useState(() => getWallet())
+
+  useEffect(() => {
+    const refreshWallet = () => setWallet(getWallet())
+    window.addEventListener('achados:wallet-updated', refreshWallet)
+    window.addEventListener('storage', refreshWallet)
+    return () => {
+      window.removeEventListener('achados:wallet-updated', refreshWallet)
+      window.removeEventListener('storage', refreshWallet)
+    }
+  }, [])
 
   return <div className="page">
     <header className="page-header">
@@ -33,6 +53,17 @@ export default function SettingsPage({
       </div>
 
       {activeTab === 'geral' && <div className="settings-grid">
+        <section className="panel settings-card credit-summary-card">
+          <div className="panel-heading"><div><span className="eyebrow">CRÉDITOS</span><h2>{wallet.balanceCredits.toLocaleString('pt-BR')} créditos disponíveis</h2><p>Seu saldo é usado automaticamente nas gerações.</p></div><Sparkles size={18} /></div>
+          <div className="credit-cost-list">
+            {CREDIT_CATALOG.map(item => {
+              const Icon = item.icon
+              return <div className="credit-cost-row" key={item.id}><div className="credit-cost-icon"><Icon size={17} /></div><div><strong>{item.label}</strong><span>{item.description}</span></div><b>{item.credits} créditos</b></div>
+            })}
+          </div>
+          <div className="selection-note"><strong>Estimativas</strong><span>Os valores podem variar conforme duração, qualidade, modelo e provider. O app mostra o custo antes das gerações mais pesadas.</span></div>
+        </section>
+
         <section className="panel settings-card">
           <div className="panel-heading"><div><span className="eyebrow">PROJETO</span><h2>{workspace.name}</h2></div><Check size={18} /></div>
           <div className="setting-row"><div><strong>Status</strong><span>Seu projeto está pronto para criar.</span></div><span className="mock-badge">ATIVO</span></div>
