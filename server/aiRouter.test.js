@@ -19,9 +19,19 @@ describe('aiRouter', () => {
     process.env.OPENAI_API_KEY = previous
   })
 
+  it('prioriza Gemini usando providers disponíveis sem depender de process.env', () => {
+    expect(selectAiProvider('productResearch', 'medium', {}, { gemini: true, openai: true })).toBe('gemini')
+    expect(selectAiProvider('productResearch', 'medium', {}, { gemini: false, openai: true })).toBe('openai')
+  })
+
+  it('usa OpenAI para alta complexidade quando ambos estão disponíveis', () => {
+    expect(selectAiProvider('creative', 'high', {}, { gemini: true, openai: true })).toBe('openai')
+  })
+
   it('executa fallback quando o primeiro provider falha', async () => {
     const result = await runWithAiFallback({
       task: 'productResearch',
+      availableProviders: { gemini: true, openai: true },
       runners: {
         gemini: async () => { throw new Error('falhou') },
         openai: async () => ({ data: { ok: true }, usage: { totalTokens: 2 } }),
