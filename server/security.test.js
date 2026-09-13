@@ -18,13 +18,19 @@ describe('API security', () => {
   it('uses the trusted Cloudflare client IP', () => {
     expect(getClientIp({ headers: { 'cf-connecting-ip': '203.0.113.25', 'x-forwarded-for': '198.51.100.99' }, socket: { remoteAddress: '10.0.0.2' } })).toBe('203.0.113.25')
   })
-  it('blocks unsafe external URLs', () => {
+  it('blocks unsafe external URLs, including private IPv4 and IPv6 ranges', () => {
     expect(assertSafeExternalUrl('http://example.com/product')).toBe(false)
     expect(assertSafeExternalUrl('https://localhost/product')).toBe(false)
     expect(assertSafeExternalUrl('https://127.0.0.1/product')).toBe(false)
     expect(assertSafeExternalUrl('https://10.0.0.1/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://172.16.0.1/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://192.168.1.1/product')).toBe(false)
     expect(assertSafeExternalUrl('https://169.254.169.254/latest/meta-data')).toBe(false)
+    expect(assertSafeExternalUrl('https://[::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[::ffff:127.0.0.1]/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://[fc00::1]/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://[fd00::1]/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://[fe80::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://example.com/product')).toBe(true)
   })
   it('limits expensive requests per IP and endpoint', () => {
