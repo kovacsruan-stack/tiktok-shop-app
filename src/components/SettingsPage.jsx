@@ -1,24 +1,27 @@
 import { Check, Image, Settings, Sparkles, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { getWallet } from '../services/creditWallet'
-import { estimateImageCost, estimateVideoCost } from '../services/usageTracker'
 
 const FALLBACK_CREDIT_CATALOG = [
   { id: 'product', label: 'Pesquisa de produto', description: 'Análise e inteligência para encontrar o melhor caminho.', credits: 2, icon: Sparkles },
   { id: 'creative', label: 'Estratégia', description: 'Planejamento criativo completo para a campanha.', credits: 3, icon: Sparkles },
+  { id: 'model', label: 'Modelo', description: 'Seleção do modelo mais adequado para a criação.', credits: 2, icon: Sparkles },
   { id: 'quality', label: 'Quality Gate', description: 'Verificação de qualidade antes de liberar a próxima etapa.', credits: 4, icon: Check },
   { id: 'copy', label: 'Copy', description: 'Legenda, hook, CTA e hashtags.', credits: 2, icon: Sparkles },
   { id: 'video-script', label: 'Roteiro de vídeo', description: 'Estrutura e direção das cenas do vídeo.', credits: 3, icon: Video },
-  { id: 'image', label: 'Imagem', description: 'Uma imagem em qualidade média.', credits: Math.max(1, Math.round(estimateImageCost('medium', '1024x1536') * 100)), icon: Image },
-  { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: Math.max(1, Math.round(estimateVideoCost(8) * 100)), icon: Video },
-  { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: Math.max(1, Math.round((estimateVideoCost(8) + 0.02) * 100)), icon: Video },
+  { id: 'performance', label: 'Resultados', description: 'Análise de desempenho e aprendizados.', credits: 2, icon: Sparkles },
+  { id: 'copilot', label: 'Assistente', description: 'Ajuda contextual para decisões durante a criação.', credits: 1, icon: Sparkles },
+  { id: 'knowledge', label: 'Pesquisa', description: 'Pesquisa de conhecimento para apoiar a criação.', credits: 2, icon: Sparkles },
+  { id: 'image', label: 'Imagem', description: 'Geração de uma imagem em qualidade média.', credits: 4, icon: Image },
+  { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: 80, icon: Video },
+  { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: 82, icon: Video },
 ]
 
-const ICONS = { image: Image, 'video-silent': Video, 'video-voice': Video, ai: Sparkles, product: Sparkles, creative: Sparkles, quality: Check, copy: Sparkles, 'video-script': Video }
+const ICONS = { image: Image, 'video-silent': Video, 'video-voice': Video, ai: Sparkles, product: Sparkles, creative: Sparkles, model: Sparkles, quality: Check, copy: Sparkles, 'video-script': Video, performance: Sparkles, copilot: Sparkles, knowledge: Sparkles }
 
 export default function SettingsPage({ workspace, products, creationModes = [], objectiveOptions = [], formats = [], creationMode, contentObjective, selectedFormat, onChangeCreationMode, onChangeObjective, onChangeFormat }) {
   const [activeTab, setActiveTab] = useState('geral')
-  const [wallet, setWallet] = useState(() => getWallet())
+  const [credits, setCredits] = useState(null)
+  const [creditsError, setCreditsError] = useState(false)
   const [creditCatalog, setCreditCatalog] = useState(FALLBACK_CREDIT_CATALOG)
 
   useEffect(() => {
@@ -29,22 +32,23 @@ export default function SettingsPage({ workspace, products, creationModes = [], 
         const payload = await response.json()
         if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar os créditos.')
         if (cancelled) return
-        setWallet(current => ({ ...current, balanceCredits: Number(payload.credits) || 0 }))
+        setCredits(Number(payload.credits) || 0)
+        setCreditsError(false)
         if (Array.isArray(payload.catalog) && payload.catalog.length) {
           setCreditCatalog(payload.catalog.map(item => ({ ...item, icon: ICONS[item.id] || Sparkles })))
         }
       } catch {
-        if (!cancelled) setWallet(getWallet())
+        if (!cancelled) setCreditsError(true)
       }
     }
     refreshCredits()
-    const refreshWallet = () => refreshCredits()
-    window.addEventListener('achados:wallet-updated', refreshWallet)
-    window.addEventListener('storage', refreshWallet)
+    const refreshCreditsOnChange = () => refreshCredits()
+    window.addEventListener('achados:wallet-updated', refreshCreditsOnChange)
+    window.addEventListener('storage', refreshCreditsOnChange)
     return () => {
       cancelled = true
-      window.removeEventListener('achados:wallet-updated', refreshWallet)
-      window.removeEventListener('storage', refreshWallet)
+      window.removeEventListener('achados:wallet-updated', refreshCreditsOnChange)
+      window.removeEventListener('storage', refreshCreditsOnChange)
     }
   }, [])
 
@@ -56,7 +60,7 @@ export default function SettingsPage({ workspace, products, creationModes = [], 
       </div>
       {activeTab === 'geral' && <div className="settings-grid">
         <section className="panel settings-card credit-summary-card">
-          <div className="panel-heading"><div><span className="eyebrow">CRÉDITOS</span><h2>{Number(wallet.balanceCredits || 0).toLocaleString('pt-BR')} créditos disponíveis</h2><p>Seu saldo é usado automaticamente nas gerações.</p></div><Sparkles size={18} /></div>
+          <div className="panel-heading"><div><span className="eyebrow">CRÉDITOS</span><h2>{creditsError ? 'Saldo indisponível' : credits === null ? 'Consultando saldo…' : `${credits.toLocaleString('pt-BR')} créditos disponíveis`}</h2><p>{creditsError ? 'Não foi possível consultar o saldo agora.' : 'Seu saldo é usado automaticamente nas gerações.'}</p></div><Sparkles size={18} /></div>
           <div className="credit-cost-list">{creditCatalog.map(item => { const Icon = item.icon || Sparkles; return <div className="credit-cost-row" key={item.id}><div className="credit-cost-icon"><Icon size={17} /></div><div><strong>{item.label}</strong><span>{item.description}</span></div><b>{item.credits} créditos</b></div> })}</div>
           <div className="selection-note"><strong>Como os créditos funcionam</strong><span>O consumo acontece quando a etapa é executada com sucesso. Se uma geração falhar antes de entregar o resultado, ela não deve contar como conteúdo concluído.</span></div>
         </section>
