@@ -5,7 +5,6 @@ import {
   imageProviderModes,
   resolveImageProviderMode,
 } from './providerAdapters'
-import { estimateImageCost, recordUsage } from './usageTracker'
 
 const providerMode = resolveImageProviderMode(
   import.meta.env.IMAGE_PROVIDER ||
@@ -38,20 +37,6 @@ function normalizeImage(image, fallbackConcept) {
   }
 }
 
-function recordImageUsage(images, concepts) {
-  images.forEach(image => {
-    if (!image || image.generationSource === 'mock-fallback') return
-    const concept = concepts.find(item => item.id === image.conceptId)
-    recordUsage({
-      action: 'image',
-      provider: image.providerId || activeAdapter.providerId,
-      costUsd: estimateImageCost(concept?.quality || 'medium', image.resolution || DEFAULT_IMAGE_SIZE),
-      estimated: true,
-      details: { conceptId: image.conceptId || '', model: image.model || activeAdapter.model, resolution: image.resolution || DEFAULT_IMAGE_SIZE, version: image.version || 1 },
-    })
-  })
-}
-
 async function requestApiImages(concepts) {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs)
@@ -69,7 +54,6 @@ async function requestApiImages(concepts) {
     const normalizedImages = concepts.map(concept => normalizeImage(images.find(item => item?.conceptId === concept.id), concept))
     const missing = normalizedImages.findIndex(image => !image)
     if (missing >= 0) throw new Error(`O provider não retornou uma imagem válida para o conceito ${concepts[missing]?.id || missing + 1}.`)
-    recordImageUsage(normalizedImages, concepts)
     return normalizedImages
   } catch (error) {
     const message = error.name === 'AbortError' ? 'A geração real excedeu o tempo limite de 120s.' : error.message || 'Falha desconhecida no provider de imagens.'
