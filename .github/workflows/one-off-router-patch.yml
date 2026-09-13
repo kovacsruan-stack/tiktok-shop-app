@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   patch:
-    if: github.actor != 'github-actions[bot]' && contains(github.event.head_commit.message, 'preparar patch automatizado do AI Router')
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +29,7 @@ jobs:
               raise SystemExit('expected AI import not found')
           s = s.replace(old_import, new_import, 1)
           start = s.index("    if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {")
-          end_marker = "    if (isCreativePlan) {"
-          end = s.index(end_marker, start)
+          end = s.index("    if (isCreativePlan) {", start)
           replacement = '''    if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {
       const body = await readJsonBody(request)
       const task = isAiProduct ? 'productResearch' : isAiCreative ? 'creative' : isAiModel ? 'model' : isAiQuality ? 'quality' : isAiCopy ? 'copy' : isAiVideoScript ? 'videoScript' : isAiPerformance ? 'performance' : isAiCopilot ? 'copilot' : 'knowledge'
