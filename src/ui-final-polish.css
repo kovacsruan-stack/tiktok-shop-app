@@ -1,0 +1,39 @@
+/* Final product polish: keeps advanced engineering controls out of the way of the creation flow. */
+
+/* The engineering center is a developer surface, never a foreground product control. */
+.engineering-center-launcher{transition:transform .18s,opacity .18s,box-shadow .18s}.engineering-center-launcher:hover{transform:translateY(-1px)}
+
+/* Dialog hierarchy: creation and content dialogs always win over helper surfaces. */
+.integration-dialog-backdrop{z-index:900!important}.credit-dialog-backdrop{z-index:900!important}.easy-start-backdrop{z-index:1000!important}.easy-coach{z-index:40!important}
+
+/* Keep the main creation UI visually calm. */
+.page-header p{max-width:680px}.section-head p{max-width:620px}.panel{overflow:hidden}.primary,.secondary{min-height:40px}.icon-button{min-width:38px;min-height:38px}
+
+/* Product discovery: progressive disclosure instead of a wall of controls. */
+.product-manager-header p{max-width:620px}.products-top-actions{display:flex;flex-wrap:wrap;gap:8px}.products-top-actions .primary,.products-top-actions .secondary{min-height:42px}.discovery-panel,.product-manager-form{border-radius:16px}.discovery-controls{align-items:end}.discovery-submit{min-height:44px}
+
+/* Content cards should feel like a library, not an admin table. */
+.content-card{transition:transform .18s,border-color .18s,box-shadow .18s}.content-card:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.14)}
+
+/* Advanced surfaces are intentionally quieter than the creation CTA. */
+.cost-footnote{max-width:760px}.credit-notice{max-width:900px}.cost-section{scroll-margin-top:20px}
+
+/* Mobile: reserve space for fixed controls and safe areas. */
+@media(max-width:900px){
+  .engineering-center-launcher{right:max(10px,env(safe-area-inset-right) + 6px)!important;bottom:max(10px,env(safe-area-inset-bottom) + 6px)!important;padding:10px 12px!important}
+  .engineering-center-launcher span{display:none}
+  .products-top-actions{display:grid;grid-template-columns:1fr}
+  .products-top-actions .primary,.products-top-actions .secondary{width:100%;justify-content:center}
+  .discovery-controls{grid-template-columns:1fr!important}
+}
+
+@media(max-width:640px){
+  .page-header{gap:9px}.page-header h1{letter-spacing:-.03em}.panel{border-radius:12px}.products-top-actions{gap:7px}.discovery-result-actions{display:grid!important;grid-template-columns:1fr}.discovery-result-actions .primary{width:100%;justify-content:center}.content-detail-grid{grid-template-columns:1fr!important}.settings-tabs{max-width:100%}
+}
+
+@media(max-width:380px){
+  .engineering-center-launcher{width:40px;height:40px;padding:0!important;justify-content:center}.engineering-center-launcher svg{margin:0}
+}
+
+/* Respect reduced motion without removing feedback. */
+@media(prefers-reduced-motion:reduce){.engineering-center-launcher,.content-card,.easy-start-launcher{transition:none!important}.content-card:hover,.engineering-center-launcher:hover,.easy-start-launcher:hover{transform:none}}
