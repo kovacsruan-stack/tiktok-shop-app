@@ -31,19 +31,19 @@ async function requestApiVideo(input) {
   try {
     const response = await fetch('/api/video/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(input), signal: controller.signal })
     let data = null; try { data = await response.json() } catch { data = null }
-    if (!response.ok) throw new Error(data?.error || data?.error?.message || 'Não foi possível gerar o vídeo pelo provider configurado.')
+    if (!response.ok) throw new Error(data?.error?.message || data?.error || 'Não foi possível gerar o vídeo. Tente novamente.')
     let normalized = normalizeVideo(data?.video, input)
-    if (!normalized) throw new Error('O provider de vídeo não retornou uma prévia válida.')
+    if (!normalized) throw new Error('Não foi possível preparar uma prévia válida do vídeo.')
     if (normalized.status !== 'COMPLETED') {
-      if (!normalized.interactionId) throw new Error('O provider não retornou um interactionId para acompanhar a geração.')
+      if (!normalized.interactionId) throw new Error('Não foi possível acompanhar a geração do vídeo.')
       const startedAt = Date.now()
       while (Date.now() - startedAt < requestTimeoutMs) {
         await new Promise(resolve => window.setTimeout(resolve, pollingIntervalMs))
         const statusResponse = await fetch(`/api/video/generate?interactionId=${encodeURIComponent(normalized.interactionId)}`, { signal: controller.signal })
         const statusData = await statusResponse.json().catch(() => null)
-        if (!statusResponse.ok) throw new Error(statusData?.error || statusData?.error?.message || 'Não foi possível consultar o status do vídeo.')
+        if (!statusResponse.ok) throw new Error(statusData?.error?.message || statusData?.error || 'Não foi possível consultar o status do vídeo.')
         normalized = normalizeVideo({ ...normalized, ...statusData?.video }, input)
-        if (normalized.status === 'FAILED') throw new Error('A geração do vídeo falhou no provider Gemini.')
+        if (normalized.status === 'FAILED') throw new Error('A geração do vídeo não foi concluída. Tente novamente.')
         if (normalized.status === 'COMPLETED' && (normalized.videoUrl || normalized.videoData)) break
       }
       if (normalized.status !== 'COMPLETED') throw new Error('A geração de vídeo excedeu o tempo limite. Tente novamente.')
@@ -56,5 +56,5 @@ async function requestApiVideo(input) {
 }
 export async function generateVideo(input) { if (!input) throw new Error('Nenhum prompt de vídeo foi preparado.'); if (providerMode === videoProviderModes.api) return requestApiVideo(input); await new Promise(resolve => window.setTimeout(resolve, 1600)); return createMockVideo(input) }
 export async function editVideo(input, previousInteractionId) { if (!previousInteractionId) throw new Error('Não é possível editar sem a interação anterior.'); return generateVideo({ ...input, task: 'edit', previousInteractionId }) }
-export function getVideoStatus(interactionId) { if (!interactionId) return Promise.reject(new Error('interactionId ausente.')); return fetch(`/api/video/generate?interactionId=${encodeURIComponent(interactionId)}`).then(async response => { const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || data?.error?.message || 'Não foi possível consultar o status do vídeo.'); return data?.video || null }) }
+export function getVideoStatus(interactionId) { if (!interactionId) return Promise.reject(new Error('interactionId ausente.')); return fetch(`/api/video/generate?interactionId=${encodeURIComponent(interactionId)}`).then(async response => { const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error?.message || data?.error || 'Não foi possível consultar o status do vídeo.'); return data?.video || null }) }
 export function getVideoProviderContext() { return { mode: providerMode, ...activeAdapter } }
