@@ -1,19 +1,25 @@
 import { getProviderSecret } from './providerSecrets.js'
+import { analyzeProductWithGemini, generateContentWithGemini } from './geminiProvider.js'
 import { runWithAiFallback } from './aiRouter.js'
 import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'
 
-const GEMINI_TASKS = new Set(['productResearch'])
+const GEMINI_TASKS = new Set(['productResearch', 'creative'])
 
-export async function runRoutedAi({ task, complexity = 'medium', userId = 'anonymous', body = {} }) {
-  const [geminiKey, openaiKey] = await Promise.all([getProviderSecret('google'), getProviderSecret('openai')])
-  const availableProviders = {
+export function getAdapterProviderAvailability(task, { geminiKey = '', openaiKey = '' } = {}) {
+  return {
     gemini: Boolean(geminiKey && GEMINI_TASKS.has(task)),
     openai: Boolean(openaiKey),
   }
+}
+
+export async function runRoutedAi({ task, complexity = 'medium', userId = 'anonymous', body = {} }) {
+  const [geminiKey, openaiKey] = await Promise.all([getProviderSecret('google'), getProviderSecret('openai')])
+  const availableProviders = getAdapterProviderAvailability(task, { geminiKey, openaiKey })
   const runners = {
     gemini: async () => {
-      if (task !== 'productResearch') throw Object.assign(new Error(`Gemini não suporta a tarefa: ${task}`), { code: 'GEMINI_TASK_UNSUPPORTED' })
-      return analyzeProductIntelligence({ apiKey: openaiKey || '', product: body.product || {}, query: body.query || '' })
+      if (task === 'productResearch') return analyzeProductWithGemini({ apiKey: geminiKey, product: body.product || {}, query: body.query || '' })
+      if (task === 'creative') return generateContentWithGemini({ apiKey: geminiKey, product: body.product || {}, plan: body.localPlan || body.plan || {}, performance: body.performance || null })
+      throw Object.assign(new Error(`Gemini não suporta a tarefa: ${task}`), { code: 'GEMINI_TASK_UNSUPPORTED' })
     },
     openai: async () => {
       if (task === 'productResearch') return analyzeProductIntelligence({ apiKey: openaiKey || '', product: body.product || {}, query: body.query || '' })
