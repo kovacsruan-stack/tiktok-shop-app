@@ -2,13 +2,18 @@ import { getProviderSecret } from './providerSecrets.js'
 import { runWithAiFallback } from './aiRouter.js'
 import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'
 
+const GEMINI_TASKS = new Set(['productResearch'])
+
 export async function runRoutedAi({ task, complexity = 'medium', userId = 'anonymous', body = {} }) {
   const [geminiKey, openaiKey] = await Promise.all([getProviderSecret('google'), getProviderSecret('openai')])
-  const availableProviders = { gemini: Boolean(geminiKey), openai: Boolean(openaiKey) }
+  const availableProviders = {
+    gemini: Boolean(geminiKey && GEMINI_TASKS.has(task)),
+    openai: Boolean(openaiKey),
+  }
   const runners = {
     gemini: async () => {
-      if (task === 'productResearch') return analyzeProductIntelligence({ apiKey: openaiKey || '', product: body.product || {}, query: body.query || '' })
-      throw Object.assign(new Error('Fluxo Gemini ainda não possui implementação específica para esta tarefa.'), { code: 'GEMINI_TASK_UNSUPPORTED' })
+      if (task !== 'productResearch') throw Object.assign(new Error(`Gemini não suporta a tarefa: ${task}`), { code: 'GEMINI_TASK_UNSUPPORTED' })
+      return analyzeProductIntelligence({ apiKey: openaiKey || '', product: body.product || {}, query: body.query || '' })
     },
     openai: async () => {
       if (task === 'productResearch') return analyzeProductIntelligence({ apiKey: openaiKey || '', product: body.product || {}, query: body.query || '' })
