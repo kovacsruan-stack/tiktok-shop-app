@@ -1,3 +1,5 @@
+import { recordAiUsage } from './aiCostCenter.js'
+
 const DEFAULT_GEMINI_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash'
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
@@ -48,7 +50,7 @@ export function selectGeminiModel(task = 'default') {
   return process.env[envKey] || DEFAULT_GEMINI_MODEL
 }
 
-export async function geminiGenerate({ apiKey, model = DEFAULT_GEMINI_MODEL, instructions = '', input, schema, googleSearch = false, maxOutputTokens = 2400 }) {
+export async function geminiGenerate({ apiKey, model = DEFAULT_GEMINI_MODEL, instructions = '', input, schema, googleSearch = false, maxOutputTokens = 2400, task = 'default' }) {
   if (!apiKey) throw Object.assign(new Error('GEMINI_API_KEY não configurada.'), { code: 'GEMINI_KEY_MISSING', status: 503 })
 
   const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
@@ -77,13 +79,16 @@ export async function geminiGenerate({ apiKey, model = DEFAULT_GEMINI_MODEL, ins
   }
   const text = extractText(payload)
   const data = schema ? parseJson(text) : text
-  return { data, model, requestId, usage: normalizeUsage(payload?.usageMetadata), groundingMetadata: payload?.candidates?.[0]?.groundingMetadata || null }
+  const usage = normalizeUsage(payload?.usageMetadata)
+  recordAiUsage({ task, provider: 'gemini', model, usage, result: 'success', metadata: { googleSearch } })
+  return { data, model, requestId, usage, groundingMetadata: payload?.candidates?.[0]?.groundingMetadata || null }
 }
 
 export async function analyzeProductWithGemini({ apiKey, product, query = '' }) {
   return geminiGenerate({
     apiKey,
     model: selectGeminiModel('productResearch'),
+    task: 'productResearch',
     googleSearch: true,
     instructions: 'Você é o analista de produto do Achados em 1 Min. Pesquise na Web quando necessário. Separe fatos encontrados de inferências. Não invente preço, vendas, avaliações ou disponibilidade. Avalie potencial comercial e para conteúdo vertical.',
     input: `Produto: ${compact(product)}\nBusca original: ${query}`,
@@ -111,6 +116,7 @@ export async function generateContentWithGemini({ apiKey, product, plan, perform
   return geminiGenerate({
     apiKey,
     model: selectGeminiModel('creative'),
+    task: 'creative',
     instructions: 'Crie copy curta, natural e comercial em português do Brasil para conteúdo vertical. Não invente fatos sobre o produto e evite promessas absolutas.',
     input: `Produto: ${compact(product)}\nPlano: ${compact(plan)}\nAprendizados: ${compact(performance)}`,
     schema: {
