@@ -30,7 +30,8 @@ async function readJsonBody(req) {
     chunks.push(chunk)
   }
   const raw = Buffer.concat(chunks).toString('utf8')
-  return raw ? JSON.parse(raw) : {}
+  if (!raw) return {}
+  try { return JSON.parse(raw) } catch { throw Object.assign(new Error('JSON inválido. Revise os dados enviados e tente novamente.'), { status: 400, code: 'INVALID_JSON' }) }
 }
 async function buildRuntimeEnv() {
   const [openaiKey, googleKey] = await Promise.all([getProviderSecret('openai'), getProviderSecret('google')])
@@ -62,7 +63,8 @@ async function testProvider(id, key) {
   return { ok: false, status: result.status, message: providerFailure(id, result.status, parsed.message) }
 }
 function safeDistPath(pathname) {
-  const decoded = decodeURIComponent(pathname)
+  let decoded
+  try { decoded = decodeURIComponent(pathname) } catch { return null }
   const candidate = path.resolve(distDir, decoded.replace(/^\/+/, ''))
   return candidate === distDir || candidate.startsWith(`${distDir}${path.sep}`) ? candidate : null
 }
@@ -123,7 +125,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (isAuthCheck) return sendJson(res, 200, { ok: true, authenticated: true })
-    if (isCredits) return sendJson(res, 200, { ok: true, ...getAiCredits('anonymous'), catalog: getCreditCatalog() })
+    if (isCredits) return sendJson(res, 200, { ok: true, ...getAiCredits(auth.userId), catalog: getCreditCatalog() })
     if (isEngineeringMetrics) return sendJson(res, 200, { ok: true, metrics: await getEngineeringMetrics() })
     if (isEngineeringAudit) {
       const body = await readJsonBody(req)
@@ -162,24 +164,24 @@ const server = http.createServer(async (req, res) => {
     const runtimeEnv = await buildRuntimeEnv()
     if (aiTask) {
       const body = await readJsonBody(req)
-      const result = await runRoutedAi({ task: aiTask, complexity: body?.complexity || 'medium', userId: body?.userId || 'anonymous', body })
+      const result = await runRoutedAi({ task: aiTask, complexity: body?.complexity || 'medium', userId: auth.userId, body })
       const payloadKey = { productResearch: 'intelligence', creative: 'plan', model: 'selection', quality: 'quality', copy: 'copy', videoScript: 'script', performance: 'analysis', copilot: 'copilot', knowledge: 'knowledge' }[aiTask]
       return sendJson(res, 200, { ok: true, [payloadKey]: result })
     }
 
     if (isCreativePlan) {
       const body = await readJsonBody(req)
-      const result = await runRoutedAi({ task: 'creative', complexity: body?.complexity || 'medium', userId: body?.userId || 'anonymous', body })
+      const result = await runRoutedAi({ task: 'creative', complexity: body?.complexity || 'medium', userId: auth.userId, body })
       return sendJson(res, 200, { ok: true, plan: result })
     }
     if (isModelAnalysis) {
       const body = await readJsonBody(req)
-      const result = await runRoutedAi({ task: 'model', complexity: body?.complexity || 'medium', userId: body?.userId || 'anonymous', body: { ...body, models: body?.models || body?.images || [] } })
+      const result = await runRoutedAi({ task: 'model', complexity: body?.complexity || 'medium', userId: auth.userId, body: { ...body, models: body?.models || body?.images || [] } })
       return sendJson(res, 200, { ok: true, selection: result })
     }
     if (isProductAnalysis) {
       const body = await readJsonBody(req)
-      const result = await runRoutedAi({ task: 'productResearch', complexity: body?.complexity || 'medium', userId: body?.userId || 'anonymous', body })
+      const result = await runRoutedAi({ task: 'productResearch', complexity: body?.complexity || 'medium', userId: auth.userId, body })
       return sendJson(res, 200, { ok: true, intelligence: result })
     }
 
@@ -203,15 +205,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/images/generate') {
       const result = await runIdempotentMedia(req, 'image', async () => {
         const concepts = Array.isArray(body?.concepts) ? body.concepts : []
-        const reservation = reserveMediaCredits(body?.userId || 'anonymous', 'image', { quantity: concepts.length || 1 })
+        const reservation = reserveMediaCredits(auth.userId, 'image', { quantity: concepts.length || 1 })
         try {
           let imageResult = await handleImageGeneration(body, runtimeEnv)
           const failedWithReference = imageResult?.status >= 500 && concepts.some(c => c?.productImage || (Array.isArray(c?.modelReferences) && c.modelReferences.length))
           if (failedWithReference) {
-            const retryBody = {
-              ...body,
-              concepts: concepts.map(c => ({ ...c, productImage: null, modelReferences: [], prompt: `${String(c.prompt || '').slice(0, 8200)}\n\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000) }))
-            }
+            const retryBody = { ...body, concepts: concepts.map(c => ({ ...c, productImage: null, modelReferences: [], prompt: `${String(c.prompt || '').slice(0, 8200)}\n\nGere a imagem mantendo com máxima fidelidade os detalhes descritos do produto e da modelo, mas sem depender de arquivo de referência.`.slice(0, 9000) })) }
             const retry = await handleImageGeneration(retryBody, runtimeEnv)
             if (retry?.status < 500) imageResult = retry
           }
@@ -227,7 +226,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const result = await runIdempotentMedia(req, 'video', async () => {
-      const reservation = reserveMediaCredits(body?.userId || 'anonymous', 'video', { durationSeconds: body?.durationSeconds || body?.duration || 8, voice: Boolean(body?.voice || body?.voiceEnabled) })
+      const reservation = reserveMediaCredits(auth.userId, 'video', { durationSeconds: body?.durationSeconds || body?.duration || 8, voice: Boolean(body?.voice || body?.voiceEnabled) })
       try {
         const videoResult = await handleVideoGeneration(body, runtimeEnv)
         if (videoResult?.status === 200) commitCreditReservation(reservation.reservationId)
