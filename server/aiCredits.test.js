@@ -28,11 +28,11 @@ describe('aiCredits', () => {
     expect(getAiCreditBalance(userId)).toBe(before)
   })
 
-  it('usa um catálogo único para imagem e vídeo', () => {
+  it('usa um catálogo único para todas as etapas', () => {
     expect(getMediaCreditCost('image')).toBe(4)
     expect(getMediaCreditCost('video', { durationSeconds: 8 })).toBe(80)
     expect(getMediaCreditCost('video', { durationSeconds: 8, voice: true })).toBe(82)
-    expect(getCreditCatalog().map(item => item.id)).toEqual(['image', 'video-silent', 'video-voice', 'ai'])
+    expect(getCreditCatalog().map(item => item.id)).toEqual(['product', 'creative', 'model', 'quality', 'copy', 'video-script', 'performance', 'copilot', 'knowledge', 'image', 'video-silent', 'video-voice'])
   })
 
   it('cobra e devolve o custo de uma mídia', () => {
