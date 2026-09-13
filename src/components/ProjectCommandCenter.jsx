@@ -14,20 +14,23 @@ const buttonStyle = { border: 0, background: '#f1f5f9', borderRadius: 9, padding
 function Status({ ok, label }) { return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: ok ? '#dcfce7' : '#fee2e2', color: ok ? '#166534' : '#991b1b' }}>{ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}{label}</span> }
 
 export default function ProjectCommandCenter({ children }) {
+  const engineeringEnabled = import.meta.env.DEV || import.meta.env.VITE_ENGINEERING_CENTER === 'true'
   const [open, setOpen] = useState(false); const [tab, setTab] = useState('overview'); const [events, setEvents] = useState([]); const [health, setHealth] = useState(null); const [loading, setLoading] = useState(false); const [gateText, setGateText] = useState(''); const [productions, setProductions] = useState([]); const [audits, setAudits] = useState([])
-  useEffect(() => installEngineeringTelemetry(), [])
+  useEffect(() => { if (engineeringEnabled) installEngineeringTelemetry() }, [engineeringEnabled])
   const refreshLocal = useCallback(() => { setEvents(getEngineeringEvents()); setProductions(listProductionHistory()); setAudits(listAuditLog()) }, [])
   const runDiagnostics = useCallback(async () => { setLoading(true); try { setHealth(await runSystemDiagnostics()); recordAudit('system.diagnostics') } finally { setLoading(false); refreshLocal() } }, [refreshLocal])
   useEffect(() => {
-    if (!open) return undefined
+    if (!engineeringEnabled || !open) return undefined
     const timer = window.setTimeout(() => { refreshLocal(); void runDiagnostics() }, 0)
     return () => window.clearTimeout(timer)
-  }, [open, refreshLocal, runDiagnostics])
+  }, [engineeringEnabled, open, refreshLocal, runDiagnostics])
   const metrics = useMemo(() => summarizeEngineeringEvents(events), [events]); const costs = useMemo(() => summarizeAiCosts(events), [events]); const gate = useMemo(() => runQualityGate(gateText, { minLength: 1, maxLength: 50000 }), [gateText])
   function wipeTelemetry() { clearEngineeringEvents(); recordAudit('telemetry.clear'); refreshLocal() }
   function wipeAudit() { clearAuditLog(); refreshLocal() }
   function wipeProductions() { clearProductionHistory(); recordAudit('production_history.clear'); refreshLocal() }
   function snapshotProduction() { saveProduction({ name: 'Snapshot do projeto', status: 'diagnóstico', summary: `${metrics.totalRequests} requests, ${metrics.successRate}% de sucesso` }); recordAudit('production.snapshot'); refreshLocal() }
+
+  if (!engineeringEnabled) return children
 
   return <>{children}<button type="button" onClick={() => setOpen(true)} aria-label="Abrir Centro de Engenharia" style={{ position: 'fixed', right: 18, bottom: 18, zIndex: 5000, border: 0, borderRadius: 999, padding: '12px 16px', display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer', background: '#0f172a', color: '#fff', fontWeight: 800, boxShadow: '0 10px 30px rgba(15,23,42,.25)' }}><Gauge size={17} /> Centro</button>
     {open && <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Centro de Engenharia" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false) }}><aside style={cardStyle}>
