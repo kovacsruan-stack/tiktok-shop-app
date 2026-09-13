@@ -1,0 +1,1 @@
+O AI Cost Center mede tokens e custo estimado por provider e tarefa. A integração atual registra chamadas Gemini bem-sucedidas, incluindo pesquisa Web, sem expor chaves.
