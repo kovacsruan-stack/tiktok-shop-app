@@ -1,8 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
-import net from 'node:net'
 import path from 'node:path'
-import tls from 'node:tls'
+import { hasRedis, redisDelete, redisGet, redisSet } from './redisStore.js'
 
 const dataDir = path.resolve(process.env.PROVIDER_SECRET_DATA_DIR || '.data')
 const filePath = path.join(dataDir, 'provider-secrets.enc')
@@ -31,80 +30,59 @@ function decryptValue(payload) {
   return JSON.parse(decrypted.toString('utf8'))
 }
 
-function redisConfig() {
-  const raw = String(process.env.REDIS_URL || '').trim()
-  if (!raw) return null
-  const url = new URL(raw)
-  if (!['redis:', 'rediss:'].includes(url.protocol)) throw Object.assign(new Error('REDIS_URL deve usar redis:// ou rediss://.'), { status: 500, code: 'PROVIDER_REDIS_URL_INVALID' })
-  return { host: url.hostname, port: Number(url.port || 6379), username: url.username ? decodeURIComponent(url.username) : '', password: url.password ? decodeURIComponent(url.password) : '', tls: url.protocol === 'rediss:' }
+async function readFileStore() {
+  try { return decryptValue(await fs.readFile(filePath, 'utf8')) } catch (error) { if (error?.code === 'ENOENT') return {}; throw error }
 }
-
-function encodeRedisCommand(parts) {
-  const buffers = [Buffer.from(`*${parts.length}\r\n`)]
-  for (const part of parts) { const value = Buffer.from(String(part)); buffers.push(Buffer.from(`$${value.length}\r\n`), value, Buffer.from('\r\n')) }
-  return Buffer.concat(buffers)
-}
-
-function parseRedisReply(buffer) {
-  const lineEnd = buffer.indexOf('\r\n')
-  if (lineEnd < 0) return null
-  const prefix = String.fromCharCode(buffer[0])
-  const line = buffer.subarray(1, lineEnd).toString('utf8')
-  if (prefix === '+' || prefix === ':') return { value: prefix === ':' ? Number(line) : line }
-  if (prefix === '-') throw new Error(line)
-  if (prefix === '$') { const length = Number(line); if (length === -1) return { value: null }; const start = lineEnd + 2; const end = start + length; if (end + 2 > buffer.length) return null; return { value: buffer.subarray(start, end).toString('utf8') } }
-  throw new Error(`Resposta Redis desconhecida: ${prefix}`)
-}
-
-async function redisCommand(parts) {
-  const config = redisConfig()
-  if (!config) throw new Error('REDIS_URL não configurada.')
-  return new Promise((resolve, reject) => {
-    let socket
-    let settled = false
-    let buffer = Buffer.alloc(0)
-    const finish = (fn, value) => { if (settled) return; settled = true; socket?.destroy(); fn(value) }
-    const readReply = chunk => { buffer = Buffer.concat([buffer, chunk]); try { const parsed = parseRedisReply(buffer); if (parsed) finish(resolve, parsed.value) } catch (error) { finish(reject, error) } }
-    const onError = error => finish(reject, error)
-    const sendCommand = () => { socket.write(encodeRedisCommand(parts)); socket.on('data', readReply) }
-    const authenticate = () => {
-      if (!config.username && !config.password) return sendCommand()
-      let authBuffer = Buffer.alloc(0)
-      const onAuthData = chunk => { authBuffer = Buffer.concat([authBuffer, chunk]); try { const parsed = parseRedisReply(authBuffer); if (!parsed) return; socket.off('data', onAuthData); if (parsed.value !== 'OK') throw new Error('Autenticação no datastore falhou.'); sendCommand() } catch (error) { socket.off('data', onAuthData); finish(reject, error) } }
-      socket.on('data', onAuthData)
-      socket.write(encodeRedisCommand(config.username ? ['AUTH', config.username, config.password] : ['AUTH', config.password]))
-    }
-    socket = config.tls ? tls.connect({ host: config.host, port: config.port, servername: config.host }) : net.createConnection({ host: config.host, port: config.port })
-    socket.setTimeout(8000, () => finish(reject, new Error('Tempo limite ao acessar o datastore de providers.')))
-    socket.once('error', onError)
-    socket.once(config.tls ? 'secureConnect' : 'connect', authenticate)
-  })
-}
-
-async function readFileStore() { try { return decryptValue(await fs.readFile(filePath, 'utf8')) } catch (error) { if (error?.code === 'ENOENT') return {}; throw error } }
 async function writeFileStore(store) { await fs.mkdir(dataDir, { recursive: true }); await fs.writeFile(filePath, encryptValue(store), 'utf8') }
 function envKeyForProvider(providerId) { if (providerId === 'openai') return String(process.env.OPENAI_API_KEY || '').trim(); if (providerId === 'google') return String(process.env.GEMINI_API_KEY || '').trim(); return '' }
 
 async function getStoredProvider(providerId) {
-  if (redisConfig()) { const payload = await redisCommand(['GET', `${redisPrefix}${providerId}`]); return payload ? decryptValue(payload) : null }
+  if (hasRedis()) {
+    const payload = await redisGet(`${redisPrefix}${providerId}`)
+    if (payload) return decryptValue(payload)
+    const local = (await readFileStore())[providerId] || null
+    if (local) await redisSet(`${redisPrefix}${providerId}`, encryptValue(local)).catch(() => {})
+    return local
+  }
   return (await readFileStore())[providerId] || null
 }
 async function setStoredProvider(providerId, value) {
-  if (redisConfig()) return redisCommand(['SET', `${redisPrefix}${providerId}`, encryptValue(value)])
+  if (hasRedis()) return redisSet(`${redisPrefix}${providerId}`, encryptValue(value))
   const store = await readFileStore(); store[providerId] = value; return writeFileStore(store)
 }
 async function deleteStoredProvider(providerId) {
-  if (redisConfig()) return redisCommand(['DEL', `${redisPrefix}${providerId}`])
+  if (hasRedis()) return redisDelete(`${redisPrefix}${providerId}`)
   const store = await readFileStore(); delete store[providerId]; return writeFileStore(store)
+}
+
+async function validateProviderKey(providerId, apiKey) {
+  const url = providerId === 'openai'
+    ? 'https://api.openai.com/v1/models'
+    : 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1'
+  const headers = providerId === 'openai'
+    ? { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }
+    : { 'x-goog-api-key': apiKey, Accept: 'application/json' }
+  let response
+  try { response = await fetch(url, { headers }) } catch (error) { throw Object.assign(new Error(`Não foi possível validar a API Key: ${error.message || 'falha de rede'}`), { status: 502, code: 'PROVIDER_VALIDATION_FAILED' }) }
+  if (response.ok) return true
+  let message = `Provider respondeu HTTP ${response.status}.`
+  try { const payload = await response.json(); message = payload?.error?.message || message } catch {}
+  throw Object.assign(new Error(message), { status: response.status, code: 'PROVIDER_AUTH_ERROR' })
 }
 
 export async function listProviderSecrets() {
   const envKeys = { openai: envKeyForProvider('openai'), google: envKeyForProvider('google') }
   const stored = await Promise.all(providers.map(async id => [id, await getStoredProvider(id)]))
   const storedByProvider = Object.fromEntries(stored)
-  const storedSource = redisConfig() ? 'encrypted-redis' : 'encrypted-store'
+  const storedSource = hasRedis() ? 'encrypted-redis' : 'encrypted-store'
   return providers.map(id => ({ id, configured: Boolean(envKeys[id] || storedByProvider[id]?.key), updatedAt: storedByProvider[id]?.updatedAt || null, source: envKeys[id] ? 'environment' : (storedByProvider[id]?.key ? storedSource : 'none') }))
 }
 export async function getProviderSecret(providerId) { return envKeyForProvider(providerId) || (await getStoredProvider(providerId))?.key || null }
-export async function setProviderSecret(providerId, key) { if (!providers.includes(providerId)) throw new Error('Provider não suportado.'); return setStoredProvider(providerId, { key, updatedAt: new Date().toISOString() }) }
+export async function setProviderSecret(providerId, key) {
+  if (!providers.includes(providerId)) throw new Error('Provider não suportado.')
+  const normalizedKey = String(key || '').trim()
+  if (!normalizedKey) throw Object.assign(new Error('API Key ausente.'), { status: 400, code: 'PROVIDER_KEY_MISSING' })
+  await validateProviderKey(providerId, normalizedKey)
+  return setStoredProvider(providerId, { key: normalizedKey, updatedAt: new Date().toISOString() })
+}
 export async function deleteProviderSecret(providerId) { if (!providers.includes(providerId)) throw new Error('Provider não suportado.'); return deleteStoredProvider(providerId) }

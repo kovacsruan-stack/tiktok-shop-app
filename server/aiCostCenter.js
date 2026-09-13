@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { hasRedis, redisGet, redisSet, redisDelete } from './redisStore.js'
 
 const COST_RATES = {
   gemini: {
@@ -14,10 +15,23 @@ const COST_RATES = {
 
 const MAX_RECORDS = 5000
 const dataPath = path.resolve(process.env.AI_COST_DATA_PATH || '.data/ai-usage.json')
-const records = loadRecords()
+const redisKey = 'achados-em-1-min:ai-usage'
 
-function loadRecords() {
+async function loadRecords() {
   try {
+    if (hasRedis()) {
+      const remote = await redisGet(redisKey)
+      if (remote) {
+        const value = JSON.parse(remote)
+        return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
+      }
+      try {
+        const local = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+        const records = Array.isArray(local) ? local.slice(-MAX_RECORDS) : []
+        if (records.length) await redisSet(redisKey, JSON.stringify(records)).catch(() => {})
+        return records
+      } catch { return [] }
+    }
     const value = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
     return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
   } catch {
@@ -25,11 +39,18 @@ function loadRecords() {
   }
 }
 
+const records = await loadRecords()
+
 function persist() {
+  const payload = JSON.stringify(records)
   try {
+    if (hasRedis()) {
+      redisSet(redisKey, payload).catch(() => {})
+      return
+    }
     fs.mkdirSync(path.dirname(dataPath), { recursive: true })
     const tempPath = `${dataPath}.tmp`
-    fs.writeFileSync(tempPath, JSON.stringify(records), 'utf8')
+    fs.writeFileSync(tempPath, payload, 'utf8')
     fs.renameSync(tempPath, dataPath)
   } catch {
     // Telemetry must never break an AI request.
@@ -96,7 +117,8 @@ export function summarizeAiUsage(filters = {}) {
 
 export function clearAiUsage() {
   records.length = 0
-  try { fs.rmSync(dataPath, { force: true }) } catch {}
+  if (hasRedis()) redisDelete(redisKey).catch(() => {})
+  else { try { fs.rmSync(dataPath, { force: true }) } catch {} }
 }
 
 export { COST_RATES }
