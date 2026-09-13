@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { runRoutedAi } from './aiRouterAdapter.js'
+import { getAdapterProviderAvailability } from './aiRouterAdapter.js'
 
 describe('aiRouterAdapter', () => {
-  it('mantém tarefas sem suporte Gemini disponíveis apenas no OpenAI', async () => {
-    const result = await runRoutedAi({ task: 'model', body: { models: [] }, userId: 'test' })
-    expect(['openai', 'gemini']).toContain(result.provider)
+  it('habilita Gemini apenas para tarefas realmente suportadas', () => {
+    expect(getAdapterProviderAvailability('productResearch', { geminiKey: 'gemini', openaiKey: 'openai' })).toEqual({ gemini: true, openai: true })
+    expect(getAdapterProviderAvailability('creative', { geminiKey: 'gemini', openaiKey: 'openai' })).toEqual({ gemini: true, openai: true })
+    expect(getAdapterProviderAvailability('model', { geminiKey: 'gemini', openaiKey: 'openai' })).toEqual({ gemini: false, openai: true })
+    expect(getAdapterProviderAvailability('quality', { geminiKey: 'gemini', openaiKey: 'openai' })).toEqual({ gemini: false, openai: true })
+  })
+
+  it('não anuncia provider sem chave', () => {
+    expect(getAdapterProviderAvailability('productResearch', { geminiKey: '', openaiKey: 'openai' })).toEqual({ gemini: false, openai: true })
+    expect(getAdapterProviderAvailability('productResearch', { geminiKey: 'gemini', openaiKey: '' })).toEqual({ gemini: true, openai: false })
+    expect(getAdapterProviderAvailability('model', { geminiKey: 'gemini', openaiKey: '' })).toEqual({ gemini: false, openai: false })
   })
 })
