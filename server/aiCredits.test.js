@@ -1,5 +1,5 @@
-import { describe, expect, it, beforeEach } from 'vitest'
-import { AI_CREDIT_COSTS, consumeAiCredits, getAiCreditBalance, refundAiCredits, resetAiCreditsForTests } from './aiCredits.js'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { AI_CREDIT_COSTS, consumeAiCredits, getAiCreditBalance, refundAiCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
 
 describe('aiCredits', () => {
   beforeEach(() => resetAiCreditsForTests())
@@ -14,7 +14,9 @@ describe('aiCredits', () => {
 
   it('bloqueia consumo quando não há créditos suficientes', () => {
     const userId = 'test-user'
-    for (let i = 0; i < 100; i += 1) consumeAiCredits(userId, 'videoScript')
+    resetAiCredits(userId, AI_CREDIT_COSTS.videoScript * 2)
+    consumeAiCredits(userId, 'videoScript')
+    consumeAiCredits(userId, 'videoScript')
     expect(() => consumeAiCredits(userId, 'videoScript')).toThrow(/créditos/i)
   })
 
