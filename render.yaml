@@ -20,9 +20,13 @@ services:
         value: gemini-omni-1.1-flash
       - key: PROVIDER_SECRET_DATA_DIR
         value: .data
+      - key: AI_COST_DATA_PATH
+        value: .data/ai-usage.json
       - key: OPENAI_API_KEY
         sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: PROVIDER_SECRET_KEY
+        sync: false
+      - key: REDIS_URL
         sync: false
