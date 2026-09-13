@@ -1,17 +1,15 @@
-import { spendWalletUsd } from './creditWallet'
-
 const STORAGE_KEY = 'achados-em-1-min:usage-v1'
 const BUDGET_KEY = 'achados-em-1-min:budgets-v1'
 const MAX_EVENTS = 2000
 
-const DEFAULT_BUDGETS = { openai: 20, google: 10 }
+const DEFAULT_BUDGETS = { app: 30 }
 
 export const COST_RULES = {
-  text: { provider: 'openai', label: 'IA / texto', inputPerMillion: 0.20, outputPerMillion: 1.20 },
-  webSearch: { provider: 'openai', label: 'Pesquisa na web', perCall: 0.01 },
-  image: { provider: 'openai', label: 'Imagem GPT Image 2', low: 0.005, medium: 0.041, high: 0.165 },
-  video: { provider: 'google', label: 'Vídeo', perSecond: 0.10 },
-  fileSearch: { provider: 'openai', label: 'Busca no conhecimento', perCall: 0.0025 },
+  text: { label: 'IA / texto', inputPerMillion: 0.20, outputPerMillion: 1.20 },
+  webSearch: { label: 'Pesquisa na web', perCall: 0.01 },
+  image: { label: 'Imagem', low: 0.005, medium: 0.041, high: 0.165 },
+  video: { label: 'Vídeo', perSecond: 0.10 },
+  fileSearch: { label: 'Busca no conhecimento', perCall: 0.0025 },
 }
 
 const ACTION_LABELS = {
@@ -68,16 +66,13 @@ export function estimateAction(action, details = {}) {
 
 export function recordUsage({ action, provider = '', costUsd = 0, estimated = true, details = {} }) {
   const normalizedCost = Math.max(0, Number(costUsd || 0))
-  const walletCharge = normalizedCost > 0 ? spendWalletUsd({ amountUsd: normalizedCost, action, provider }) : { ok: true }
   const event = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     action,
     label: ACTION_LABELS[action] || action,
-    provider,
+    provider: '',
     costUsd: normalizedCost,
     estimated: Boolean(estimated),
-    walletDebited: Boolean(walletCharge.ok),
-    walletReason: walletCharge.reason || '',
     details,
     createdAt: new Date().toISOString(),
   }
@@ -96,16 +91,7 @@ export function getUsageSummary() {
   const monthEvents = events.filter(event => String(event.createdAt || '').slice(0, 7) === monthKey)
   const total = monthEvents.reduce((sum, event) => sum + Number(event.costUsd || 0), 0)
   const byAction = monthEvents.reduce((acc, event) => { acc[event.action] = (acc[event.action] || 0) + Number(event.costUsd || 0); return acc }, {})
-  const byProvider = monthEvents.reduce((acc, event) => { acc[event.provider] = (acc[event.provider] || 0) + Number(event.costUsd || 0); return acc }, {})
-  return {
-    monthKey,
-    total,
-    byAction,
-    byProvider,
-    budgets,
-    remaining: { openai: Math.max(0, budgets.openai - Number(byProvider.openai || 0)), google: Math.max(0, budgets.google - Number(byProvider.google || 0)) },
-    events: monthEvents,
-  }
+  return { monthKey, total, byAction, byProvider: {}, budgets, remaining: { app: Math.max(0, budgets.app - total) }, events: monthEvents }
 }
 
 export function actionLabel(action) { return ACTION_LABELS[action] || action }
