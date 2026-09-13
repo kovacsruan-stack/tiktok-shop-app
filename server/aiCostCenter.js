@@ -1,0 +1,103 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+const COST_RATES = {
+  gemini: {
+    inputPerMillionTokens: Number(process.env.GEMINI_INPUT_COST_PER_MILLION || 0),
+    outputPerMillionTokens: Number(process.env.GEMINI_OUTPUT_COST_PER_MILLION || 0),
+  },
+  openai: {
+    inputPerMillionTokens: Number(process.env.OPENAI_INPUT_COST_PER_MILLION || 0),
+    outputPerMillionTokens: Number(process.env.OPENAI_OUTPUT_COST_PER_MILLION || 0),
+  },
+}
+
+const MAX_RECORDS = 5000
+const dataPath = path.resolve(process.env.AI_COST_DATA_PATH || '.data/ai-usage.json')
+
+function readPersistedRecords() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+    return Array.isArray(parsed) ? parsed.slice(-MAX_RECORDS) : []
+  } catch {
+    return []
+  }
+}
+
+const records = readPersistedRecords()
+
+function persist() {
+  try {
+    fs.mkdirSync(path.dirname(dataPath), { recursive: true })
+    const temporary = `${dataPath}.tmp`
+    fs.writeFileSync(temporary, JSON.stringify(records.slice(-MAX_RECORDS)), 'utf8')
+    fs.renameSync(temporary, dataPath)
+  } catch {
+    // Cost telemetry must never break the main AI request.
+  }
+}
+
+function tokenValue(usage = {}) {
+  const inputTokens = Number(usage.inputTokens ?? usage.promptTokens ?? 0)
+  const outputTokens = Number(usage.outputTokens ?? usage.completionTokens ?? 0)
+  const totalTokens = Number(usage.totalTokens ?? (inputTokens + outputTokens))
+  return { inputTokens, outputTokens, totalTokens }
+}
+
+export function estimateAiCost(provider, usage = {}, rates = COST_RATES) {
+  const tokens = tokenValue(usage)
+  const rate = rates[provider] || { inputPerMillionTokens: 0, outputPerMillionTokens: 0 }
+  const cost = (tokens.inputTokens / 1_000_000) * Number(rate.inputPerMillionTokens || 0)
+    + (tokens.outputTokens / 1_000_000) * Number(rate.outputPerMillionTokens || 0)
+  return Number(cost.toFixed(8))
+}
+
+export function recordAiUsage({ userId = 'anonymous', task = 'default', provider = 'unknown', model = '', usage = {}, result = 'success', metadata = {} } = {}) {
+  const tokens = tokenValue(usage)
+  const record = {
+    id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    userId,
+    task,
+    provider,
+    model,
+    ...tokens,
+    estimatedCost: estimateAiCost(provider, tokens),
+    result,
+    metadata,
+    createdAt: new Date().toISOString(),
+  }
+  records.push(record)
+  if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS)
+  persist()
+  return record
+}
+
+export function listAiUsage(filters = {}) {
+  return records.filter((record) => {
+    if (filters.provider && record.provider !== filters.provider) return false
+    if (filters.task && record.task !== filters.task) return false
+    if (filters.userId && record.userId !== filters.userId) return false
+    return true
+  })
+}
+
+export function summarizeAiUsage(filters = {}) {
+  const items = listAiUsage(filters)
+  return items.reduce((summary, item) => {
+    summary.requests += 1
+    summary.inputTokens += item.inputTokens
+    summary.outputTokens += item.outputTokens
+    summary.totalTokens += item.totalTokens || item.inputTokens + item.outputTokens
+    summary.estimatedCost += item.estimatedCost
+    summary.byProvider[item.provider] = (summary.byProvider[item.provider] || 0) + item.estimatedCost
+    summary.byTask[item.task] = (summary.byTask[item.task] || 0) + item.estimatedCost
+    return summary
+  }, { requests: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0, byProvider: {}, byTask: {} })
+}
+
+export function clearAiUsage() {
+  records.length = 0
+  try { fs.rmSync(dataPath, { force: true }) } catch {}
+}
+
+export { COST_RATES }
