@@ -37,7 +37,13 @@ async function writeFileStore(store) { await fs.mkdir(dataDir, { recursive: true
 function envKeyForProvider(providerId) { if (providerId === 'openai') return String(process.env.OPENAI_API_KEY || '').trim(); if (providerId === 'google') return String(process.env.GEMINI_API_KEY || '').trim(); return '' }
 
 async function getStoredProvider(providerId) {
-  if (hasRedis()) { const payload = await redisGet(`${redisPrefix}${providerId}`); return payload ? decryptValue(payload) : null }
+  if (hasRedis()) {
+    const payload = await redisGet(`${redisPrefix}${providerId}`)
+    if (payload) return decryptValue(payload)
+    const local = (await readFileStore())[providerId] || null
+    if (local) await redisSet(`${redisPrefix}${providerId}`, encryptValue(local)).catch(() => {})
+    return local
+  }
   return (await readFileStore())[providerId] || null
 }
 async function setStoredProvider(providerId, value) {
