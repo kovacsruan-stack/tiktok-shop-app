@@ -1,0 +1,1 @@
+A integração registra telemetria de uso do Gemini sem alterar o contrato da resposta.
