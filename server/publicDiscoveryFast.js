@@ -1,6 +1,7 @@
 import { normalizeProduct, productSources } from '../src/data/productDomain.js'
 import { getProviderSecret } from './providerSecrets.js'
-import { assertSafeExternalUrl, } from './security.js'
+import { analyzeProductWithGemini, geminiGenerate, selectGeminiModel } from './geminiProvider.js'
+import { assertSafeExternalUrl } from './security.js'
 import { assertSafeExternalUrlResolved } from './externalUrlSecurity.js'
 
 const timeoutMs = 30000
@@ -27,84 +28,35 @@ function jsonLdProducts(html) { const products = []; for (const script of html.m
 function validForSource(url, source) { try { const host = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); if (source.domains.length) return source.domains.some(domain => host === domain || host.endsWith(`.${domain}`)); return !excludedWebDomains.some(domain => host === domain || host.endsWith(`.${domain}`)) } catch { return false } }
 function extractImages(html, pageUrl, json) { const images = []; const add = value => { const url = absoluteUrl(value, pageUrl); if (!url || images.includes(url) || blockedImage.test(url) || !/^https:\/\//i.test(url) || !assertSafeExternalUrl(url)) return; images.push(url) }; const jsonImages = Array.isArray(json?.image) ? json.image : [json?.image]; jsonImages.forEach(item => add(typeof item === 'string' ? item : item?.url)); add(meta(html, 'og:image')); add(meta(html, 'twitter:image')); const attrs = html.match(/(?:src|data-src|data-original|data-lazy-src|data-image|srcset)=["'][^"']+["']/gi) || []; for (const attr of attrs.slice(0, 250)) { const raw = attr.replace(/^[^=]+=["']|["']$/g, ''); raw.split(',').forEach(part => add(part.trim().split(/\s+/)[0])); if (images.length >= 8) break } return images.slice(0, 8) }
 function extractPrice(html, json, offers) { const direct = offers?.price ?? offers?.lowPrice ?? json?.price; const directNumber = parseNumber(direct); if (directNumber !== null && directNumber > 0) return directNumber; const metaPrice = meta(html, 'product:price:amount') || meta(html, 'product:price') || meta(html, 'price'); const metaNumber = parseNumber(metaPrice); if (metaNumber !== null && metaNumber > 0) return metaNumber; for (const pattern of [/R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{2})?)/i,/"price"\s*:\s*["']?([0-9]+(?:[.,][0-9]{1,2})?)/i,/"salePrice"\s*:\s*["']?([0-9]+(?:[.,][0-9]{1,2})?)/i]) { const value = parseNumber(html.match(pattern)?.[1]); if (value !== null && value > 0) return value } return null }
-function extractProduct(html, pageUrl, source, candidate) { const json = jsonLdProducts(html)[0] || {}; const offers = Array.isArray(json.offers) ? json.offers[0] : json.offers || {}; const images = extractImages(html, pageUrl, json); const name = clean(json.name || meta(html, 'og:title') || meta(html, 'twitter:title') || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || candidate.name); const description = clean(json.description || meta(html, 'og:description') || meta(html, 'description') || candidate.description); const price = extractPrice(html, json, offers) ?? parseNumber(candidate.price); const currency = clean(offers.priceCurrency || meta(html, 'product:price:currency') || candidate.currency || 'BRL') || 'BRL'; const image = images[0] || null; if (!name || !image) return null; return normalizeProduct({ id: `${source.source}-${Buffer.from(pageUrl || candidate.productUrl || name).toString('base64url').slice(0, 40)}`, name, category: clean(json.category) || candidate.category || 'Não identificada', price, currency, image, images, rating: parseNumber(json.aggregateRating?.ratingValue), reviewCount: parseNumber(json.aggregateRating?.reviewCount), description, url: pageUrl || candidate.productUrl || '', source: source.source, sourceLabel: source.label, sourceMetadata: { discoveryMethod: 'openai-web-search', imageSource: 'product-page', imageConfidence: 96, extractedImageCount: images.length, discoveredAt: new Date().toISOString(), researchProvider: 'openai', sourceFilter: source.label }, status: 'Imagem encontrada na página do produto' }) }
+function extractProduct(html, pageUrl, source, candidate) { const json = jsonLdProducts(html)[0] || {}; const offers = Array.isArray(json.offers) ? json.offers[0] : json.offers || {}; const images = extractImages(html, pageUrl, json); const name = clean(json.name || meta(html, 'og:title') || meta(html, 'twitter:title') || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || candidate.name); const description = clean(json.description || meta(html, 'og:description') || meta(html, 'description') || candidate.description); const price = extractPrice(html, json, offers) ?? parseNumber(candidate.price); const currency = clean(offers.priceCurrency || meta(html, 'product:price:currency') || candidate.currency || 'BRL') || 'BRL'; const image = images[0] || null; if (!name || !image) return null; return normalizeProduct({ id: `${source.source}-${Buffer.from(pageUrl || candidate.productUrl || name).toString('base64url').slice(0, 40)}`, name, category: clean(json.category) || candidate.category || 'Não identificada', price, currency, image, images, rating: parseNumber(json.aggregateRating?.ratingValue), reviewCount: parseNumber(json.aggregateRating?.reviewCount), description, url: pageUrl || candidate.productUrl || '', source: source.source, sourceLabel: source.label, sourceMetadata: { discoveryMethod: 'ai-web-search', imageSource: 'product-page', imageConfidence: 96, extractedImageCount: images.length, discoveredAt: new Date().toISOString(), researchProvider: candidate.researchProvider || 'gemini', sourceFilter: source.label }, status: 'Imagem encontrada na página do produto' }) }
 
-async function readResponseText(response) {
-  if (!response.body) return ''
-  const reader = response.body.getReader()
-  const chunks = []
-  let total = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > maxPageBytes) {
-        await reader.cancel()
-        const error = new Error('A página externa excede o tamanho máximo permitido.')
-        error.code = 'EXTERNAL_PAGE_TOO_LARGE'
-        throw error
-      }
-      chunks.push(Buffer.from(value))
-    }
-  } finally { reader.releaseLock() }
-  return Buffer.concat(chunks).toString('utf8')
-}
+async function readResponseText(response) { if (!response.body) return ''; const reader = response.body.getReader(); const chunks = []; let total = 0; try { while (true) { const { done, value } = await reader.read(); if (done) break; total += value.byteLength; if (total > maxPageBytes) { await reader.cancel(); const error = new Error('A página externa excede o tamanho máximo permitido.'); error.code = 'EXTERNAL_PAGE_TOO_LARGE'; throw error } chunks.push(Buffer.from(value)) } } finally { reader.releaseLock() } return Buffer.concat(chunks).toString('utf8') }
 
-async function fetchText(url) {
-  if (!assertSafeExternalUrl(url)) throw new Error('URL externa não permitida.')
-  let currentUrl = url
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
-      await assertSafeExternalUrlResolved(currentUrl)
-      const response = await fetch(currentUrl, { redirect: 'manual', signal: controller.signal, headers: { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } })
-      if ([301, 302, 303, 307, 308].includes(response.status)) {
-        const location = response.headers.get('location')
-        if (!location) throw new Error('Redirecionamento externo sem destino válido.')
-        currentUrl = absoluteUrl(location, currentUrl)
-        if (!currentUrl) throw new Error('Redirecionamento externo inválido.')
-        continue
-      }
-      const text = await readResponseText(response)
-      const finalUrl = response.url || currentUrl
-      await assertSafeExternalUrlResolved(finalUrl)
-      return { ok: response.ok, status: response.status, url: finalUrl, text }
-    }
-    throw new Error('Número máximo de redirecionamentos excedido.')
-  } finally { clearTimeout(timer) }
-}
+async function fetchText(url) { if (!assertSafeExternalUrl(url)) throw new Error('URL externa não permitida.'); let currentUrl = url; const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) { await assertSafeExternalUrlResolved(currentUrl); const response = await fetch(currentUrl, { redirect: 'manual', signal: controller.signal, headers: { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' } }); if ([301, 302, 303, 307, 308].includes(response.status)) { const location = response.headers.get('location'); if (!location) throw new Error('Redirecionamento externo sem destino válido.'); currentUrl = absoluteUrl(location, currentUrl); if (!currentUrl) throw new Error('Redirecionamento externo inválido.'); continue } const text = await readResponseText(response); const finalUrl = response.url || currentUrl; await assertSafeExternalUrlResolved(finalUrl); return { ok: response.ok, status: response.status, url: finalUrl, text } } throw new Error('Número máximo de redirecionamentos excedido.') } finally { clearTimeout(timer) } }
 function parseOutputText(data) { if (typeof data?.output_text === 'string') return data.output_text; return (Array.isArray(data?.output) ? data.output : []).filter(item => item?.type === 'message').flatMap(item => Array.isArray(item.content) ? item.content : []).map(item => item?.text || '').filter(Boolean).join('\n') }
 function sourcePrompt(query, category, source) { const domainRule = source.domains.length ? `Use ONLY product pages from these domains: ${source.domains.join(', ')}.` : `Use ecommerce product pages on the open web, excluding: ${excludedWebDomains.join(', ')}.`; return `Pesquise produtos reais para o Achados em 1 Min. Consulta: "${query}". Categoria: "${category}". Fonte selecionada: ${source.label}. ${domainRule} Retorne somente produtos físicos reais e páginas específicas de produto, não artigos, hotéis, serviços, páginas institucionais, categorias ou resultados de pesquisa. Não invente URLs, preços ou produtos. Prefira páginas brasileiras quando possível. Retorne até ${maxResultsPerSource} produtos distintos.` }
-async function searchOpenAI({ query, category, source, apiKey }) { const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { const body = { model: process.env.OPENAI_PRODUCT_SEARCH_MODEL || 'gpt-5.6-luna', input: [{ role: 'system', content: 'Você é o mecanismo de descoberta de produtos do Achados em 1 Min. Pesquise a web com precisão. Nunca fabrique resultados. A URL deve ser a página real do produto encontrada pela pesquisa.' }, { role: 'user', content: sourcePrompt(query, category, source) }], tools: [{ type: 'web_search', ...(source.domains.length ? { filters: { allowed_domains: source.domains } } : {}) }], text: { format: { type: 'json_schema', name: 'product_discovery', strict: true, schema: { type: 'object', additionalProperties: false, properties: { products: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, category: { type: 'string' }, description: { type: 'string' }, price: { type: ['number', 'null'] }, currency: { type: 'string' }, productUrl: { type: 'string' } }, required: ['name', 'category', 'description', 'price', 'currency', 'productUrl'] } } }, required: ['products'] } } } }; const response = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal }); const data = await response.json().catch(() => null); if (!response.ok) { const error = new Error(data?.error?.message || `OpenAI Web Search retornou HTTP ${response.status}.`); error.status = response.status; throw error } const text = parseOutputText(data); const parsed = JSON.parse(text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1] || text); return Array.isArray(parsed?.products) ? parsed.products : [] } finally { clearTimeout(timer) } }
+
+const discoverySchema = { type: 'object', properties: { products: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, category: { type: 'string' }, description: { type: 'string' }, price: { type: ['number', 'null'] }, currency: { type: 'string' }, productUrl: { type: 'string' } }, required: ['name','category','description','price','currency','productUrl'] } } }, required: ['products'] }
+
+async function searchGemini({ query, category, source, apiKey }) { const result = await geminiGenerate({ apiKey, model: selectGeminiModel('productResearch'), input: sourcePrompt(query, category, source), googleSearch: true, instructions: 'Você é o mecanismo de descoberta de produtos do Achados em 1 Min. Pesquise a Web com precisão. Nunca fabrique resultados. A URL deve ser uma página real e específica de produto encontrada pela pesquisa. Retorne somente produtos físicos reais.', schema: discoverySchema, maxOutputTokens: 3000 }); return Array.isArray(result.data?.products) ? result.data.products.map(item => ({ ...item, researchProvider: 'gemini' })) : [] }
+
+async function searchOpenAI({ query, category, source, apiKey }) { const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { const body = { model: process.env.OPENAI_PRODUCT_SEARCH_MODEL || 'gpt-5.6-luna', input: [{ role: 'system', content: 'Você é o mecanismo de descoberta de produtos do Achados em 1 Min. Pesquise a web com precisão. Nunca fabrique resultados. A URL deve ser a página real do produto encontrada pela pesquisa.' }, { role: 'user', content: sourcePrompt(query, category, source) }], tools: [{ type: 'web_search', ...(source.domains.length ? { filters: { allowed_domains: source.domains } } : {}) }], text: { format: { type: 'json_schema', name: 'product_discovery', strict: true, schema: discoverySchema } } }; const response = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal }); const data = await response.json().catch(() => null); if (!response.ok) { const error = new Error(data?.error?.message || `OpenAI Web Search retornou HTTP ${response.status}.`); error.status = response.status; throw error } const text = parseOutputText(data); const parsed = JSON.parse(text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1] || text); return Array.isArray(parsed?.products) ? parsed.products.map(item => ({ ...item, researchProvider: 'openai' })) : [] } finally { clearTimeout(timer) } }
 async function enrichCandidate(candidate, source) { if (!candidate?.productUrl || !validForSource(candidate.productUrl, source) || !assertSafeExternalUrl(candidate.productUrl)) return null; const page = await fetchText(candidate.productUrl).catch(() => null); if (!page?.ok || !validForSource(page.url || candidate.productUrl, source) || !assertSafeExternalUrl(page.url || candidate.productUrl)) return null; return extractProduct(page.text, page.url, source, candidate) }
 
 export async function discoverPublicProducts({ query = '', sources: selected = ['tiktok', 'shopee'], category = 'Todos', limit = 8 } = {}) {
-  const apiKey = await getProviderSecret('openai')
-  if (!apiKey) { const error = new Error('OpenAI não está configurada. Configure a integração OpenAI antes de pesquisar produtos.'); error.status = 503; throw error }
+  const openaiKey = await getProviderSecret('openai')
+  const geminiKey = await getProviderSecret('google')
   const sourceIds = (selected || []).filter(id => sourceDefinitions[id]).slice(0, 4)
   const term = String(query || '').trim()
-  if (!term) return { products: [], warnings: ['Digite um produto para pesquisar.'], usedAi: false, discoveryMethod: 'openai-web-search' }
-  const batches = await Promise.all(sourceIds.map(async id => { const source = sourceDefinitions[id]; try { const candidates = await searchOpenAI({ query: term, category, source, apiKey }); return { source, candidates } } catch (error) { return { source, candidates: [], error: error.message } } }))
+  if (!term) return { products: [], warnings: ['Digite um produto para pesquisar.'], usedAi: false, discoveryMethod: 'ai-web-search' }
+  if (!openaiKey && !geminiKey) { const error = new Error('Nenhum provider de IA está configurado. Configure Google Gemini ou OpenAI para pesquisar produtos.'); error.status = 503; error.code = 'AI_PROVIDER_MISSING'; throw error }
+  const primary = geminiKey ? 'gemini' : 'openai'
+  const secondary = primary === 'gemini' ? 'openai' : 'gemini'
+  const batches = await Promise.all(sourceIds.map(async id => { const source = sourceDefinitions[id]; const runners = { gemini: () => searchGemini({ query: term, category, source, apiKey: geminiKey }), openai: () => searchOpenAI({ query: term, category, source, apiKey: openaiKey }) }; const order = [primary, secondary]; let lastError = null; for (const provider of order) { if (!runners[provider] || !(provider === 'gemini' ? geminiKey : openaiKey)) continue; try { return { source, candidates: await runners[provider](), provider } } catch (error) { lastError = error } } return { source, candidates: [], provider: primary, error: lastError?.message || 'Não foi possível pesquisar esta fonte.' } }))
   const products = []
   const seenUrls = new Set()
   const seenNames = new Set()
   const sourceErrors = []
-  for (const batch of batches) {
-    if (batch.error) sourceErrors.push(`${batch.source.label}: ${batch.error}`)
-    for (const candidate of batch.candidates.slice(0, maxResultsPerSource)) {
-      if (products.length >= limit) break
-      const normalizedUrl = String(candidate.productUrl || '').trim()
-      if (!normalizedUrl || seenUrls.has(normalizedUrl)) continue
-      seenUrls.add(normalizedUrl)
-      const product = await enrichCandidate(candidate, batch.source)
-      if (!product) continue
-      const nameKey = product.name.toLowerCase().replace(/\s+/g, ' ').trim()
-      if (seenNames.has(nameKey)) continue
-      seenNames.add(nameKey)
-      products.push(product)
-    }
-  }
-  return { products, warnings: products.length ? sourceErrors : [...sourceErrors, 'Nenhum produto real com imagem da página foi confirmado nas fontes selecionadas.'], usedAi: true, discoveryMethod: 'openai-web-search' }
+  for (const batch of batches) { if (batch.error) sourceErrors.push(`${batch.source.label}: ${batch.error}`); for (const candidate of batch.candidates.slice(0, maxResultsPerSource)) { if (products.length >= limit) break; const normalizedUrl = String(candidate.productUrl || '').trim(); if (!normalizedUrl || seenUrls.has(normalizedUrl)) continue; seenUrls.add(normalizedUrl); const product = await enrichCandidate(candidate, batch.source); if (!product) continue; const nameKey = product.name.toLowerCase().replace(/\s+/g, ' ').trim(); if (seenNames.has(nameKey)) continue; seenNames.add(nameKey); products.push(product) } }
+  return { products, warnings: products.length ? sourceErrors : [...sourceErrors, 'Nenhum produto real com imagem da página foi confirmado nas fontes selecionadas.'], usedAi: true, discoveryMethod: `${primary}-web-search`, researchProvider: primary }
 }
