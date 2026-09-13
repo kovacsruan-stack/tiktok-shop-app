@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 const COST_RATES = {
   gemini: {
     inputPerMillionTokens: Number(process.env.GEMINI_INPUT_COST_PER_MILLION || 0),
@@ -9,15 +12,35 @@ const COST_RATES = {
   },
 }
 
-const records = []
 const MAX_RECORDS = 5000
+const dataPath = path.resolve(process.env.AI_COST_DATA_PATH || '.data/ai-usage.json')
+const records = loadRecords()
+
+function loadRecords() {
+  try {
+    const value = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+    return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
+  } catch {
+    return []
+  }
+}
+
+function persist() {
+  try {
+    fs.mkdirSync(path.dirname(dataPath), { recursive: true })
+    const tempPath = `${dataPath}.tmp`
+    fs.writeFileSync(tempPath, JSON.stringify(records), 'utf8')
+    fs.renameSync(tempPath, dataPath)
+  } catch {
+    // Telemetry must never break an AI request.
+  }
+}
 
 function tokenValue(usage = {}) {
-  return {
-    inputTokens: Number(usage.inputTokens ?? usage.promptTokens ?? 0),
-    outputTokens: Number(usage.outputTokens ?? usage.completionTokens ?? 0),
-    totalTokens: Number(usage.totalTokens ?? 0),
-  }
+  const inputTokens = Number(usage.inputTokens ?? usage.promptTokens ?? 0)
+  const outputTokens = Number(usage.outputTokens ?? usage.completionTokens ?? 0)
+  const totalTokens = Number(usage.totalTokens ?? inputTokens + outputTokens)
+  return { inputTokens, outputTokens, totalTokens }
 }
 
 export function estimateAiCost(provider, usage = {}, rates = COST_RATES) {
@@ -44,6 +67,7 @@ export function recordAiUsage({ userId = 'anonymous', task = 'default', provider
   }
   records.push(record)
   if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS)
+  persist()
   return record
 }
 
@@ -72,6 +96,7 @@ export function summarizeAiUsage(filters = {}) {
 
 export function clearAiUsage() {
   records.length = 0
+  try { fs.rmSync(dataPath, { force: true }) } catch {}
 }
 
 export { COST_RATES }
