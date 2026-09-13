@@ -15,20 +15,14 @@ const TASK_COSTS = Object.freeze({
   knowledge: 2,
 })
 
-const MEDIA_COSTS = Object.freeze({
-  image: 4,
-  videoPerSecond: 10,
-  videoVoice: 2,
-})
+const MEDIA_COSTS = Object.freeze({ image: 4, videoPerSecond: 10, videoVoice: 2 })
 
 function normalizeUserId(userId) {
   const value = String(userId || '').trim()
   return value && value !== 'anonymous' ? value.slice(0, 160) : 'anonymous'
 }
 
-export function getAiTaskCost(task) {
-  return TASK_COSTS[task] || 1
-}
+export function getAiTaskCost(task) { return TASK_COSTS[task] || 1 }
 
 export function getMediaCreditCost(type, { durationSeconds = 8, voice = false, quantity = 1 } = {}) {
   if (type === 'image') return Math.max(1, Math.ceil(Number(quantity) || 1)) * MEDIA_COSTS.image
@@ -56,21 +50,14 @@ export const getAiCreditBalance = (userId = 'anonymous') => getAiCredits(userId)
 function consumeCredits(userId, cost, task, message = 'Créditos insuficientes para esta geração.') {
   const id = normalizeUserId(userId)
   const current = getAiCredits(id).credits
-  if (current < cost) {
-    throw Object.assign(new Error(message), { code: 'AI_CREDITS_INSUFFICIENT', status: 402, requiredCredits: cost, availableCredits: current })
-  }
+  if (current < cost) throw Object.assign(new Error(message), { code: 'AI_CREDITS_INSUFFICIENT', status: 402, requiredCredits: cost, availableCredits: current })
   const remaining = current - cost
   balances.set(id, remaining)
   return { userId: id, task, cost, remaining, balance: remaining }
 }
 
-export function consumeAiCredits(userId, task) {
-  return consumeCredits(userId, getAiTaskCost(task), task, 'Créditos de IA insuficientes para esta tarefa.')
-}
-
-export function consumeMediaCredits(userId, type, options = {}) {
-  return consumeCredits(userId, getMediaCreditCost(type, options), type)
-}
+export function consumeAiCredits(userId, task) { return consumeCredits(userId, getAiTaskCost(task), task, 'Créditos de IA insuficientes para esta tarefa.') }
+export function consumeMediaCredits(userId, type, options = {}) { return consumeCredits(userId, getMediaCreditCost(type, options), type) }
 
 export function reserveMediaCredits(userId, type, options = {}, reservationId = '') {
   const reservation = consumeMediaCredits(userId, type, options)
@@ -79,28 +66,34 @@ export function reserveMediaCredits(userId, type, options = {}, reservationId = 
   return reservations.get(id)
 }
 
+export function linkCreditReservation(reservationId, externalId) {
+  const reservation = reservations.get(String(reservationId || ''))
+  if (!reservation || !externalId) return null
+  reservation.externalId = String(externalId).slice(0, 180)
+  return reservation
+}
+
 export function getCreditReservation(reservationId) {
-  return reservations.get(String(reservationId || '')) || null
+  const id = String(reservationId || '')
+  return reservations.get(id) || [...reservations.values()].find(item => item.externalId === id) || null
 }
 
 export function commitCreditReservation(reservationId) {
-  const id = String(reservationId || '')
-  const reservation = reservations.get(id)
+  const reservation = getCreditReservation(reservationId)
   if (!reservation) return null
   reservation.status = 'committed'
-  reservations.delete(id)
+  reservations.delete(reservation.reservationId)
   return reservation
 }
 
 export function refundCreditReservation(reservationId) {
-  const id = String(reservationId || '')
-  const reservation = reservations.get(id)
+  const reservation = getCreditReservation(reservationId)
   if (!reservation) return null
   const current = getAiCredits(reservation.userId).credits
   const refunded = Math.min(MAX_CREDITS, current + reservation.cost)
   balances.set(reservation.userId, refunded)
   reservation.status = 'refunded'
-  reservations.delete(id)
+  reservations.delete(reservation.reservationId)
   return { ...reservation, credits: refunded }
 }
 
@@ -129,9 +122,5 @@ export function resetAiCredits(userId, credits = DEFAULT_CREDITS) {
   return { userId: id, credits: value }
 }
 
-export function resetAiCreditsForTests() {
-  balances.clear()
-  reservations.clear()
-}
-
+export function resetAiCreditsForTests() { balances.clear(); reservations.clear() }
 export const AI_CREDIT_COSTS = Object.freeze({ ...TASK_COSTS, ...MEDIA_COSTS })
