@@ -1,0 +1,1 @@
+Escopo final: telemetria real do Gemini no Cost Center, mantendo as respostas existentes e sem armazenar credenciais.
