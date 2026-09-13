@@ -1,16 +1,17 @@
 name: Finalize AI Router Integration
 
 on:
-  push:
+  pull_request:
+    types: [synchronize]
     branches:
-      - feat/ai-router-complete-flows
+      - main
 
 permissions:
   contents: write
 
 jobs:
   finalize:
-    if: ${{ !contains(github.event.head_commit.message, 'chore: finalize AI Router integration') }}
+    if: ${{ github.event.pull_request.head.ref == 'feat/ai-router-complete-flows' && !contains(github.event.head_commit.message, 'chore: finalize AI Router integration') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
