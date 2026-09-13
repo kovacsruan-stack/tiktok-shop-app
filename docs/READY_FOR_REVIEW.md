@@ -1,0 +1,1 @@
+Ready for review: this branch contains the isolated module and its documentation. Merge only after CI and security checks are green.
