@@ -29,6 +29,8 @@ export function getAiCredits(userId = 'anonymous') {
   return { userId: id, credits: balances.get(id) }
 }
 
+export const getAiCreditBalance = (userId = 'anonymous') => getAiCredits(userId).credits
+
 export function consumeAiCredits(userId, task) {
   const id = normalizeUserId(userId)
   const current = getAiCredits(id).credits
@@ -38,7 +40,7 @@ export function consumeAiCredits(userId, task) {
   }
   const remaining = current - cost
   balances.set(id, remaining)
-  return { userId: id, task, cost, remaining }
+  return { userId: id, task, cost, remaining, balance: remaining }
 }
 
 export function refundAiCredits(userId, task) {
@@ -54,6 +56,10 @@ export function resetAiCredits(userId, credits = DEFAULT_CREDITS) {
   const value = Math.max(0, Math.min(MAX_CREDITS, Number(credits) || 0))
   balances.set(id, value)
   return { userId: id, credits: value }
+}
+
+export function resetAiCreditsForTests() {
+  balances.clear()
 }
 
 export const AI_CREDIT_COSTS = TASK_COSTS
