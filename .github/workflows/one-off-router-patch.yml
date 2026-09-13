@@ -1,0 +1,51 @@
+name: One-off Router Patch
+
+on:
+  push:
+    branches:
+      - feat/ai-router-complete-flows
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]' && contains(github.event.head_commit.message, 'preparar patch automatizado do AI Router')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/ai-router-complete-flows
+          fetch-depth: 0
+      - name: Patch imageServer
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('server/imageServer.js')
+          s = p.read_text()
+          old_import = "import { analyzeProductIntelligence, buildAiCreativePlan, selectBestModel, evaluateVisualQuality, generateContentCopy, buildVideoScript, analyzePerformance, runCopilot, runKnowledgeSearch } from './aiBrain.js'"
+          new_import = "import { runRoutedAi } from './aiRouterAdapter.js'"
+          if old_import not in s:
+              raise SystemExit('expected AI import not found')
+          s = s.replace(old_import, new_import, 1)
+          start = s.index("    if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {")
+          end_marker = "    if (isCreativePlan) {"
+          end = s.index(end_marker, start)
+          replacement = '''    if (isAiProduct || isAiCreative || isAiModel || isAiQuality || isAiCopy || isAiVideoScript || isAiPerformance || isAiCopilot || isAiKnowledge) {
+      const body = await readJsonBody(request)
+      const task = isAiProduct ? 'productResearch' : isAiCreative ? 'creative' : isAiModel ? 'model' : isAiQuality ? 'quality' : isAiCopy ? 'copy' : isAiVideoScript ? 'videoScript' : isAiPerformance ? 'performance' : isAiCopilot ? 'copilot' : 'knowledge'
+      const result = await runRoutedAi({ task, complexity: body?.complexity || 'medium', userId: body?.userId || 'anonymous', body })
+      const payloadKey = isAiProduct ? 'intelligence' : isAiCreative ? 'plan' : isAiModel ? 'selection' : isAiQuality ? 'quality' : isAiCopy ? 'copy' : isAiVideoScript ? 'script' : isAiPerformance ? 'analysis' : isAiCopilot ? 'copilot' : 'knowledge'
+      return sendJson(response, 200, { ok: true, [payloadKey]: result })
+    }
+'''
+          s = s[:start] + replacement + s[end:]
+          p.write_text(s)
+          PY
+      - name: Commit patch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add server/imageServer.js
+          git commit -m 'refactor: encaminhar endpoints AI pelo Router' || exit 0
+          git push origin HEAD:feat/ai-router-complete-flows
