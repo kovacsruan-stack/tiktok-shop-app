@@ -1,0 +1,110 @@
+/* Final visual system: one predictable layer for desktop, tablet and mobile. */
+:root {
+  --layout-content-max: 1480px;
+  --layout-gutter: clamp(18px, 3vw, 42px);
+  --layout-gap: 14px;
+  --layout-card-radius: 16px;
+}
+
+html { scroll-behavior: smooth; }
+body { overflow-x: hidden; }
+main, .main-content {
+  width: 100%;
+  min-width: 0;
+}
+.page {
+  width: 100%;
+  max-width: var(--layout-content-max);
+  min-width: 0;
+  margin-inline: auto;
+}
+.page > * { min-width: 0; }
+.page-header { min-width: 0; }
+.page-header > div { min-width: 0; }
+.page-header h1, .page-header p, .section-head h2, .section-head p { overflow-wrap: anywhere; }
+
+/* Consistent controls */
+.primary, .secondary, .text-button, .filter, .mode-row > button, .objective-row > button,
+.video-version-row > button, .strategy-actions > button, .feedback-actions > button {
+  min-height: 42px;
+}
+.primary, .secondary { border-radius: 11px; }
+
+/* Shared grids */
+.stats-grid, .product-grid, .contents-grid, .creative-grid, .settings-grid,
+.integration-grid, .home-action-grid, .storyboard-grid, .copy-grid, .analysis-grid,
+.products-catalog-grid { min-width: 0; align-items: stretch; }
+.stat, .product-card, .content-card, .creative-card, .settings-card,
+.integration-card, .home-action-card, .panel, .opportunity-card { min-width: 0; }
+
+/* Cards: equal visual rhythm without changing the product identity. */
+.product-card, .content-card, .home-action-card, .stat, .panel,
+.integration-card, .opportunity-card { border-radius: var(--layout-card-radius); }
+.product-card-main, .content-card { overflow: hidden; }
+.product-card-body, .content-body, .saved-product-body { min-width: 0; }
+
+/* Images never distort their containers. */
+.product-thumb, .content-thumb, .creative-placeholder, .saved-product-image,
+.video-preview-card, .visual-concept-preview, .discovery-result-image { overflow: hidden; }
+.product-thumb img, .content-thumb img, .saved-product-image img,
+.visual-concept-preview img, .discovery-result-image img { width: 100%; max-width: 100%; height: 100%; object-fit: cover; }
+
+/* Tables and long technical content remain usable. */
+.table-wrap, .table-container, .results-table-wrap { max-width: 100%; overflow-x: auto; }
+pre, code { max-width: 100%; overflow-x: auto; }
+
+/* Dialogs behave as sheets on small screens and centered dialogs on larger screens. */
+.integration-dialog-backdrop, .product-radar-ai-overlay { overflow-y: auto; }
+
+@media (max-width: 1100px) {
+  main, .main-content { margin-left: 0; }
+}
+
+@media (max-width: 900px) {
+  main, .main-content { padding: 72px 18px 34px; }
+  .page { max-width: 100%; }
+  .page-header { align-items: flex-start; }
+  .workflow { scrollbar-width: thin; }
+  .campaign-layout, .settings-grid { grid-template-columns: 1fr; }
+  .model-card-large { grid-template-columns: 1fr; }
+  .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contents-grid, .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  main, .main-content { padding: 68px 14px 28px; }
+  .page-header { gap: 12px; margin-bottom: 20px; }
+  .page-header > button, .page-header > .primary { width: 100%; }
+  .section-head { align-items: flex-start; gap: 8px; }
+  .section-head .text-button { align-self: flex-start; }
+  .stats-grid, .product-grid, .contents-grid, .creative-grid,
+  .integration-grid, .home-action-grid, .analysis-grid { grid-template-columns: 1fr; }
+  .storyboard-grid { grid-template-columns: 1fr; }
+  .copy-grid { grid-template-columns: 1fr; }
+  .copy-card-wide { grid-column: auto; }
+  .video-summary, .contents-resume { flex-direction: column; align-items: stretch; }
+  .video-reference-card { grid-template-columns: 86px minmax(0, 1fr); }
+  .saved-product-card { grid-template-columns: 110px minmax(0, 1fr); }
+  .director-grid { grid-template-columns: 1fr 1fr; }
+  .director-scenes { grid-template-columns: 1fr; }
+  .director-approval-row, .director-recommendation { align-items: flex-start; }
+  .integration-dialog-backdrop { align-items: flex-end; padding: 10px; }
+  .integration-dialog, .model-dialog { width: 100%; max-width: 100%; max-height: calc(100vh - 20px); border-radius: 16px; }
+  .integration-dialog-actions, .integration-actions, .model-library-actions,
+  .strategy-actions, .video-actions, .video-preview-actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .integration-dialog-actions > *, .integration-actions > *, .model-library-actions > *,
+  .strategy-actions > *, .video-actions > *, .video-preview-actions > * { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 420px) {
+  main, .main-content { padding-inline: 12px; }
+  .saved-product-card { grid-template-columns: 1fr; }
+  .saved-product-image { min-height: 190px; }
+  .director-grid { grid-template-columns: 1fr; }
+  .video-reference-card { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
