@@ -6,9 +6,6 @@ import { handleImageGeneration, handleVideoGeneration, handleVideoStatus } from 
 import { extractTikTokProductEnhanced } from './productImportEnhanced.js'
 import { discoverPublicProducts } from './publicDiscoveryFast.js'
 import { deleteProviderSecret, getProviderSecret, listProviderSecrets, setProviderSecret } from './providerSecrets.js'
-import { analyzeModelReferences } from './modelAnalysis.js'
-import { generateCreativePlan } from './creativePlan.js'
-import { analyzeProductWithOpenAI, mergeAiProduct } from './productAi.js'
 import { assertSafeExternalUrl, authenticateRequest, enforceRateLimit, getClientIp, maxRequestBytes } from './security.js'
 import { securityHeaders } from './securityHeaders.js'
 import { runIdempotentMedia } from './idempotentMedia.js'
@@ -126,10 +123,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (isAuthCheck) return sendJson(res, 200, { ok: true, authenticated: true })
-    if (isCredits) {
-      const userId = url.searchParams.get('userId') || 'anonymous'
-      return sendJson(res, 200, { ok: true, ...getAiCredits(userId), catalog: getCreditCatalog() })
-    }
+    if (isCredits) return sendJson(res, 200, { ok: true, ...getAiCredits('anonymous'), catalog: getCreditCatalog() })
     if (isEngineeringMetrics) return sendJson(res, 200, { ok: true, metrics: await getEngineeringMetrics() })
     if (isEngineeringAudit) {
       const body = await readJsonBody(req)
