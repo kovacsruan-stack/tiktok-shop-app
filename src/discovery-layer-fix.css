@@ -1,0 +1,3 @@
+/* The discovery dialog must always sit above fixed navigation/command controls. */
+.product-radar-ai-overlay { z-index: 10000 !important; }
+.product-radar-ai-panel { position: relative; z-index: 10001; }
