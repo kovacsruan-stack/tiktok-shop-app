@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AI_CREDIT_COSTS, commitCreditReservation, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, linkCreditReservation, refundAiCredits, refundCreditReservation, reserveMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
+import { AI_CREDIT_COSTS, commitCreditReservation, consumeAiCredits, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, linkCreditReservation, refundAiCredits, refundCreditReservation, reserveMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
 
 describe('aiCredits', () => {
   beforeEach(() => resetAiCreditsForTests())
@@ -21,14 +21,11 @@ describe('aiCredits', () => {
   it('devolve créditos quando uma execução de IA falha', () => {
     const userId = 'test-user'
     const before = getAiCreditBalance(userId)
-    resetAiCredits(userId, before)
-    const current = getAiCreditBalance(userId)
-    const cost = AI_CREDIT_COSTS.quality
-    resetAiCredits(userId, current)
-    const afterReservation = current - cost
-    expect(afterReservation).toBe(current - cost)
-    refundAiCredits(userId, 'quality')
-    expect(getAiCreditBalance(userId)).toBe(current)
+    const reservation = consumeAiCredits(userId, 'quality')
+    expect(reservation.cost).toBe(AI_CREDIT_COSTS.quality)
+    expect(getAiCreditBalance(userId)).toBe(before - reservation.cost)
+    refundAiCredits(reservation.userId, 'quality')
+    expect(getAiCreditBalance(userId)).toBe(before)
   })
 
   it('usa um catálogo único para imagem e vídeo', () => {
