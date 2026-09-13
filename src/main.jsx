@@ -36,6 +36,7 @@ import './mobile-layout-fixes-v2.css'
 import './mobile-cost-results.css'
 import './easy-start.css'
 import './easy-mode-coach.css'
+import './layout-audit.css'
 
 installApiAuthInterceptor()
 
