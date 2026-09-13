@@ -12,14 +12,18 @@ describe('API security', () => {
     expect(result.status).toBe(503)
   })
 
-  it('accepts the configured bearer token and rejects the wrong token', () => {
+  it('accepts the configured bearer token and derives a stable server identity', () => {
     process.env.APP_ACCESS_TOKEN = 'test-token-1234567890'
     const request = value => ({ headers: { authorization: `Bearer ${value}` }, socket: { remoteAddress: '127.0.0.1' } })
     expect(authenticateRequest(request('wrong-token')).ok).toBe(false)
-    expect(authenticateRequest(request('test-token-1234567890')).ok).toBe(true)
+    const first = authenticateRequest(request('test-token-1234567890'))
+    const second = authenticateRequest(request('test-token-1234567890'))
+    expect(first.ok).toBe(true)
+    expect(first.userId).toMatch(/^panel:[a-f0-9]{32}$/)
+    expect(second.userId).toBe(first.userId)
   })
 
-  it('uses the trusted Cloudflare client IP instead of a spoofable X-Forwarded-For value', () => {
+  it('uses the trusted Cloudflare client IP instead of a spoofable forwarded value', () => {
     const request = {
       headers: {
         'cf-connecting-ip': '203.0.113.25',
@@ -30,24 +34,24 @@ describe('API security', () => {
     expect(getClientIp(request)).toBe('203.0.113.25')
   })
 
-  it('falls back to the socket address when the trusted proxy header is absent or invalid', () => {
+  it('falls back to the socket address when trusted proxy data is absent or invalid', () => {
     expect(getClientIp({ headers: { 'x-forwarded-for': '198.51.100.99' }, socket: { remoteAddress: '10.0.0.2' } })).toBe('10.0.0.2')
     expect(getClientIp({ headers: { 'cf-connecting-ip': 'not-an-ip' }, socket: { remoteAddress: '10.0.0.3' } })).toBe('10.0.0.3')
   })
 
-  it('blocks obvious private or unsafe external URLs', () => {
+  it('blocks private and otherwise unsafe external URLs across IPv4 and IPv6', () => {
     expect(assertSafeExternalUrl('http://example.com/product')).toBe(false)
     expect(assertSafeExternalUrl('https://localhost/product')).toBe(false)
     expect(assertSafeExternalUrl('https://127.0.0.1/product')).toBe(false)
     expect(assertSafeExternalUrl('https://10.0.0.1/product')).toBe(false)
     expect(assertSafeExternalUrl('https://172.16.0.1/product')).toBe(false)
-    expect(assertSafeExternalUrl('https://192.168.1.10/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://192.168.1.1/product')).toBe(false)
     expect(assertSafeExternalUrl('https://169.254.169.254/latest/meta-data')).toBe(false)
     expect(assertSafeExternalUrl('https://[::1]/product')).toBe(false)
+    expect(assertSafeExternalUrl('https://[::ffff:127.0.0.1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[fc00::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[fd00::1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://[fe80::1]/product')).toBe(false)
-    expect(assertSafeExternalUrl('https://[::ffff:127.0.0.1]/product')).toBe(false)
     expect(assertSafeExternalUrl('https://example.com/product')).toBe(true)
   })
 

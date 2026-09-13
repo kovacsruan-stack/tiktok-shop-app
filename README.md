@@ -57,7 +57,7 @@ pnpm lint
 pnpm build
 ```
 
-O modelo padrão da Image API é `gpt-image-2.5-sunburst`, definido no adapter central. A chave OpenAI não é lida pelo frontend.
+O modelo padrão da Image API é `gpt-image-2`, definido no adapter central. A chave OpenAI não é lida pelo frontend.
 
 ## Estado do código
 
