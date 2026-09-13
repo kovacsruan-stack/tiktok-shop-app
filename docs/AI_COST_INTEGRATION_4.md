@@ -1,0 +1,1 @@
+Integração Gemini + AI Cost Center preparada para validação automática no CI.
