@@ -9,14 +9,16 @@ const COST_RATES = {
   },
 }
 
-const records = []
 const MAX_RECORDS = 5000
+const records = []
 
 function tokenValue(usage = {}) {
+  const inputTokens = Number(usage.inputTokens ?? usage.promptTokens ?? 0)
+  const outputTokens = Number(usage.outputTokens ?? usage.completionTokens ?? 0)
   return {
-    inputTokens: Number(usage.inputTokens ?? usage.promptTokens ?? 0),
-    outputTokens: Number(usage.outputTokens ?? usage.completionTokens ?? 0),
-    totalTokens: Number(usage.totalTokens ?? 0),
+    inputTokens,
+    outputTokens,
+    totalTokens: Number(usage.totalTokens ?? inputTokens + outputTokens),
   }
 }
 
@@ -26,6 +28,20 @@ export function estimateAiCost(provider, usage = {}, rates = COST_RATES) {
   const cost = (tokens.inputTokens / 1_000_000) * Number(rate.inputPerMillionTokens || 0)
     + (tokens.outputTokens / 1_000_000) * Number(rate.outputPerMillionTokens || 0)
   return Number(cost.toFixed(8))
+}
+
+export function assertAiBudget(provider, usage = {}, options = {}) {
+  const estimatedCost = estimateAiCost(provider, usage, options.rates || COST_RATES)
+  const limit = Number(options.maxCost ?? process.env.AI_MAX_ESTIMATED_COST_PER_REQUEST ?? 0)
+  if (limit > 0 && estimatedCost > limit) {
+    const error = new Error('Requisição de IA bloqueada pelo limite de custo configurado.')
+    error.code = 'AI_COST_LIMIT'
+    error.status = 429
+    error.estimatedCost = estimatedCost
+    error.limit = limit
+    throw error
+  }
+  return { allowed: true, estimatedCost, limit: limit || null }
 }
 
 export function recordAiUsage({ userId = 'anonymous', task = 'default', provider = 'unknown', model = '', usage = {}, result = 'success', metadata = {} } = {}) {
@@ -52,6 +68,7 @@ export function listAiUsage(filters = {}) {
     if (filters.provider && record.provider !== filters.provider) return false
     if (filters.task && record.task !== filters.task) return false
     if (filters.userId && record.userId !== filters.userId) return false
+    if (filters.result && record.result !== filters.result) return false
     return true
   })
 }
@@ -62,7 +79,7 @@ export function summarizeAiUsage(filters = {}) {
     summary.requests += 1
     summary.inputTokens += item.inputTokens
     summary.outputTokens += item.outputTokens
-    summary.totalTokens += item.totalTokens || item.inputTokens + item.outputTokens
+    summary.totalTokens += item.totalTokens
     summary.estimatedCost += item.estimatedCost
     summary.byProvider[item.provider] = (summary.byProvider[item.provider] || 0) + item.estimatedCost
     summary.byTask[item.task] = (summary.byTask[item.task] || 0) + item.estimatedCost
