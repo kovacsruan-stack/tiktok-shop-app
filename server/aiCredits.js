@@ -2,8 +2,13 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const DEFAULT_CREDITS = Number(process.env.DEFAULT_AI_CREDITS || 50)
-const MAX_CREDITS = Number(process.env.MAX_AI_CREDITS || 100000)
+function positiveFiniteNumber(value, fallback) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+const DEFAULT_CREDITS = positiveFiniteNumber(process.env.DEFAULT_AI_CREDITS, 50)
+const MAX_CREDITS = Math.max(DEFAULT_CREDITS, positiveFiniteNumber(process.env.MAX_AI_CREDITS, 100000))
 const dataDir = path.resolve(process.env.AI_CREDITS_DATA_DIR || '.data')
 const storePath = path.join(dataDir, 'ai-credits.json')
 const balances = new Map()
@@ -22,6 +27,7 @@ function normalizeUserId(userId) {
 function serializeStore() {
   return JSON.stringify({ balances: Object.fromEntries(balances), reservations: Object.fromEntries(reservations) })
 }
+
 function persistStore() {
   try {
     fs.mkdirSync(dataDir, { recursive: true })
@@ -33,11 +39,17 @@ function persistStore() {
     console.warn(`Não foi possível persistir créditos em ${storePath}: ${error.message}`)
   }
 }
+
 function loadStore() {
   try {
     const parsed = JSON.parse(fs.readFileSync(storePath, 'utf8'))
-    for (const [id, credits] of Object.entries(parsed?.balances || {})) balances.set(id, Number(credits))
-    for (const [id, reservation] of Object.entries(parsed?.reservations || {})) reservations.set(id, reservation)
+    for (const [id, credits] of Object.entries(parsed?.balances || {})) {
+      const value = Number(credits)
+      if (Number.isFinite(value)) balances.set(id, Math.max(0, Math.min(MAX_CREDITS, value)))
+    }
+    for (const [id, reservation] of Object.entries(parsed?.reservations || {})) {
+      if (reservation && typeof reservation === 'object' && Number.isFinite(Number(reservation.cost)) && reservation.status === 'reserved') reservations.set(id, reservation)
+    }
   } catch (error) {
     if (error?.code !== 'ENOENT' && process.env.NODE_ENV !== 'test') console.warn(`Não foi possível carregar créditos persistidos: ${error.message}`)
   }
@@ -64,12 +76,31 @@ export function getCreditCatalog() { return [
   { id: 'video-silent', label: 'Vídeo sem voz', description: 'Vídeo de 8s, sem narração.', credits: getMediaCreditCost('video', { durationSeconds: 8 }) },
   { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: getMediaCreditCost('video', { durationSeconds: 8, voice: true }) },
 ] }
-export function getAiCredits(userId = 'anonymous') { const id = normalizeUserId(userId); if (!balances.has(id)) { balances.set(id, Math.min(DEFAULT_CREDITS, MAX_CREDITS)); persistStore() }; return { userId: id, credits: balances.get(id) } }
+export function getAiCredits(userId = 'anonymous') {
+  const id = normalizeUserId(userId)
+  if (!balances.has(id)) { balances.set(id, Math.min(DEFAULT_CREDITS, MAX_CREDITS)); persistStore() }
+  return { userId: id, credits: balances.get(id) }
+}
 export const getAiCreditBalance = (userId = 'anonymous') => getAiCredits(userId).credits
-function consumeCredits(userId, cost, task, message = 'Créditos insuficientes para esta geração.') { const id = normalizeUserId(userId); const current = getAiCredits(id).credits; if (current < cost) throw Object.assign(new Error(message), { code: 'AI_CREDITS_INSUFFICIENT', status: 402, requiredCredits: cost, availableCredits: current }); const remaining = current - cost; balances.set(id, remaining); persistStore(); return { userId: id, task, cost, remaining, balance: remaining } }
+function consumeCredits(userId, cost, task, message = 'Créditos insuficientes para esta geração.') {
+  const id = normalizeUserId(userId)
+  const safeCost = Math.max(1, Number(cost) || 1)
+  const current = getAiCredits(id).credits
+  if (current < safeCost) throw Object.assign(new Error(message), { code: 'AI_CREDITS_INSUFFICIENT', status: 402, requiredCredits: safeCost, availableCredits: current })
+  const remaining = current - safeCost
+  balances.set(id, remaining)
+  persistStore()
+  return { userId: id, task, cost: safeCost, remaining, balance: remaining }
+}
 export function consumeAiCredits(userId, task) { return consumeCredits(userId, getAiTaskCost(task), task, 'Créditos de IA insuficientes para esta tarefa.') }
 export function consumeMediaCredits(userId, type, options = {}) { return consumeCredits(userId, getMediaCreditCost(type, options), type) }
-export function reserveMediaCredits(userId, type, options = {}, reservationId = '') { const reservation = consumeMediaCredits(userId, type, options); const id = String(reservationId || `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`).slice(0, 180); reservations.set(id, { ...reservation, reservationId: id, status: 'reserved', options: { ...options } }); persistStore(); return reservations.get(id) }
+export function reserveMediaCredits(userId, type, options = {}, reservationId = '') {
+  const reservation = consumeMediaCredits(userId, type, options)
+  const id = String(reservationId || `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`).slice(0, 180)
+  reservations.set(id, { ...reservation, reservationId: id, status: 'reserved', createdAt: new Date().toISOString(), options: { ...options } })
+  persistStore()
+  return reservations.get(id)
+}
 export function linkCreditReservation(reservationId, externalId) { const reservation = reservations.get(String(reservationId || '')); if (!reservation || !externalId) return null; reservation.externalId = String(externalId).slice(0, 180); persistStore(); return reservation }
 export function getCreditReservation(reservationId) { const id = String(reservationId || ''); return reservations.get(id) || [...reservations.values()].find(item => item.externalId === id) || null }
 export function commitCreditReservation(reservationId) { const reservation = getCreditReservation(reservationId); if (!reservation) return null; reservation.status = 'committed'; reservations.delete(reservation.reservationId); persistStore(); return reservation }
