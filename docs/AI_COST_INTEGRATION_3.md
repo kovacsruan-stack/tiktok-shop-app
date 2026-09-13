@@ -1,0 +1,1 @@
+Após esta integração, o próximo ciclo deverá registrar OpenAI no executor central e expor os dados agregados no painel de custos.
