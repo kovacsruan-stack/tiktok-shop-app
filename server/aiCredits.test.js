@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AI_CREDIT_COSTS, commitCreditReservation, consumeAiCredits, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, linkCreditReservation, refundAiCredits, refundCreditReservation, reserveMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
+import { AI_CREDIT_COSTS, commitCreditReservation, consumeAiCredits, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, getAuthenticatedPanelUserId, linkCreditReservation, refundAiCredits, refundCreditReservation, reserveMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
 
 describe('aiCredits', () => {
   beforeEach(() => resetAiCreditsForTests())
@@ -55,5 +55,14 @@ describe('aiCredits', () => {
     const committed = commitCreditReservation('interaction-123')
     expect(committed.status).toBe('committed')
     expect(getAiCreditBalance(userId)).toBe(before - 80)
+  })
+
+  it('deriva a mesma identidade estável do token do painel', () => {
+    const first = getAuthenticatedPanelUserId('token-a')
+    const second = getAuthenticatedPanelUserId('token-a')
+    const other = getAuthenticatedPanelUserId('token-b')
+    expect(first).toMatch(/^panel:[a-f0-9]{32}$/)
+    expect(second).toBe(first)
+    expect(other).not.toBe(first)
   })
 })
