@@ -1,0 +1,1 @@
+Telemetria de custos integrada ao provider Gemini. Cada chamada bem-sucedida registra provider, tarefa, modelo, tokens e uso de Google Search no AI Cost Center.
