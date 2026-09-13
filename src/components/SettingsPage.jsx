@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { getWallet } from '../services/creditWallet'
 import { estimateImageCost, estimateVideoCost } from '../services/usageTracker'
 
-const CREDIT_CATALOG = [
+const FALLBACK_CREDIT_CATALOG = [
   { id: 'product', label: 'Pesquisa de produto', description: 'Análise e inteligência para encontrar o melhor caminho.', credits: 2, icon: Sparkles },
   { id: 'creative', label: 'Estratégia', description: 'Planejamento criativo completo para a campanha.', credits: 3, icon: Sparkles },
   { id: 'quality', label: 'Quality Gate', description: 'Verificação de qualidade antes de liberar a próxima etapa.', credits: 4, icon: Check },
@@ -14,14 +14,38 @@ const CREDIT_CATALOG = [
   { id: 'video-voice', label: 'Vídeo com voz', description: 'Vídeo de 8s com narração.', credits: Math.max(1, Math.round((estimateVideoCost(8) + 0.02) * 100)), icon: Video },
 ]
 
+const ICONS = { image: Image, 'video-silent': Video, 'video-voice': Video, ai: Sparkles, product: Sparkles, creative: Sparkles, quality: Check, copy: Sparkles, 'video-script': Video }
+
 export default function SettingsPage({ workspace, products, creationModes = [], objectiveOptions = [], formats = [], creationMode, contentObjective, selectedFormat, onChangeCreationMode, onChangeObjective, onChangeFormat }) {
   const [activeTab, setActiveTab] = useState('geral')
   const [wallet, setWallet] = useState(() => getWallet())
+  const [creditCatalog, setCreditCatalog] = useState(FALLBACK_CREDIT_CATALOG)
+
   useEffect(() => {
-    const refreshWallet = () => setWallet(getWallet())
+    let cancelled = false
+    const refreshCredits = async () => {
+      try {
+        const response = await fetch('/api/credits')
+        const payload = await response.json()
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || 'Não foi possível consultar os créditos.')
+        if (cancelled) return
+        setWallet(current => ({ ...current, balanceCredits: Number(payload.credits) || 0 }))
+        if (Array.isArray(payload.catalog) && payload.catalog.length) {
+          setCreditCatalog(payload.catalog.map(item => ({ ...item, icon: ICONS[item.id] || Sparkles })))
+        }
+      } catch {
+        if (!cancelled) setWallet(getWallet())
+      }
+    }
+    refreshCredits()
+    const refreshWallet = () => refreshCredits()
     window.addEventListener('achados:wallet-updated', refreshWallet)
     window.addEventListener('storage', refreshWallet)
-    return () => { window.removeEventListener('achados:wallet-updated', refreshWallet); window.removeEventListener('storage', refreshWallet) }
+    return () => {
+      cancelled = true
+      window.removeEventListener('achados:wallet-updated', refreshWallet)
+      window.removeEventListener('storage', refreshWallet)
+    }
   }, [])
 
   return <div className="page">
@@ -32,8 +56,8 @@ export default function SettingsPage({ workspace, products, creationModes = [], 
       </div>
       {activeTab === 'geral' && <div className="settings-grid">
         <section className="panel settings-card credit-summary-card">
-          <div className="panel-heading"><div><span className="eyebrow">CRÉDITOS</span><h2>{wallet.balanceCredits.toLocaleString('pt-BR')} créditos disponíveis</h2><p>Seu saldo é usado automaticamente nas gerações.</p></div><Sparkles size={18} /></div>
-          <div className="credit-cost-list">{CREDIT_CATALOG.map(item => { const Icon = item.icon; return <div className="credit-cost-row" key={item.id}><div className="credit-cost-icon"><Icon size={17} /></div><div><strong>{item.label}</strong><span>{item.description}</span></div><b>{item.credits} créditos</b></div> })}</div>
+          <div className="panel-heading"><div><span className="eyebrow">CRÉDITOS</span><h2>{Number(wallet.balanceCredits || 0).toLocaleString('pt-BR')} créditos disponíveis</h2><p>Seu saldo é usado automaticamente nas gerações.</p></div><Sparkles size={18} /></div>
+          <div className="credit-cost-list">{creditCatalog.map(item => { const Icon = item.icon || Sparkles; return <div className="credit-cost-row" key={item.id}><div className="credit-cost-icon"><Icon size={17} /></div><div><strong>{item.label}</strong><span>{item.description}</span></div><b>{item.credits} créditos</b></div> })}</div>
           <div className="selection-note"><strong>Como os créditos funcionam</strong><span>O consumo acontece quando a etapa é executada com sucesso. Se uma geração falhar antes de entregar o resultado, ela não deve contar como conteúdo concluído.</span></div>
         </section>
         <section className="panel settings-card"><div className="panel-heading"><div><span className="eyebrow">PROJETO</span><h2>{workspace.name}</h2></div><Check size={18} /></div><div className="setting-row"><div><strong>Status</strong><span>Seu projeto está pronto para criar.</span></div><span className="mock-badge">ATIVO</span></div><div className="setting-row"><div><strong>Seu catálogo</strong><span>{products.length} produto(s) salvo(s).</span></div><Image size={18} /></div></section>
