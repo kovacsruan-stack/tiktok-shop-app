@@ -1,4 +1,5 @@
-const crypto = await import('node:crypto')
+import crypto from 'node:crypto'
+
 const DEFAULT_CREDITS = Number(process.env.DEFAULT_AI_CREDITS || 50)
 const MAX_CREDITS = Number(process.env.MAX_AI_CREDITS || 100000)
 const balances = new Map()
