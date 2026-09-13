@@ -15,6 +15,9 @@
 /* Content cards should feel like a library, not an admin table. */
 .content-card{transition:transform .18s,border-color .18s,box-shadow .18s}.content-card:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.14)}
 
+/* Credits are product information, not an admin cost center. */
+.credit-summary-card{grid-column:1/-1}.credit-cost-list{display:grid;gap:8px;margin-top:14px}.credit-cost-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border:1px solid rgba(255,255,255,.08);border-radius:12px}.credit-cost-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.06)}.credit-cost-row div:nth-child(2){display:grid;gap:3px}.credit-cost-row strong{font-size:14px}.credit-cost-row span{font-size:12px;opacity:.7}.credit-cost-row b{white-space:nowrap;font-size:13px}.credit-summary-card .selection-note{margin-top:12px}
+
 /* Advanced surfaces are intentionally quieter than the creation CTA. */
 .cost-footnote{max-width:760px}.credit-notice{max-width:900px}.cost-section{scroll-margin-top:20px}
 
@@ -25,10 +28,11 @@
   .products-top-actions{display:grid;grid-template-columns:1fr}
   .products-top-actions .primary,.products-top-actions .secondary{width:100%;justify-content:center}
   .discovery-controls{grid-template-columns:1fr!important}
+  .credit-summary-card{grid-column:auto}.credit-cost-row{grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:10px}.credit-cost-row b{font-size:12px}
 }
 
 @media(max-width:640px){
-  .page-header{gap:9px}.page-header h1{letter-spacing:-.03em}.panel{border-radius:12px}.products-top-actions{gap:7px}.discovery-result-actions{display:grid!important;grid-template-columns:1fr}.discovery-result-actions .primary{width:100%;justify-content:center}.content-detail-grid{grid-template-columns:1fr!important}.settings-tabs{max-width:100%}
+  .page-header{gap:9px}.page-header h1{letter-spacing:-.03em}.panel{border-radius:12px}.products-top-actions{gap:7px}.discovery-result-actions{display:grid!important;grid-template-columns:1fr}.discovery-result-actions .primary{width:100%;justify-content:center}.content-detail-grid{grid-template-columns:1fr!important}.settings-tabs{max-width:100%}.credit-cost-row span{line-height:1.35}
 }
 
 @media(max-width:380px){
