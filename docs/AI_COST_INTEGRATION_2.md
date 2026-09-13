@@ -1,0 +1,1 @@
+PR de integração do AI Cost Center com o provider Gemini. O registro ocorre após resposta bem-sucedida e não expõe credenciais.
