@@ -19,8 +19,20 @@ const redisKey = 'achados-em-1-min:ai-usage'
 
 async function loadRecords() {
   try {
-    const raw = hasRedis() ? await redisGet(redisKey) : fs.readFileSync(dataPath, 'utf8')
-    const value = JSON.parse(raw || '[]')
+    if (hasRedis()) {
+      const remote = await redisGet(redisKey)
+      if (remote) {
+        const value = JSON.parse(remote)
+        return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
+      }
+      try {
+        const local = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+        const records = Array.isArray(local) ? local.slice(-MAX_RECORDS) : []
+        if (records.length) await redisSet(redisKey, JSON.stringify(records)).catch(() => {})
+        return records
+      } catch { return [] }
+    }
+    const value = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
     return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
   } catch {
     return []
