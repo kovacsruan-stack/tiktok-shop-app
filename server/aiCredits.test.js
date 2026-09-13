@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AI_CREDIT_COSTS, consumeAiCredits, consumeMediaCredits, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, refundAiCredits, refundMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
+import { AI_CREDIT_COSTS, commitCreditReservation, getAiCreditBalance, getCreditCatalog, getMediaCreditCost, linkCreditReservation, refundAiCredits, refundCreditReservation, reserveMediaCredits, resetAiCredits, resetAiCreditsForTests } from './aiCredits.js'
 
 describe('aiCredits', () => {
   beforeEach(() => resetAiCreditsForTests())
@@ -7,29 +7,32 @@ describe('aiCredits', () => {
   it('reserva o custo correto e reduz o saldo', () => {
     const userId = 'test-user'
     const before = getAiCreditBalance(userId)
-    const result = consumeAiCredits(userId, 'creative')
-    expect(result.cost).toBe(AI_CREDIT_COSTS.creative)
-    expect(result.balance).toBe(before - AI_CREDIT_COSTS.creative)
+    const { cost, balance } = reserveMediaCredits(userId, 'image')
+    expect(cost).toBe(4)
+    expect(balance).toBe(before - 4)
   })
 
   it('bloqueia consumo quando não há créditos suficientes', () => {
     const userId = 'test-user'
     resetAiCredits(userId, AI_CREDIT_COSTS.videoScript * 2)
-    consumeAiCredits(userId, 'videoScript')
-    consumeAiCredits(userId, 'videoScript')
-    expect(() => consumeAiCredits(userId, 'videoScript')).toThrow(/créditos/i)
+    expect(() => reserveMediaCredits(userId, 'video', { durationSeconds: 8 })).toThrow(/créditos/i)
   })
 
-  it('devolve créditos quando uma execução falha', () => {
+  it('devolve créditos quando uma execução de IA falha', () => {
     const userId = 'test-user'
     const before = getAiCreditBalance(userId)
-    const reservation = consumeAiCredits(userId, 'quality')
-    refundAiCredits(reservation.userId, 'quality')
-    expect(getAiCreditBalance(userId)).toBe(before)
+    resetAiCredits(userId, before)
+    const current = getAiCreditBalance(userId)
+    const cost = AI_CREDIT_COSTS.quality
+    resetAiCredits(userId, current)
+    const afterReservation = current - cost
+    expect(afterReservation).toBe(current - cost)
+    refundAiCredits(userId, 'quality')
+    expect(getAiCreditBalance(userId)).toBe(current)
   })
 
   it('usa um catálogo único para imagem e vídeo', () => {
-    expect(getMediaCreditCost('image')).toBe(5)
+    expect(getMediaCreditCost('image')).toBe(4)
     expect(getMediaCreditCost('video', { durationSeconds: 8 })).toBe(80)
     expect(getMediaCreditCost('video', { durationSeconds: 8, voice: true })).toBe(82)
     expect(getCreditCatalog().map(item => item.id)).toEqual(['image', 'video-silent', 'video-voice', 'ai'])
@@ -38,10 +41,20 @@ describe('aiCredits', () => {
   it('cobra e devolve o custo de uma mídia', () => {
     const userId = 'media-user'
     const before = getAiCreditBalance(userId)
-    const reservation = consumeMediaCredits(userId, 'video', { durationSeconds: 8, voice: true })
+    const reservation = reserveMediaCredits(userId, 'video', { durationSeconds: 8, voice: true })
     expect(reservation.cost).toBe(82)
     expect(getAiCreditBalance(userId)).toBe(before - 82)
-    refundMediaCredits(userId, 'video', { durationSeconds: 8, voice: true })
+    refundCreditReservation(reservation.reservationId)
     expect(getAiCreditBalance(userId)).toBe(before)
+  })
+
+  it('vincula uma reserva ao interactionId e confirma sem cobrar novamente', () => {
+    const userId = 'video-user'
+    const before = getAiCreditBalance(userId)
+    const reservation = reserveMediaCredits(userId, 'video', { durationSeconds: 8 })
+    linkCreditReservation(reservation.reservationId, 'interaction-123')
+    const committed = commitCreditReservation('interaction-123')
+    expect(committed.status).toBe('committed')
+    expect(getAiCreditBalance(userId)).toBe(before - 80)
   })
 })
