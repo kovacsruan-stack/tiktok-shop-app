@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { hasRedis, redisGet, redisSet, redisDelete } from './redisStore.js'
 
 const COST_RATES = {
   gemini: {
@@ -14,22 +15,30 @@ const COST_RATES = {
 
 const MAX_RECORDS = 5000
 const dataPath = path.resolve(process.env.AI_COST_DATA_PATH || '.data/ai-usage.json')
-const records = loadRecords()
+const redisKey = 'achados-em-1-min:ai-usage'
 
-function loadRecords() {
+async function loadRecords() {
   try {
-    const value = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+    const raw = hasRedis() ? await redisGet(redisKey) : fs.readFileSync(dataPath, 'utf8')
+    const value = JSON.parse(raw || '[]')
     return Array.isArray(value) ? value.slice(-MAX_RECORDS) : []
   } catch {
     return []
   }
 }
 
+const records = await loadRecords()
+
 function persist() {
+  const payload = JSON.stringify(records)
   try {
+    if (hasRedis()) {
+      redisSet(redisKey, payload).catch(() => {})
+      return
+    }
     fs.mkdirSync(path.dirname(dataPath), { recursive: true })
     const tempPath = `${dataPath}.tmp`
-    fs.writeFileSync(tempPath, JSON.stringify(records), 'utf8')
+    fs.writeFileSync(tempPath, payload, 'utf8')
     fs.renameSync(tempPath, dataPath)
   } catch {
     // Telemetry must never break an AI request.
@@ -96,7 +105,8 @@ export function summarizeAiUsage(filters = {}) {
 
 export function clearAiUsage() {
   records.length = 0
-  try { fs.rmSync(dataPath, { force: true }) } catch {}
+  if (hasRedis()) redisDelete(redisKey).catch(() => {})
+  else { try { fs.rmSync(dataPath, { force: true }) } catch {} }
 }
 
 export { COST_RATES }
