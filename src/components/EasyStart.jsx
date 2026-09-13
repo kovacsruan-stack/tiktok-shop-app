@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Bot, Check, ChevronLeft, Image, MessageCircle, Play, Sparkles, WandSparkles } from 'lucide-react'
+import { ArrowRight, Bot, Check, ChevronLeft, Image, MessageCircle, Play, Sparkles } from 'lucide-react'
 
 const STORAGE_KEY = 'achados-em-1-min:easy-start-v2'
 const steps = [
