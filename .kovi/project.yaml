@@ -1,0 +1,29 @@
+schemaVersion: 1
+project: tiktok-shop-app
+role: commerce-content-studio
+owner: kovacsruan-stack/tiktok-shop-app
+stack:
+  - JavaScript
+  - React 19
+  - Vite
+  - Node.js
+  - Playwright
+  - Vitest
+qualityGates:
+  - lint
+  - unit-tests
+  - build
+  - chromium-qa
+  - security-review
+qa:
+  - runtime-smoke
+  - chromium-desktop
+  - chromium-mobile
+deployment: Render
+policies:
+  noSecretsInRepo: true
+  noUnboundedRetries: true
+  requireEvidenceBeforePromotion: true
+  requireBrowserQaForUi: true
+  preserveDomainOwnership: true
+  costGuard: true
