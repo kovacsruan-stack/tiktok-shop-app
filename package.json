@@ -9,7 +9,9 @@
     "build": "vite build",
     "lint": "eslint .",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "qa:chromium": "pnpm dlx playwright@1.63.0 install chromium && pnpm dlx playwright@1.63.0 test --project=chromium",
+    "qa:browser": "pnpm dlx playwright@1.63.0 install chromium && pnpm dlx playwright@1.63.0 test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.1",
