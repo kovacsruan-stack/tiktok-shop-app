@@ -64,3 +64,7 @@ O modelo padrão da Image API é `gpt-image-2.5-sunburst`, definido no adapter c
 `src/main.jsx` monta `AppV04` como fluxo ativo. `src/App.jsx` é legado e não participa do runtime atual.
 
 O catálogo de produtos não é preenchido automaticamente com oportunidades mock. O usuário cadastra os produtos que deseja trabalhar.
+
+## Delivery gate
+
+UI changes require automated validation and a real browser smoke test of the running application, including navigation, loading/error states and responsive behavior.
