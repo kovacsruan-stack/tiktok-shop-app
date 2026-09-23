@@ -10,8 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
-    "qa:chromium": "pnpm dlx playwright@1.63.0 install chromium && pnpm dlx playwright@1.63.0 test --project=chromium",
-    "qa:browser": "pnpm dlx playwright@1.63.0 install chromium && pnpm dlx playwright@1.63.0 test"
+    "qa:chromium": "playwright install chromium && playwright test --project=chromium",
+    "qa:browser": "playwright install chromium && playwright test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.1",
@@ -26,7 +26,8 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.6",
     "globals": "17.12.0",
-    "vitest": "5.0.0"
+    "vitest": "5.0.0",
+    "@playwright/test": "1.63.0"
   },
   "engines": {
     "node": ">=24 <25"
