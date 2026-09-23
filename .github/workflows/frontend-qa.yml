@@ -47,8 +47,8 @@ jobs:
       - run: corepack prepare pnpm@10.30.3 --activate
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: pnpm dlx playwright@1.63.0 install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
       - name: Build
         run: pnpm build
       - name: Run Chromium smoke
-        run: pnpm dlx playwright@1.63.0 test --project=chromium
+        run: pnpm exec playwright test --project=chromium
