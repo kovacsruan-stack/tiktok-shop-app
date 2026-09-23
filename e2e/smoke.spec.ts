@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-function captureRuntimeErrors(page: Parameters<Parameters<typeof test>[2]>[0]['page']) {
+function captureRuntimeErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(`pageerror: ${error.message}`))
   page.on('console', message => {
