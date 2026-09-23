@@ -54,3 +54,8 @@ O Bing RSS deixa de ser o mecanismo principal de descoberta. A descoberta passa 
 
 ### Regra de segurança do fluxo
 Se uma fonte não conseguir retornar produtos reais com URL e imagem verificáveis, o sistema deve informar que não encontrou resultados confirmados em vez de preencher a tela com resultados inventados ou de outra fonte.
+
+## 2026-09-23 — KOVI delivery contract
+
+- Added `.kovi/project.yaml` for Project Factory integration and bounded delivery policies.
+- Added `docs/KOVI_DELIVERY_GATE.md` for runtime, Chromium and provider-security gates.
