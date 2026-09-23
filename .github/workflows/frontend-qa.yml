@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: achados-browser-qa-\${{ github.event.pull_request.number || github.ref }}
+  group: achados-browser-qa-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
