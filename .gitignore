@@ -9,3 +9,7 @@ dist/
 .vscode/
 .idea/
 coverage/
+
+# Browser QA artifacts
+playwright-report/
+test-results/
