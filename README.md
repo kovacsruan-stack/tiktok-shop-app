@@ -68,3 +68,14 @@ O catálogo de produtos não é preenchido automaticamente com oportunidades moc
 ## Delivery gate
 
 UI changes require automated validation and a real browser smoke test of the running application, including navigation, loading/error states and responsive behavior.
+
+
+## QA local com Chromium
+
+O fluxo de browser usa Playwright com Chromium real para validar o runtime local.
+
+- `pnpm qa:chromium` — smoke desktop com Chromium.
+- `pnpm qa:browser` — suite desktop + mobile.
+- O QA sobe o runtime real via `pnpm dev` e não depende de screenshot ou mock visual.
+
+Para mudanças de interface, o QA de Chromium deve ser executado junto com lint, testes e build.
