@@ -109,3 +109,8 @@ UI changes require a real Chromium smoke test in addition to tests, lint, and bu
 5. Distinguish provider prepared, mock-tested, externally validated, and production-homologated states.
 6. Keep Vibecoding transparent; decisions, review, testing, and accountability remain human responsibilities.
 - [Repository structure map](REPOSITORY_MAP.md) — directory responsibilities and maintenance guidance.
+
+
+## Root file catalog
+
+- [Root file catalog](ROOT_FILE_CATALOG.md) — purpose of root-level build, dependency, deployment, and security files.
