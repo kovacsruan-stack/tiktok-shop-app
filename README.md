@@ -81,3 +81,7 @@ O fluxo de browser usa Playwright com Chromium real para validar o runtime local
 - O QA sobe o runtime real via `pnpm dev` e não depende de screenshot ou mock visual.
 
 Para mudanças de interface, o QA de Chromium deve ser executado junto com lint, testes e build.
+
+## Documentação
+
+Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar por arquitetura, fluxo criativo, Radar, IA, provedores, custos, segurança e QA.
