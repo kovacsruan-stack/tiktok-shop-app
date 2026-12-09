@@ -108,3 +108,4 @@ Mudanças de UI exigem smoke test real com Chromium, além de testes, lint e bui
 4. Não implemente fallback que transforme falha real em resultado mock silenciosamente.
 5. Diferencie provider preparado, testado com mock, validado externamente e homologado em produção.
 6. Mantenha Vibecoding transparente; decisões, revisão, testes e responsabilidade permanecem humanas.
+- [Mapa da estrutura do repositório](REPOSITORY_MAP.md) — diretórios, responsabilidades e cuidados de manutenção.
