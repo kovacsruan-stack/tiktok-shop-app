@@ -109,3 +109,8 @@ Mudanças de UI exigem smoke test real com Chromium, além de testes, lint e bui
 5. Diferencie provider preparado, testado com mock, validado externamente e homologado em produção.
 6. Mantenha Vibecoding transparente; decisões, revisão, testes e responsabilidade permanecem humanas.
 - [Mapa da estrutura do repositório](REPOSITORY_MAP.md) — diretórios, responsabilidades e cuidados de manutenção.
+
+
+## Configuração da raiz
+
+- [Catálogo dos arquivos da raiz](ROOT_FILE_CATALOG.md) — finalidade dos arquivos de build, dependências, deploy e segurança.
