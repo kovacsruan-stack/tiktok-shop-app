@@ -108,3 +108,4 @@ UI changes require a real Chromium smoke test in addition to tests, lint, and bu
 4. Do not silently turn real provider failures into mock results.
 5. Distinguish provider prepared, mock-tested, externally validated, and production-homologated states.
 6. Keep Vibecoding transparent; decisions, review, testing, and accountability remain human responsibilities.
+- [Repository structure map](REPOSITORY_MAP.md) — directory responsibilities and maintenance guidance.
