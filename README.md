@@ -1,3 +1,5 @@
+> Languages / Idiomas: [Português (Brasil)](README.pt-BR.md) · [English](README.en.md)
+
 # Achados em 1 Min
 
 Aplicação React/Vite para cadastrar produtos, organizar um catálogo salvo e conduzir um fluxo de criação com IA e aprovação humana.
