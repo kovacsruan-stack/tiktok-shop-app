@@ -109,3 +109,9 @@ Mudanças de UI exigem smoke test real com Chromium, além de testes, lint e bui
 5. Diferencie provider preparado, testado com mock, validado externamente e homologado em produção.
 6. Mantenha Vibecoding transparente; decisões, revisão, testes e responsabilidade permanecem humanas.
 - [Mapa da estrutura do repositório](REPOSITORY_MAP.md) — diretórios, responsabilidades e cuidados de manutenção.
+
+## Estrutura do repositório
+
+- [Mapa da estrutura](REPOSITORY_MAP.md) — visão geral dos diretórios e pontos de entrada.
+- [Guia de diretórios](REPOSITORY_DIRECTORY_GUIDE.md) — finalidade das pastas e fronteiras entre frontend, API e servidor.
+- [Catálogo de arquivos da raiz](ROOT_FILE_CATALOG.md) — função dos arquivos de configuração e entrada.
